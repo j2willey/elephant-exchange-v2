@@ -26,28 +26,35 @@ export function useLiveGame(
   const [game, setGame] = useState<GameView | null | "loading">("loading");
   const [feedChanges, setFeedChanges] = useState(0);
   const [staffChanges, setStaffChanges] = useState(0);
+  // A live copy that comes before the first load has said who's looking: shown then, it would draw a Host the
+  // guests' page for a moment, so it waits for the load, which shows it instead if it's as new or newer. Held in a
+  // ref, not a state update, since React may run those later, out of order with the load.
+  const early = useRef<SharedGame | null>(null);
+  const viewerKnown = useRef(false);
 
-  const accept = useCallback(
-    (next: SharedGame | null, viewer: Partial<Viewer> = {}) =>
-      setGame((prev) => {
-        const known = prev !== "loading" && prev !== null ? prev : undefined;
-        // Something new about the viewer only (such as their vote): the Game itself comes from live updates.
-        if (next === null) return known ? { ...known, ...viewer } : prev;
-        const who: Viewer = {
-          role: known?.role ?? null,
-          me: known?.me ?? null,
-          myName: known?.myName ?? null,
-          muted: known?.muted ?? false,
-          mutedSeconds: known?.mutedSeconds ?? null,
-          myVote: known?.myVote ?? null,
-          asking: known?.asking ?? false,
-          ...viewer,
-        };
-        if (known && newer(known, next)) return { ...known, ...who };
-        return { ...next, ...who };
-      }),
-    [],
-  );
+  const accept = useCallback((next: SharedGame | null, viewer: Partial<Viewer> = {}) => {
+    if (!viewerKnown.current && next !== null && Object.keys(viewer).length === 0) {
+      if (!early.current || !newer(early.current, next)) early.current = next;
+      return;
+    }
+    setGame((prev) => {
+      const known = prev !== "loading" && prev !== null ? prev : undefined;
+      // Something new about the viewer only (such as their vote): the Game itself comes from live updates.
+      if (next === null) return known ? { ...known, ...viewer } : prev;
+      const who: Viewer = {
+        role: known?.role ?? null,
+        me: known?.me ?? null,
+        myName: known?.myName ?? null,
+        muted: known?.muted ?? false,
+        mutedSeconds: known?.mutedSeconds ?? null,
+        myVote: known?.myVote ?? null,
+        asking: known?.asking ?? false,
+        ...viewer,
+      };
+      if (known && newer(known, next)) return { ...known, ...who };
+      return { ...next, ...who };
+    });
+  }, []);
 
   // Someone waiting for the Host to add them as a Player: when the Staff's data changes (as it does when the Host
   // answers), this phone asks again who it is. Only then, so a busy party's phones don't all reload at every change.
@@ -56,11 +63,21 @@ export function useLiveGame(
 
   useEffect(() => {
     let current = true;
+    // A new Game (or the page opening): who's looking isn't known for it until its first load.
+    viewerKnown.current = false;
+    early.current = null;
     const load = () =>
       api.game(id).then((loaded) => {
         if (!current) return;
         if (!loaded) return setGame(null);
+        const waiting = early.current;
+        early.current = null;
+        viewerKnown.current = true;
         setGame((prev) => {
+          if (prev === "loading" && waiting && !newer(loaded, waiting)) {
+            const { role, me, myName, muted, mutedSeconds, myVote, asking } = loaded;
+            return { ...waiting, role, me, myName, muted, mutedSeconds, myVote, asking };
+          }
           const known = prev !== "loading" && prev !== null ? prev : undefined;
           // A live update may already have brought something as new or newer: keep that, but take the viewer from
           // here. This answer is a one-off snapshot that may have been on its way a while; the live connection sends a
@@ -69,7 +86,12 @@ export function useLiveGame(
           const { role, me, myName, muted, mutedSeconds, myVote, asking } = loaded;
           return { ...known, role, me, myName, muted, mutedSeconds, myVote, asking };
         });
-      });
+      }, retry);
+    // The page waits for the first load (see `early`), so a failed one is tried again until it answers.
+    let retrying: ReturnType<typeof setTimeout> | undefined;
+    function retry() {
+      if (current && !viewerKnown.current) retrying = setTimeout(() => void load(), 2000);
+    }
     void load();
     const stop = api.watch(
       id,
@@ -84,6 +106,7 @@ export function useLiveGame(
     );
     return () => {
       current = false;
+      clearTimeout(retrying);
       stop();
     };
   }, [api, id, accept]);
