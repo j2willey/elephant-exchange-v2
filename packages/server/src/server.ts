@@ -38,6 +38,7 @@ import { createGameStore, type LoadedGame, type OrgTheme } from "./game-store.js
 import { createAuth, DEFAULT_LIMITS, logMailer, SESSION_LIFETIME_MS, type LinkLimits, type Mailer } from "./auth.js";
 import { cleanRef, createStats, isVisitor, VISITOR_DAYS, VISITOR_DOMAIN } from "./stats.js";
 import { createFeedback } from "./feedback.js";
+import { DEFAULT_QUOTA, watchQuota, type EmailQuota, type PushAlert } from "./email-quota.js";
 import {
   isThemeImage,
   PHOTO_KEEP_DAYS,
@@ -134,6 +135,13 @@ export interface ServerOptions {
   serverTag?: string;
   /** Where backup.ts writes the database's backups, so the System page can say when the last was taken. */
   backupsDir?: string;
+  /**
+   * The email plan's limits, and when to alert the admins about email volume (email-quota.ts); any left out take
+   * their defaults (Resend's free plan, an alert at 10 a day and at 80% of the month).
+   */
+  emailQuota?: Partial<EmailQuota>;
+  /** Also sends those alerts somewhere else, such as a phone (ntfyPush). */
+  alertPush?: PushAlert;
 }
 
 /** The header every API answer carries naming the web app's current build. */
@@ -252,7 +260,7 @@ export function view(id: string, game: LoadedGame, now: Date) {
 export function createServer({
   dbPath,
   draw = randomDraw,
-  mailer = logMailer,
+  mailer: plainMailer = logMailer,
   now = () => new Date(),
   baseUrl = "http://localhost:3000",
   photosDir,
@@ -267,6 +275,8 @@ export function createServer({
   serverTag = "a",
   backupsDir,
   overload = {},
+  emailQuota = {},
+  alertPush,
 }: ServerOptions) {
   if (!/^[a-z0-9]{1,8}$/.test(serverTag)) throw new Error(`serverTag must be 1–8 lowercase letters or digits, not "${serverTag}"`);
   const db = openDb(dbPath);
@@ -276,6 +286,15 @@ export function createServer({
   const themeImages = themeStore(themesDir ?? mkdtempSync(join(tmpdir(), "elephant-themes-")));
   const linkLimits = { ...DEFAULT_LIMITS, ...limits };
   const auth = createAuth(db, now, linkLimits);
+  /** Every email goes through this, so it's counted and Jim hears when the plan's limit comes near. */
+  const quota = watchQuota(plainMailer, {
+    db,
+    now,
+    quota: { ...DEFAULT_QUOTA, ...emailQuota },
+    admins: adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean),
+    push: alertPush,
+  });
+  const mailer = quota.mailer;
   const stats = createStats(db, now);
   const said = createFeedback(db, now, stats.keyOf);
 
@@ -407,7 +426,12 @@ export function createServer({
     const body = await parseBody(c, linkRequest);
     if (!body.ok) return body.res;
     const token = auth.issueLink(body.data.email, clientIp(c), body.data.feedbackOk, cleanRef(body.data.ref));
-    if (!token) return c.json({ error: "Too many sign-in links asked for; try again in a few minutes" }, 429);
+    if (!token) {
+      if (auth.linksToday() >= linkLimits.perDay) {
+        await quota.turnedAway(`the app's own cap of ${linkLimits.perDay} sign-in links a day (SIGNIN_LINKS_PER_DAY) was reached`);
+      }
+      return c.json({ error: "Too many sign-in links asked for; try again in a few minutes" }, 429);
+    }
     // Someone who scanned a Game's QR code goes back to that Game once signed in.
     const next = body.data.next ? `&next=${encodeURIComponent(body.data.next)}` : "";
     // The link opens the web app's sign-in page, which redeems it with a POST. A GET that signed people in

@@ -12,6 +12,8 @@ export interface Mailer {
   sendFeedbackRequest?(email: string, gameName: string, url: string): Promise<void>;
   /** Passes a message from the contact form to Jim (the admins); a reply goes straight to `replyTo`, if given. */
   sendContactMessage?(to: readonly string[], message: string, replyTo: string | undefined, from: string): Promise<void>;
+  /** Tells Jim (the admins) something about the app itself, such as email volume nearing the plan's limit. */
+  sendAlert?(to: readonly string[], subject: string, text: string): Promise<void>;
 }
 
 /** What a personal invitation says: the Game, as its Host wrote it, who it's for, and the link that signs them in. */
@@ -37,6 +39,9 @@ export const logMailer: Mailer = {
   },
   async sendContactMessage(to, message, replyTo, from) {
     console.log(`Contact message for ${to.join(", ")} from ${from} (reply to ${replyTo ?? "nobody"}): ${message}`);
+  },
+  async sendAlert(to, subject, text) {
+    console.log(`Alert for ${to.join(", ")}: ${subject}\n${text}`);
   },
 };
 
@@ -174,6 +179,11 @@ export function createAuth(db: Db, now: () => Date, limits: LinkLimits) {
         .values({ tokenHash: hash(token), email, clientIp, feedbackOk, ref, requestedAt: at, expiresAt: new Date(at.getTime() + LINK_LIFETIME_MS) })
         .run();
       return token;
+    },
+
+    /** Sign-in links asked for in the last 24 hours, site-wide: what `perDay` limits. */
+    linksToday(): number {
+      return recent(24 * 60);
     },
 
     /** Uses up a link and opens a session; undefined if the link is unknown, used or expired. */

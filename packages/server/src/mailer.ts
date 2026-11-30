@@ -86,6 +86,16 @@ export function resendMailer({
       });
       if (!res.ok) throw new Error(`Resend refused the email: ${res.status} ${await res.text().catch(() => "")}`);
     },
+
+    async sendAlert(to, subject, text) {
+      const res = await fetch("https://api.resend.com/emails", {
+        method: "POST",
+        headers: { authorization: `Bearer ${apiKey}`, "content-type": "application/json" },
+        body: JSON.stringify({ from, to, subject, text }),
+        signal: AbortSignal.timeout(10_000),
+      });
+      if (!res.ok) throw new Error(`Resend refused the email: ${res.status} ${await res.text().catch(() => "")}`);
+    },
   };
 }
 

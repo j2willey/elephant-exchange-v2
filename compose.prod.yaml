@@ -19,6 +19,11 @@ services:
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
       SIGNIN_LINKS_PER_DAY: ${SIGNIN_LINKS_PER_DAY:-100}
+      RESEND_DAILY_LIMIT: ${RESEND_DAILY_LIMIT:-100}
+      RESEND_MONTHLY_LIMIT: ${RESEND_MONTHLY_LIMIT:-3000}
+      EMAIL_ALERT_DAILY: ${EMAIL_ALERT_DAILY:-10}
+      EMAIL_ALERT_MONTHLY: ${EMAIL_ALERT_MONTHLY:-80%}
+      ALERT_NTFY_URL: ${ALERT_NTFY_URL:-}
       # The tag at the front of new Games' ids, naming this server: a, b, ... (docs/scale-plan.md, "One server per Game").
       SERVER_TAG: ${SERVER_TAG:-a}
       # The overload guard and the Feed signal (set from the load test). The defaults match main.ts's: never leave
