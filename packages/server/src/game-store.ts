@@ -21,6 +21,8 @@ export interface LoadedGame {
   tagline: string;
   /** When and where the party is, in the Host's words; "" for none. */
   whenWhere: string;
+  /** Made for later: on the day, check-in comes before the start. */
+  later: boolean;
   rosterMode: "host" | "self";
   moderation: "open" | "approval" | "paused";
   approveNames: boolean;
@@ -57,6 +59,7 @@ export type GamePatch = Optional<{
   name: string;
   tagline: string;
   whenWhere: string;
+  later: boolean;
   rosterMode: LoadedGame["rosterMode"];
   moderation: LoadedGame["moderation"];
   approveNames: boolean;
@@ -76,7 +79,7 @@ type GameRow = typeof games.$inferInsert;
 /** The one place a patch becomes columns of the Game's row: the row and the copy in memory must agree. */
 function columnsOf(patch: GamePatch): Partial<GameRow> {
   const set: Partial<GameRow> = {};
-  const plain = ["name", "tagline", "whenWhere", "rosterMode", "moderation", "approveNames", "turnSeconds", "postsPerMinute", "repitchMinutes"] as const;
+  const plain = ["name", "tagline", "whenWhere", "later", "rosterMode", "moderation", "approveNames", "turnSeconds", "postsPerMinute", "repitchMinutes"] as const;
   for (const key of plain) if (patch[key] !== undefined) Object.assign(set, { [key]: patch[key] });
   if (patch.screen !== undefined) set.screenMode = patch.screen;
   if (patch.vote?.status !== undefined) set.voteStatus = patch.vote.status;
@@ -158,6 +161,7 @@ export function createGameStore(deps: {
       name: row.name,
       tagline: row.tagline,
       whenWhere: row.whenWhere,
+      later: row.later,
       demo: row.demo,
       rosterMode: row.rosterMode,
       moderation: row.moderation,

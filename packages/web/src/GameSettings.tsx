@@ -55,6 +55,9 @@ function GameOptions({ game, onSaved }: { game: GameView; onSaved: (game: Shared
   const [name, setName] = useState(game.name);
   const [tagline, setTagline] = useState(game.tagline);
   const [whenWhere, setWhenWhere] = useState(game.whenWhere);
+  const [later, setLater] = useState(game.later);
+  // Settled once check-in opens (who must check in is fixed then) or the Game starts.
+  const whenFixed = game.checkIn.open || game.phase !== "setup";
   const [slots, setSlots] = useState(String(game.settings.activeSlots));
   const [steals, setSteals] = useState(String(game.settings.maxSteals));
   const [turnSeconds, setTurnSeconds] = useState(String(game.clock.turnSeconds));
@@ -78,6 +81,7 @@ function GameOptions({ game, onSaved }: { game: GameView; onSaved: (game: Shared
       ...(name.trim() !== game.name ? { name: name.trim() } : {}),
       ...(tagline.trim() !== game.tagline ? { tagline: tagline.trim() } : {}),
       ...(whenWhere.trim() !== game.whenWhere ? { whenWhere: whenWhere.trim() } : {}),
+      ...(later !== game.later ? { later } : {}),
       ...(Number(turnSeconds) !== game.clock.turnSeconds ? { turnSeconds: Number(turnSeconds) } : {}),
       ...(rosterMode !== game.rosterMode ? { rosterMode } : {}),
       ...(approveNames !== game.approveNames ? { approveNames } : {}),
@@ -122,6 +126,24 @@ function GameOptions({ game, onSaved }: { game: GameView; onSaved: (game: Shared
         <p id="opt-when-where-hint" className="muted hint">
           Shown to guests who open the Game's link before it starts, and in the invitation you copy from 🔗 Invite.
         </p>
+        <fieldset className="when-swap" disabled={whenFixed}>
+          <legend>When is the swap?</legend>
+          <label className="check">
+            <input type="radio" name="opt-when-swap" checked={!later} onChange={() => setLater(false)} /> Right now: everyone's here
+          </label>
+          <label className="check">
+            <input type="radio" name="opt-when-swap" checked={later} onChange={() => setLater(true)} /> Later: I'll send the link ahead
+          </label>
+          <p className="muted hint">
+            {whenFixed
+              ? "Check-in has opened, so this stays as it is."
+              : later
+                ? "On the day, press Open check-in as people arrive, so everyone who signed up confirms they brought their gift. Then Start game when the swap begins."
+                : whenWhere.trim()
+                  ? "Sending the link ahead? Choose Later, so people check in on the day and only those with their gift are called."
+                  : "Everyone signs up in the room, and you start when you're ready."}
+          </p>
+        </fieldset>
         <label htmlFor="opt-slots">Players taking a turn at once</label>
         <input id="opt-slots" type="number" inputMode="numeric" min={1} max={10} required value={slots} onChange={(e) => setSlots(e.target.value)} />
         <label htmlFor="opt-steals">Steals before a Gift is Frozen</label>

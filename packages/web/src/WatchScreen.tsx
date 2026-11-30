@@ -35,7 +35,7 @@ export function WatchScreen() {
       {game.screen === "rules" ? (
         <Rules game={game} />
       ) : game.screen === "qr" ? (
-        <Join gameId={game.id} big waiting={game.phase === "setup" ? players : undefined} />
+        <Join gameId={game.id} big waiting={game.phase === "setup" ? waitingLine(game) : undefined} />
       ) : game.screen === "catalog" ? (
         <Catalog game={game} posts={posts} />
       ) : game.screen === "highlights" ? (
@@ -47,9 +47,9 @@ export function WatchScreen() {
               <EndOfGame game={game} posts={posts} />
             ) : game.phase === "setup" ? (
               <section className="card now">
-                <p className="big">Waiting for the Host to start</p>
+                <p className="big">{game.checkIn.open ? "Check in on your phone" : "Waiting for the Host to start"}</p>
                 <p className="muted">
-                  {players} {players === 1 ? "player" : "players"} so far
+                  {game.checkIn.open ? `${players - game.checkIn.waiting.length} of ${players} checked in so far` : `${players} ${players === 1 ? "player" : "players"} so far`}
                 </p>
               </section>
             ) : (
@@ -482,7 +482,14 @@ function LatestPosts({ game, posts }: { game: GameView; posts: Post[] }) {
 
 /** The QR code for following along; `big` fills the screen, for when the Host puts it up on its own. */
 /** How to join: the QR code and the link. Big, it fills the screen; `waiting` adds how many are in before the start. */
-function Join({ gameId, big = false, waiting }: { gameId: string; big?: boolean; waiting?: number | undefined }) {
+/** Before the start: how many have checked in once check-in is open, or how many have signed up. */
+function waitingLine(game: GameView): string {
+  const players = game.players.length;
+  if (game.checkIn.open) return `Check in on your phone · ${players - game.checkIn.waiting.length} of ${players} checked in so far`;
+  return `Waiting for the Host to start · ${players} ${players === 1 ? "player" : "players"} so far`;
+}
+
+function Join({ gameId, big = false, waiting }: { gameId: string; big?: boolean; waiting?: string | undefined }) {
   const url = `${window.location.origin}/games/${gameId}`;
   const qr = useMemo(() => `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(url, { border: 2 }))}`, [url]);
   return (
@@ -493,7 +500,7 @@ function Join({ gameId, big = false, waiting }: { gameId: string; big?: boolean;
         <p className="url">{url}</p>
         {waiting !== undefined && (
           <p className="join-waiting" aria-live="polite">
-            Waiting for the Host to start · {waiting} {waiting === 1 ? "player" : "players"} so far
+            {waiting}
           </p>
         )}
       </div>

@@ -5,7 +5,7 @@ import type { Feed } from "./feed.js";
 import type { LoadedGame } from "./game-store.js";
 import { parseBody } from "./http.js";
 import type { People } from "./people.js";
-import { approveNameBody, askAnswerBody, cohostBody, guestBody, joinBody, personBody, playerEmailBody, renameBody } from "./schemas.js";
+import { approveNameBody, askAnswerBody, checkInBody, cohostBody, guestBody, joinBody, personBody, playerEmailBody, renameBody } from "./schemas.js";
 import type * as Wire from "./wire.js";
 
 /**
@@ -22,8 +22,10 @@ export function peopleRoutes<Result extends object>(deps: {
   load: (id: string) => LoadedGame;
   /** Tells the Staff's screens that who co-hosts (or plays as whom) changed. */
   staffChanged: (id: string) => void;
+  /** For the statistics: something the Game used. */
+  noteFeature: (id: string, feature: string) => void;
 }) {
-  const { access, people, feed, load, staffChanged } = deps;
+  const { access, people, feed, load, staffChanged, noteFeature } = deps;
   const routes = new Hono();
 
   /** Everyone the Game knows, for the Host's Co-hosts panel: by name where there is one, never by email. */
@@ -114,6 +116,24 @@ export function peopleRoutes<Result extends object>(deps: {
     if (no) return c.json({ code: no.refused, message: no.message }, no.refused === "NotFound" ? 404 : 409);
     staffChanged(id);
     return c.body(null, 204);
+  });
+
+  /**
+   * "Did you bring your gift today?", answered from a Player's own phone once check-in is open: yes checks them in;
+   * no ("I forgot it, I'll watch") takes them off the Roster, and they follow along as a Guest by the same name.
+   */
+  routes.post("/api/games/:id/me/check-in", access.need("signedIn"), async (c) => {
+    const { id } = c.var.access;
+    const email = c.var.access.email!;
+    const body = await parseBody(c, checkInBody);
+    if (!body.ok) return body.res;
+    const done = body.data.playing ? people.checkInMe(id, email) : people.forgotGift(id, email);
+    if ("refused" in done) return c.json({ code: done.refused, message: done.message }, 404);
+    if (!body.data.playing && !("code" in done.result)) {
+      noteFeature(id, "forgotGift");
+      staffChanged(id);
+    }
+    return "code" in done.result ? c.json(done.result, 409) : c.json(done.result);
   });
 
   // In a Host-entered Game, a Guest who brought a gift asks to be added as a Player; the Staff add them with a tap.

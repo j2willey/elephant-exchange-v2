@@ -108,7 +108,7 @@ describe("The landing page", () => {
     const tips = screen.getByRole("region", { name: /before the party/i });
     for (const thing of [/set up the game ahead of time/i, /send the link/i, /bring 2 to 5 extra gifts/i]) expect(within(tips).getByText(thing)).toBeInTheDocument();
     expect(tips).toHaveTextContent(/3 or 4 steals.*1 or 2/i);
-    expect(tips).toHaveTextContent(/i brought a gift/i);
+    expect(tips).toHaveTextContent(/open check-in as people arrive/i);
     cleanup();
 
     openApp(browser(origin), "/login");

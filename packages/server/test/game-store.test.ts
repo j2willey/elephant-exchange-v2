@@ -75,7 +75,7 @@ describe("The Game store", () => {
     expect(heard).toHaveLength(1);
 
     store.forget("g");
-    expect(store.get("g")!.state.players).toEqual([{ id: "ann", name: "Ann" }]);
+    expect(store.get("g")!.state.players).toEqual([{ id: "ann", name: "Ann", confirmed: true }]);
   });
 
   it("answers undefined for a Game that doesn't exist", () => {

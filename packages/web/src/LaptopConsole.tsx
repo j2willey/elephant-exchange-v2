@@ -1,3 +1,4 @@
+import { CheckInList, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { RenameButton } from "./Rename.js";
 import { GiftMedia } from "./GiftPosts.js";
@@ -31,6 +32,7 @@ type Gift = GameView["gifts"][number];
 export function LaptopConsole({
   game,
   send,
+  openCheckIn,
   error,
   accept,
   posts,
@@ -50,6 +52,8 @@ export function LaptopConsole({
   /** The whole guest list, for Email invitations in the Invite dialog. */
   guestList: GuestListEntry[];
   send: (command: Command) => Promise<void>;
+  /** In a Game made for later: opens check-in, before the start. */
+  openCheckIn: () => Promise<void>;
   error: string | null;
   accept: (game: SharedGame | null, viewer?: Partial<Viewer>) => void;
   posts: Post[];
@@ -214,12 +218,10 @@ export function LaptopConsole({
             )}
             <AddParticipant onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />
             {game.phase === "setup" && <RosterPaste gameId={game.id} roster={game.players.map((p) => p.name)} onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}
+            <CheckInList game={game} send={send} />
             {game.phase === "setup" && (
               <>
-                <button disabled={game.players.length < 2} onClick={() => void send({ type: "StartGame" })}>
-                  Start game
-                </button>
-                {game.players.length < 2 && <p className="muted hint">Add at least 2 players to start.</p>}
+                <StartControls game={game} send={send} openCheckIn={openCheckIn} />
                 <p className="playbook-nudge">
                   📖 Before the party: the <Link to="/guide">Host's Guide</Link> explains how it all works.
                 </p>

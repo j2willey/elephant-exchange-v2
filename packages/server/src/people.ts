@@ -363,6 +363,46 @@ export function createPeople<G, Result = unknown>(deps: {
   }
 
   /**
+   * Who must check in when check-in opens: everyone on the Roster who signed up ahead, so has an email (their own
+   * sign-up, or the Host's guest list), but not the Host or a Co-host who plays (they're running it, so they're here).
+   */
+  function mustCheckIn(gameId: string, game: G): string[] {
+    const staffPlayers = new Set([...of(gameId).staff.values()].map((s) => s.playerId));
+    const onRoster = new Set(rosterIds(game));
+    return [...of(gameId).players.values()].filter((playerId) => onRoster.has(playerId) && !staffPlayers.has(playerId));
+  }
+
+  /** A Player who signed up ahead checks in from their own phone: they brought their gift. */
+  function checkInMe(gameId: string, email: string): PeopleRefusal | { result: Result } {
+    const playerId = playerOf(gameId, email, latest(gameId));
+    if (!playerId) return refuse("NotFound", "You're not a Player in this Game");
+    return { result: command(gameId, { type: "ConfirmPlayer", playerId }, () => {}) };
+  }
+
+  /**
+   * A Player who signed up ahead forgot their gift: they come off the Roster and are a Guest, by the same name, who
+   * can still follow along and chat. Refused (by the rules) once they've played.
+   */
+  function forgotGift(gameId: string, email: string): PeopleRefusal | { result: Result } {
+    const game = latest(gameId);
+    const playerId = playerOf(gameId, email, game);
+    if (!playerId) return refuse("NotFound", "You're not a Player in this Game");
+    const name = playerName(game, playerId) ?? "Guest";
+    try {
+      const result = command(gameId, { type: "RemovePlayer", playerId }, (tx) => {
+        tx.delete(gamePlayers).where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.playerId, playerId))).run();
+        tx.insert(gameNames)
+          .values({ gameId, email, name })
+          .onConflictDoUpdate({ target: [gameNames.gameId, gameNames.email], set: { name } })
+          .run();
+      });
+      return { result };
+    } finally {
+      changed(gameId); // in case the rules refused after the link was taken off
+    }
+  }
+
+  /**
    * The Host or a Co-host adds a Player with their email (a guest list), so whoever signs in with it is that Player,
    * by any route: the shared link, the QR code or a personal invitation (ADR 0007). The same AddPlayer as ever.
    */
@@ -519,6 +559,9 @@ export function createPeople<G, Result = unknown>(deps: {
 
   return {
     join,
+    mustCheckIn,
+    checkInMe,
+    forgotGift,
     addWithEmail,
     setPlayerEmail,
     askToPlay,

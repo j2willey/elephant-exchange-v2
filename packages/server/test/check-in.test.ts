@@ -1,0 +1,136 @@
+import { describe, expect, it } from "vitest";
+import { createServer } from "../src/server.js";
+import { capturingMailer, post, signIn } from "./support.js";
+
+type Shown = {
+  later: boolean;
+  phase: string;
+  checkIn: { open: boolean; waiting: string[] };
+  players: { id: string; name: string }[];
+  active: string[];
+  onDeck: string[];
+  me: { playerId: string } | null;
+  myName: { name: string | null } | null;
+};
+
+const patch = (body: unknown, cookie: string) => ({ ...post(body, cookie), method: "PATCH" });
+
+/**
+ * A Self sign-up Game made for later. Ann signed up ahead from the link; Bob is on the guest list (an invitation);
+ * Cat has no phone, so the Host typed her in; the Host plays too, as Hal.
+ */
+async function later({ isLater = true } = {}) {
+  const { sent, mailer } = capturingMailer();
+  // Draws whoever comes first among those offered, so tests see who was drawable.
+  const offered: string[][] = [];
+  const { app } = createServer({ dbPath: ":memory:", mailer, draw: (candidates) => (offered.push([...candidates].sort()), [...candidates].sort()[0]!) });
+  const host = await signIn(app, sent, "host@example.com");
+  const created = await app.request("/api/games", post({ settings: { activeSlots: 1, maxSteals: 3 }, rosterMode: "self", later: isLater }, host));
+  const { id } = (await created.json()) as { id: string };
+  const game = async (cookie = host) => (await (await app.request(`/api/games/${id}`, { headers: { cookie } })).json()) as Shown;
+  const command = (body: unknown, cookie = host) => app.request(`/api/games/${id}/commands`, post(body, cookie));
+  const ann = await signIn(app, sent, "ann@example.com");
+  await app.request(`/api/games/${id}/join`, post({ name: "Ann" }, ann));
+  await app.request(`/api/games/${id}/guest-list`, post({ name: "Bob", email: "bob@example.com" }, host));
+  const bob = await signIn(app, sent, "bob@example.com");
+  await command({ type: "AddPlayer", playerId: "cat", name: "Cat" });
+  const { players } = await game();
+  const idOf = (name: string) => players.find((p) => p.name === name)!.id;
+  await command({ type: "AddPlayer", playerId: "hal", name: "Hal" });
+  await app.request(`/api/games/${id}/people/${encodeURIComponent("host@example.com")}`, post({ playsAs: "hal" }, host));
+  const openCheckIn = (cookie = host) => app.request(`/api/games/${id}/check-in`, { method: "POST", headers: { cookie } });
+  const answer = (cookie: string, playing: boolean) => app.request(`/api/games/${id}/me/check-in`, post({ playing }, cookie));
+  return { app, sent, id, host, ann, bob, game, command, openCheckIn, answer, offered, annId: idOf("Ann"), bobId: idOf("Bob") };
+}
+
+describe("A Game made for later", () => {
+  it("is said so on the Game, and has no check-in open to begin with", async () => {
+    const { game } = await later();
+    expect(await game()).toMatchObject({ later: true, phase: "setup", checkIn: { open: false, waiting: [] } });
+  });
+
+  it("can't start before check-in opens", async () => {
+    const { command, game } = await later();
+    const res = await command({ type: "StartGame" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "CheckInFirst" });
+    expect((await game()).phase).toBe("setup");
+  });
+
+  it("opens check-in for everyone who signed up ahead; the Host's typed-in Players and the Host's own count as here", async () => {
+    const { openCheckIn, game, annId, bobId } = await later();
+    expect((await openCheckIn()).status).toBe(200);
+    expect((await game()).checkIn).toEqual({ open: true, waiting: [annId, bobId] });
+    expect((await game()).phase).toBe("setup"); // checking in isn't starting
+  });
+
+  it("checks in a Player from their own phone, and only them", async () => {
+    const { openCheckIn, answer, ann, game, bobId } = await later();
+    await openCheckIn();
+    expect((await answer(ann, true)).status).toBe(200);
+    expect((await game()).checkIn.waiting).toEqual([bobId]);
+  });
+
+  it("makes someone who forgot their gift a Guest by the same name, who can still post", async () => {
+    const { app, id, openCheckIn, answer, bob, game, annId } = await later();
+    await openCheckIn();
+    expect((await answer(bob, false)).status).toBe(200);
+
+    const shown = await game(bob);
+    expect(shown.players.map((p) => p.name)).not.toContain("Bob");
+    expect(shown.me).toBeNull();
+    expect(shown.myName?.name).toBe("Bob");
+    expect(shown.checkIn.waiting).toEqual([annId]);
+    expect((await app.request(`/api/games/${id}/posts`, post({ text: "Left it on the counter!" }, bob))).status).toBe(201);
+    const posts = (await (await app.request(`/api/games/${id}/posts`, { headers: { cookie: bob } })).json()) as { author: string }[];
+    expect(posts[0]!.author).toBe("Bob");
+  });
+
+  it("starts drawing only from those checked in; someone who checks in later joins the line", async () => {
+    const { openCheckIn, answer, ann, bob, command, game, offered, annId, bobId } = await later();
+    await openCheckIn();
+    await answer(ann, true);
+    expect((await command({ type: "StartGame" })).status).toBe(200);
+    expect(offered[0]).toEqual([annId, "cat", "hal"].sort());
+    expect(JSON.stringify(offered)).not.toContain(bobId);
+
+    await answer(bob, true);
+    expect((await game()).checkIn.waiting).toEqual([]);
+    // The next draw, after a Turn, offers Bob too.
+    await command({ type: "OpenGift", playerId: (await game()).active[0], giftId: "g1", name: "Mug" });
+    expect(offered.at(-1)).toContain(bobId);
+  });
+
+  it("lets the Host or a Co-host check someone in", async () => {
+    const { openCheckIn, command, game, annId, bobId } = await later();
+    await openCheckIn();
+    expect((await command({ type: "ConfirmPlayer", playerId: annId })).status).toBe(200);
+    expect((await game()).checkIn.waiting).toEqual([bobId]);
+  });
+
+  it("leaves opening check-in to the Host and Co-hosts", async () => {
+    const { openCheckIn, ann, game } = await later();
+    expect((await openCheckIn(ann)).status).toBe(403);
+    expect((await game()).checkIn.open).toBe(false);
+  });
+
+  it("can be switched to right now, or back, until check-in opens", async () => {
+    const { app, id, host, openCheckIn, game } = await later();
+    expect((await app.request(`/api/games/${id}/options`, patch({ later: false }, host))).status).toBe(200);
+    expect((await game()).later).toBe(false);
+    await app.request(`/api/games/${id}/options`, patch({ later: true }, host));
+    await openCheckIn();
+    expect((await app.request(`/api/games/${id}/options`, patch({ later: false }, host))).status).toBe(409);
+    expect((await game()).later).toBe(true);
+  });
+});
+
+describe("A Game made for right now", () => {
+  it("starts as before, with everyone signed up drawable, and has no check-in", async () => {
+    const { command, openCheckIn, game, offered, annId, bobId } = await later({ isLater: false });
+    expect((await game()).later).toBe(false);
+    expect((await openCheckIn()).status).toBe(409);
+    expect((await command({ type: "StartGame" })).status).toBe(200);
+    expect(offered[0]).toEqual([annId, bobId, "cat", "hal"].sort());
+  });
+});

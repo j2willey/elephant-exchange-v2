@@ -1,0 +1,1 @@
+ALTER TABLE `games` ADD `later` integer DEFAULT false NOT NULL;
