@@ -59,6 +59,10 @@ The Players whose emails the Host or a Co-host has given (✉ beside a name, or 
 An email the Host sends from the app to someone on the guest list, with a link of their own that signs them in once, as their Player, until the Game ends. Not the shared link the Host copies to send from their own email (Copy invitation), which signs nobody in.
 _Avoid_: Invite code, ticket
 
+**Check-in**:
+In a Game made for **later** (the Host chose "Later: I'll send the link ahead" over "Right now: everyone's here"), the step between creating the Game and starting it. On the day, as people arrive and well before the start, the Host or a Co-host opens check-in; everyone who signed up ahead (a Player with an email, from their own sign-up or the guest list) answers on their phone "Did you bring your gift today?": **Yes, I'm playing** checks them in; **I forgot it, I'll watch** makes them a Guest by the same name. The Host or a Co-host can check anyone in, or mark them not playing. A Player the Host typed in without an email, and the Host or a Co-host who plays, count as checked in. Starting the Game draws only Players who've checked in; one who checks in later joins those not yet called, like a Late Arrival, and one who never does is never called. A Game made for right now has no check-in: signing up in the room is checking in.
+_Avoid_: RSVP, attendance
+
 **Late Arrival**:
 A Player added after the Game has started; they simply join the Players not yet called. Once the Final Round has started, a Late Arrival gets no Turn.
 

@@ -34,6 +34,8 @@ export const createGameBody = z.object({
   approveNames: z.boolean().default(false),
   moderation: moderation.default("open"),
   settings: gameSettings,
+  /** Made for later, with the link sent ahead: check-in on the day, before the start. False: right now. */
+  later: z.boolean().default(false),
   /** The Organization whose Theme it shows: one the Host is the Organizer of. */
   orgId: id.optional(),
   /** Made with "Try a demo game". */
@@ -69,6 +71,8 @@ export const gameOptionsEdit = z.object({
   name: name.optional(),
   tagline: z.string().trim().max(100).optional(),
   whenWhere: z.string().trim().max(120).optional(),
+  /** Right now or later; only until check-in opens or the Game starts. */
+  later: z.boolean().optional(),
   turnSeconds: turnSeconds.optional(),
   rosterMode: rosterMode.optional(),
   approveNames: z.boolean().optional(),
@@ -189,6 +193,8 @@ export const personBody = z
 export const command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("AddPlayer"), playerId: id, name }),
   z.strictObject({ type: z.literal("StartGame") }),
+  // The Host or a Co-host checks a Player in (they're here with their gift, or have no phone).
+  z.strictObject({ type: z.literal("ConfirmPlayer"), playerId: id }),
   // The name may be left empty, to keep up with a fast party: it's then "Ann's gift" (by who opened it) until someone names it.
   z.strictObject({ type: z.literal("OpenGift"), playerId: id, giftId: id, name: z.string().trim().max(100), description: description.exactOptional() }),
   z.strictObject({ type: z.literal("Steal"), playerId: id, giftId: id }),
@@ -205,6 +211,9 @@ export const command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("EndGame") }),
   z.strictObject({ type: z.literal("DescribeGift"), giftId: id, name, description }),
 ]) satisfies z.ZodType<Command>;
+
+/** A Player answers "Did you bring your gift today?" from their own phone: yes (checked in), or no (they'll watch). */
+export const checkInBody = z.object({ playing: z.boolean() });
 
 export const voteStatusBody = z.object({
   status: z.enum(["open", "closed"]),

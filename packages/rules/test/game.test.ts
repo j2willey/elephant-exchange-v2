@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   activePlayers,
+  checkIn,
   decide,
   evolve,
   gifts,
@@ -931,5 +932,89 @@ describe("Renaming a Player", () => {
   it("refuses a Player who isn't in the Game", () => {
     const state = play({ activeSlots: 1, maxSteals: 3 }, started(), scriptedDraw(["bob", "cat", "ann"]));
     expect(decide(state, { type: "RenamePlayer", playerId: "zed", name: "Zed" }, scriptedDraw([]))).toMatchObject({ code: "NoSuchPlayer" });
+  });
+});
+
+describe("Check-in", () => {
+  // Ann and Bob signed up ahead; Cat has no phone, so the Host typed her in, and she counts as here.
+  const ahead: Command[] = [...addPlayers("ann", "bob", "cat"), { type: "OpenCheckIn", notConfirmed: ["ann", "bob"] }];
+
+  it("opens before the Game starts, listing who hasn't checked in, without starting it or calling anyone", () => {
+    const state = play({ activeSlots: 1, maxSteals: 3 }, ahead, scriptedDraw([]));
+    expect(phase(state)).toBe("setup");
+    expect(checkIn(state)).toEqual({ open: true, waiting: ["ann", "bob"] });
+    expect(activePlayers(state)).toEqual([]);
+  });
+
+  it("is closed in a Game that never opens it, which plays as before", () => {
+    const state = play({ activeSlots: 1, maxSteals: 3 }, [...addPlayers("ann", "bob"), { type: "StartGame" }], scriptedDraw(["ann", "bob"]));
+    expect(checkIn(state)).toEqual({ open: false, waiting: [] });
+    expect(activePlayers(state)).toEqual(["ann"]);
+  });
+
+  it("opens once, and only before the Game starts", () => {
+    const draw = scriptedDraw(["cat", "ann"]);
+    const open = play({ activeSlots: 1, maxSteals: 3 }, ahead, draw);
+    expect(decide(open, { type: "OpenCheckIn", notConfirmed: [] }, draw)).toMatchObject({ code: "WrongPhase" });
+    const started = evolveAll(open, decide(open, { type: "StartGame" }, draw));
+    expect(decide(started, { type: "OpenCheckIn", notConfirmed: [] }, draw)).toMatchObject({ code: "WrongPhase" });
+  });
+
+  it("starts the Game drawing only the Players who've checked in", () => {
+    const draw = recordingDraw(scriptedDraw(["ann", "cat"]));
+    const state = play({ activeSlots: 1, maxSteals: 3 }, [...ahead, { type: "ConfirmPlayer", playerId: "ann" }, { type: "StartGame" }], draw);
+    expect(draw.offered[0]).toEqual(["ann", "cat"]);
+    expect([...activePlayers(state), ...onDeck(state)]).toEqual(["ann", "cat"]);
+    expect(checkIn(state).waiting).toEqual(["bob"]);
+  });
+
+  it("never calls someone who doesn't check in, even when nobody else is left", () => {
+    const draw = scriptedDraw(["cat"]);
+    const state = play({ activeSlots: 1, maxSteals: 3 }, [...ahead, { type: "StartGame" }, { type: "OpenGift", playerId: "cat", giftId: "g1", name: "Mug" }], draw);
+    expect(activePlayers(state)).toEqual([]);
+    expect(onDeck(state)).toEqual([]);
+  });
+
+  it("lets someone check in after the start, joining those not yet called, like a Late Arrival", () => {
+    const draw = scriptedDraw(["cat", "bob"]);
+    const state = play(
+      { activeSlots: 1, maxSteals: 3 },
+      [...ahead, { type: "StartGame" }, { type: "ConfirmPlayer", playerId: "bob" }],
+      draw,
+    );
+    expect(activePlayers(state)).toEqual(["cat"]);
+    expect(onDeck(state)).toEqual(["bob"]);
+    expect(checkIn(state).waiting).toEqual(["ann"]);
+  });
+
+  it("counts a Player added once check-in is open as checked in, unless added as not yet", () => {
+    const state = play(
+      { activeSlots: 1, maxSteals: 3 },
+      [...ahead, { type: "AddPlayer", playerId: "dan", name: "Dan" }, { type: "AddPlayer", playerId: "eve", name: "Eve", confirmed: false }],
+      scriptedDraw([]),
+    );
+    expect(checkIn(state).waiting).toEqual(["ann", "bob", "eve"]);
+  });
+
+  it("takes someone who forgot their gift off the list when they're removed", () => {
+    const state = play({ activeSlots: 1, maxSteals: 3 }, [...ahead, { type: "RemovePlayer", playerId: "bob" }], scriptedDraw([]));
+    expect(checkIn(state).waiting).toEqual(["ann"]);
+  });
+
+  it("checks someone in once: a second time changes nothing, and nobody who isn't a Player", () => {
+    const draw = scriptedDraw([]);
+    const state = play({ activeSlots: 1, maxSteals: 3 }, [...ahead, { type: "ConfirmPlayer", playerId: "ann" }], draw);
+    expect(decide(state, { type: "ConfirmPlayer", playerId: "ann" }, draw)).toEqual([]);
+    expect(decide(state, { type: "ConfirmPlayer", playerId: "zed" }, draw)).toMatchObject({ code: "NoSuchPlayer" });
+  });
+
+  it("isn't undone with a Pick: checking in closes the Undo window like adding a Player", () => {
+    const draw = scriptedDraw(["cat", "ann"]);
+    const state = play(
+      { activeSlots: 1, maxSteals: 3 },
+      [...ahead, { type: "StartGame" }, { type: "OpenGift", playerId: "cat", giftId: "g1", name: "Mug" }, { type: "ConfirmPlayer", playerId: "ann" }],
+      draw,
+    );
+    expect(decide(state, { type: "Undo" }, draw)).toMatchObject({ code: "NothingToUndo" });
   });
 });

@@ -149,6 +149,10 @@ body {
   border: 1px solid var(--line);
   border-radius: var(--radius);
 }
+/* A card that's one paragraph flows as text: a grid would put each bold name on a row of its own. */
+p.card {
+  display: block;
+}
 
 /* A card shown inside another (the sign-in form in the join panel) shouldn't draw a second box. */
 .card .card {
@@ -3747,4 +3751,48 @@ kbd {
 .demo-hint-host {
   display: block;
   margin-top: 4px;
+}
+
+/* "When is the swap?": Right now or Later, on New Game and in Settings. */
+.when-swap {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.when-swap legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+/* Check-in: the Host's list of who hasn't checked in, and the phone's question. */
+.check-in-waiting {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.check-in-waiting li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.check-in-waiting li span {
+  flex: 1;
+}
+.check-in-ask {
+  border-left: 4px solid var(--brand);
+}
+.on-the-day {
+  margin: 8px 0;
+  padding: 12px 16px;
+  border-left: 4px solid var(--brand);
+}
+.on-the-day ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
 }

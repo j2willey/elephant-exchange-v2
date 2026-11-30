@@ -1,6 +1,6 @@
 # Check-in: "Did you bring your gift?"
 
-_Jim, 2026-11-30._
+_Jim, 2026-11-30. Built 2026-11-30._
 
 ## The problem
 
@@ -92,7 +92,11 @@ In a Right now Game there's no check-in: Create, then Start Game, as today.
 - Web: a Later Game's phone asks once check-in opens and not before; "I forgot it" makes them a Guest who can still post; the console's count and list; Start Game draws only confirmed Players; a Right now Game shows none of this.
 - Guide: a short "Check-in on the day" part under Running the Game.
 
-## Open questions for Jim
+## Decided (Jim, 2026-11-30)
 
-1. Should a Later Game's phones also get a nudge before check-in, say when the Host opens the Game on the day? (Proposed: no; one question, at check-in.)
-2. When the Host presses Start Game with people still unconfirmed, ask "4 haven't checked in yet. Start anyway?" (Proposed: yes, one confirm.)
+1. No nudge before check-in: one question, when check-in opens.
+2. Start Game with people not yet checked in asks first: "4 haven't checked in yet. Start anyway?"
+3. **Tell the Host about the check-in step, clearly and ahead of time**, so they don't arrive at lunch, open the Game, and open check-in and start at the same moment. Opening check-in is a step of its own, as people arrive:
+   - New Game (Later): the hint says the day has two steps, Open check-in as people arrive, then Start Game.
+   - The Host's tips on a new Later Game's console, and the Guide's "three things to do before the party", say so too.
+   - Before check-in opens, a Later Game's console leads with **Open check-in** ("Do this as people arrive, well before you start"), with Start Game second.

@@ -71,6 +71,8 @@ export interface NewGameRequest {
   demo?: boolean;
   /** A demo someone started, for the statistics: Create demo game, or a guided tour's first Game. */
   demoStart?: "self" | "guided";
+  /** Made for later, with the link sent ahead: check-in on the day before the start. */
+  later?: boolean;
 }
 
 
@@ -128,7 +130,7 @@ export type RenameWho = { playerId: string } | { postId: string } | { key: strin
 export const isReturnPath = (path: string) => /^\/(?![/\\])[\x21-\x7e]*$/.test(path) && path.length <= 200;
 
 
-export type CommandResult = { ok: true; game: SharedGame } | { ok: false; code: RuleErrorCode | "Forbidden" | "Failed"; message: string };
+export type CommandResult = { ok: true; game: SharedGame } | { ok: false; code: RuleErrorCode | "CheckInFirst" | "Forbidden" | "Failed"; message: string };
 
 export interface ApiOptions {
   /** Where live updates come from; the page's own origin when left out. */
@@ -306,7 +308,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     /** Changes a Game's name, turn timer or who adds the Players; only those given. */
     async setGameOptions(
       gameId: string,
-      options: { name?: string; tagline?: string; whenWhere?: string; turnSeconds?: number; rosterMode?: RosterMode; approveNames?: boolean; postsPerMinute?: number; repitchMinutes?: number },
+      options: { name?: string; tagline?: string; whenWhere?: string; later?: boolean; turnSeconds?: number; rosterMode?: RosterMode; approveNames?: boolean; postsPerMinute?: number; repitchMinutes?: number },
     ): Promise<SharedGame | undefined> {
       const res = await sendJson("PATCH", `/api/games/${encodeURIComponent(gameId)}/options`, options);
       return res.ok ? ((await res.json()) as SharedGame) : undefined;
@@ -452,7 +454,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       await postJson("/api/auth/sign-out");
     },
 
-    async createGame({ name, orgId, options, start, looked, remember, demo, demoStart }: NewGameRequest): Promise<string> {
+    async createGame({ name, orgId, options, start, looked, remember, demo, demoStart, later }: NewGameRequest): Promise<string> {
       const { activeSlots, maxSteals, ...rest } = options;
       const res = await postJson("/api/games", {
         settings: { activeSlots, maxSteals },
@@ -464,6 +466,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
         ...(remember === undefined ? {} : { remember }),
         ...(demo ? { demo } : {}),
         ...(demo && demoStart ? { demoStart } : {}),
+        ...(later ? { later } : {}),
       });
       if (res.status === 503) throw new ServerBusy();
       if (res.status !== 201) throw new Error(`creating a Game failed: ${res.status}`);
@@ -862,17 +865,31 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     },
 
     /** `draws`: in a demo Game, who the Draws this command makes pick, in order (the guided tour's, ADR 0006). */
+    /** The Host or a Co-host opens check-in, in a Game made for later. */
+    async openCheckIn(gameId: string): Promise<CommandResult> {
+      return commandResult(await postJson(`/api/games/${encodeURIComponent(gameId)}/check-in`));
+    },
+    /** A Player answers "Did you bring your gift today?": yes checks them in; no makes them a Guest who watches. */
+    async checkIn(gameId: string, playing: boolean): Promise<CommandResult> {
+      return commandResult(await postJson(`/api/games/${encodeURIComponent(gameId)}/me/check-in`, { playing }));
+    },
+
     async command(gameId: string, command: Command, draws?: string[]): Promise<CommandResult> {
       const path = `/api/games/${encodeURIComponent(gameId)}/commands`;
       const res = draws
         ? await fetchFn(path, { method: "POST", headers: { "content-type": "application/json", "x-demo-draws": draws.join(",") }, body: JSON.stringify(command) })
         : await postJson(path, command);
-      if (res.ok) return { ok: true, game: (await res.json()) as GameView };
-      if (res.status === 409) return { ok: false, ...((await res.json()) as { code: RuleErrorCode; message: string }) };
-      if (res.status === 401 || res.status === 403) return { ok: false, code: "Forbidden", message: "Only the Host and Co-hosts can do that." };
-      return { ok: false, code: "Failed", message: "Something went wrong. Please try again." };
+      return commandResult(res);
     },
   };
+}
+
+/** A command's answer: the Game as it now stands, or why it was refused, in words to show. */
+async function commandResult(res: Response): Promise<CommandResult> {
+  if (res.ok) return { ok: true, game: (await res.json()) as GameView };
+  if (res.status === 409) return { ok: false, ...((await res.json()) as { code: RuleErrorCode; message: string }) };
+  if (res.status === 401 || res.status === 403) return { ok: false, code: "Forbidden", message: "Only the Host and Co-hosts can do that." };
+  return { ok: false, code: "Failed", message: "Something went wrong. Please try again." };
 }
 
 export type Api = ReturnType<typeof createApi>;

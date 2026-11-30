@@ -13,6 +13,11 @@ export const games = sqliteTable("games", {
   tagline: text("tagline").notNull().default(""),
   /** When and where the party is, as the Host writes it ("Fri Dec 12, 10 am · Room B"), for the welcome screen; "" for none. */
   whenWhere: text("when_where").notNull().default(""),
+  /**
+   * Made for later (the link sent ahead), not for right now: on the day the Host opens check-in, and everyone who
+   * signed up ahead confirms they brought their gift before they can be called.
+   */
+  later: integer("later", { mode: "boolean" }).notNull().default(false),
   /** Who adds Players: only the Host and Co-hosts ("host"), or people themselves from their phones too ("self"). */
   rosterMode: text("roster_mode", { enum: ["host", "self"] }).notNull().default("host"),
   /** The Game's rule for Posts: "open" (they appear at once), "approval" (each waits for a Host) or "paused" (no posting). */

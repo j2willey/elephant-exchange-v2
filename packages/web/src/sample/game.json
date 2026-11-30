@@ -2,6 +2,8 @@
  "id": "oe3dBFbf60JQX0qLWPw8gg",
  "name": "Acme Holiday Party",
  "demo": false,
+ "later": false,
+ "checkIn": { "open": false, "waiting": [] },
  "theme": {
   "organization": null,
   "color": null,

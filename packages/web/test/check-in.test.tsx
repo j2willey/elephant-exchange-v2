@@ -1,0 +1,157 @@
+import { RECOMMENDED_OPTIONS } from "@elephant/rules";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { browser, drawInOrder, onTab, openApp, startServer } from "./harness.js";
+
+/** Laptop or phone: the test browser has no screen size of its own. */
+function screenWidth(wide: boolean) {
+  vi.stubGlobal("matchMedia", (query: string) => ({
+    matches: wide && query.includes("min-width"),
+    media: query,
+    addEventListener() {},
+    removeEventListener() {},
+  }));
+}
+beforeEach(() => screenWidth(false));
+afterEach(() => vi.unstubAllGlobals());
+
+/** A Self sign-up Game made for later: Ann and Bob signed up ahead from the link; Cat has no phone, so the Host typed her in. */
+async function lunchSwap({ later = true } = {}) {
+  const server = await startServer({ draw: drawInOrder });
+  const host = await server.signedIn("host@example.com");
+  const id = await host.createGame({ name: "Holiday lunch", later, options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3, rosterMode: "self" } });
+  const ann = await server.signedIn("ann@example.com");
+  await ann.join(id, "Ann");
+  const bob = await server.signedIn("bob@example.com");
+  await bob.join(id, "Bob");
+  await host.command(id, { type: "AddPlayer", playerId: "cat", name: "Cat" });
+  return { ...server, host, ann, bob, id, user: userEvent.setup() };
+}
+
+const ask = () => screen.queryByRole("region", { name: /check in/i });
+
+describe("Making a Game for later", () => {
+  it("asks when the swap is on New Game, and says the day has two steps: Open check-in, then Start game", async () => {
+    const { signedIn } = await startServer();
+    const host = await signedIn("host@example.com");
+    openApp(host);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /new game/i }));
+
+    const when = screen.getByRole("group", { name: /when is the swap/i });
+    expect(within(when).getByRole("radio", { name: /right now/i })).toBeChecked();
+    await user.click(within(when).getByRole("radio", { name: /later/i }));
+    expect(when).toHaveTextContent(/open check-in.*start game/i);
+    await user.click(screen.getByRole("button", { name: /use recommended settings/i }));
+
+    // The new Game's console leads with Open check-in, says when, and repeats the two steps in its tips.
+    const open = await screen.findByRole("button", { name: /open check-in/i });
+    expect(open.parentElement).toHaveTextContent(/as people arrive, well before you start/i);
+    expect(screen.queryByRole("button", { name: /^start game$/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("note", { name: /on the day/i })).toHaveTextContent(/open check-in.*start game/i);
+    expect((await host.myGames())[0]).toBeDefined();
+  });
+});
+
+describe("Check-in, on the Host's console", () => {
+  it("lists who hasn't checked in, lets the Host check someone in, and asks before starting without the rest", async () => {
+    const { host, id, user } = await lunchSwap();
+    openApp(host, `/games/${id}`);
+
+    await user.click(await screen.findByRole("button", { name: /open check-in/i }));
+    const list = await screen.findByRole("region", { name: /^check-in$/i });
+    expect(list).toHaveTextContent(/checked in: 1 of 3/i); // Cat, typed in by the Host, counts as here
+    expect(within(list).getByRole("list", { name: /not checked in yet/i })).toHaveTextContent(/ann.*bob/i);
+
+    await user.click(within(list).getByRole("button", { name: /check in ann/i }));
+    await waitFor(() => expect(screen.getByRole("region", { name: /^check-in$/i })).toHaveTextContent(/checked in: 2 of 3/i));
+
+    await user.click(screen.getByRole("button", { name: /^start game$/i }));
+    const anyway = screen.getByRole("group", { name: /start anyway/i });
+    expect(anyway).toHaveTextContent(/1 person hasn't checked in yet/i);
+    await user.click(within(anyway).getByRole("button", { name: /start anyway/i }));
+
+    await waitFor(async () => expect((await host.game(id))!.phase).toBe("playing"));
+    const game = (await host.game(id))!;
+    expect([...game.active, ...game.onDeck].map((p) => game.players.find((x) => x.id === p)!.name).sort()).toEqual(["Ann", "Cat"]);
+  });
+
+  it("is the same on a laptop", async () => {
+    screenWidth(true);
+    const { host, id, user } = await lunchSwap();
+    openApp(host, `/games/${id}`);
+    await user.click(await screen.findByRole("button", { name: /open check-in/i }));
+    expect(await screen.findByRole("region", { name: /^check-in$/i })).toHaveTextContent(/checked in: 1 of 3/i);
+    expect(screen.getByRole("button", { name: /^start game$/i })).toBeInTheDocument();
+  });
+});
+
+describe("Check-in, on a Player's phone", () => {
+  it("isn't asked before check-in opens; then asks once, and Yes checks them in", async () => {
+    const { host, ann, id, user } = await lunchSwap();
+    openApp(ann, `/games/${id}`);
+    await screen.findByText(/waiting for the host to start/i);
+    expect(ask()).not.toBeInTheDocument();
+
+    await host.openCheckIn(id);
+    const question = await screen.findByRole("region", { name: /check in/i });
+    expect(question).toHaveTextContent(/did you bring your gift today/i);
+    expect(screen.getByText(/checking in · 1 of 3 so far/i)).toBeInTheDocument();
+    await user.click(within(question).getByRole("button", { name: /yes, i'm playing/i }));
+
+    await waitFor(() => expect(ask()).not.toBeInTheDocument());
+    expect((await host.game(id))!.checkIn.waiting).not.toContain((await ann.game(id))!.me!.playerId);
+  });
+
+  it("lets someone who forgot their gift watch instead, as a Guest who can still chat", async () => {
+    const { host, bob, id, user } = await lunchSwap();
+    await host.openCheckIn(id);
+    openApp(bob, `/games/${id}`);
+
+    await user.click(await screen.findByRole("button", { name: /i forgot it, i'll watch/i }));
+    expect(await screen.findByText(/no worries: you're watching this one/i)).toBeInTheDocument();
+    await waitFor(async () => expect((await host.game(id))!.players.map((p) => p.name)).not.toContain("Bob"));
+    expect((await bob.game(id))!.me).toBeNull();
+
+    cleanup();
+    openApp(bob, `/games/${id}`);
+    await onTab(/^post/i);
+    expect(await screen.findByRole("form", { name: /post to the chat/i })).toBeInTheDocument();
+  });
+
+  it("asks someone joining once check-in is open to say they brought it", async () => {
+    const { host, id, origin } = await lunchSwap();
+    await host.openCheckIn(id);
+    openApp(browser(origin), `/games/${id}`, { welcome: true });
+    expect(await screen.findByRole("checkbox", { name: /i brought my gift, and i'm playing/i })).toBeInTheDocument();
+  });
+
+  it("calls signing up ahead a plan, before check-in opens", async () => {
+    const { id, origin } = await lunchSwap();
+    openApp(browser(origin), `/games/${id}`, { welcome: true });
+    expect(await screen.findByRole("checkbox", { name: /i'm planning to bring a gift/i })).toBeInTheDocument();
+  });
+});
+
+describe("The big screen during check-in", () => {
+  it("asks everyone to check in on their phone, with how many have", async () => {
+    const { host, id } = await lunchSwap();
+    await host.openCheckIn(id);
+    openApp(host, `/games/${id}/screen`);
+    expect(await screen.findByText(/check in on your phone · 1 of 3 checked in so far/i)).toBeInTheDocument();
+  });
+});
+
+describe("A Game made for right now", () => {
+  it("has no check-in: Start game is there from the beginning, as before", async () => {
+    const { host, ann, id } = await lunchSwap({ later: false });
+    openApp(host, `/games/${id}`);
+    expect(await screen.findByRole("button", { name: /^start game$/i })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /open check-in/i })).not.toBeInTheDocument();
+    cleanup();
+    openApp(ann, `/games/${id}`);
+    await screen.findByText(/waiting for the host to start/i);
+    expect(ask()).not.toBeInTheDocument();
+  });
+});

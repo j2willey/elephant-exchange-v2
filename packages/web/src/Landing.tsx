@@ -531,6 +531,33 @@ export function Playbook() {
         </p>
       </section>
 
+      <section className="card" id="check-in">
+        <h3>✅ Check-in on the day</h3>
+        <p>
+          People with the best intentions forget the gift on the kitchen counter. So for a Game you send out ahead of time
+          (choose <strong>Later: I'll send the link ahead</strong> when you create it), the day has two steps:
+        </p>
+        <ol>
+          <li>
+            <strong>Open check-in as people arrive</strong>, well before you start: say, when lunch begins at noon for a
+            swap at 1:00. Everyone who signed up ahead gets one question on their phone, "Did you bring your gift today?",
+            and answers <em>Yes, I'm playing</em> or <em>I forgot it, I'll watch</em>. Watching is welcome: they can still
+            follow along and chat. Your console shows how many have checked in, and who hasn't, so you can check someone
+            in yourself (they're here with their gift, or have no phone) or mark them as not playing. The big screen asks
+            everyone to check in.
+          </li>
+          <li>
+            <strong>Start the Game when the swap begins.</strong> Only those checked in are called, so nobody who left
+            their gift at home takes one from someone else. Someone who checks in late joins the line.
+          </li>
+        </ol>
+        <p>
+          Don't leave opening check-in until you start: give people the time it takes to find their phones. For a swap
+          everyone joins in the room (<strong>Right now: everyone's here</strong>), there's no check-in: signing up is
+          checking in.
+        </p>
+      </section>
+
       <section className="card">
         <h3>🎁 Running the Game</h3>
         <p>

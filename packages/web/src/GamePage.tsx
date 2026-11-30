@@ -1,3 +1,4 @@
+import { CheckInAsk, CheckInList, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
 import { MyName, NamesToApprove, RenameButton } from "./Rename.js";
@@ -50,7 +51,14 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
 
   async function send(command: Command) {
     if (game === "loading" || !game) return;
-    const result = await api.command(game.id, command);
+    shown(await api.command(game.id, command));
+  }
+  /** In a Game made for later: check-in opens, as people arrive, before the start. */
+  async function openCheckIn() {
+    if (game === "loading" || !game) return;
+    shown(await api.openCheckIn(game.id));
+  }
+  function shown(result: CommandResult) {
     if (result.ok) {
       accept(result.game);
       setError(null);
@@ -83,12 +91,10 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
       {runs && game.phase !== "ended" && <AddPlayer onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}
       {runs && game.phase === "setup" && <RosterPaste gameId={game.id} roster={game.players.map((p) => p.name)} onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}
       {runs && <SendInvitations game={game} list={guestList} />}
+      {runs && <CheckInList game={game} send={send} />}
       {runs && game.phase === "setup" && (
         <>
-          <button disabled={game.players.length < 2} onClick={() => send({ type: "StartGame" })}>
-            Start game
-          </button>
-          {game.players.length < 2 && <p className="muted hint">Add at least 2 players to start.</p>}
+          <StartControls game={game} send={send} openCheckIn={openCheckIn} />
           <p className="playbook-nudge">
             📖 Before the party: the <Link to="/guide">Host's Guide</Link> explains how it all works.
           </p>
@@ -170,6 +176,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
       <LaptopConsole
         game={game}
         send={send}
+        openCheckIn={openCheckIn}
         error={error}
         accept={accept}
         posts={posts}
@@ -346,6 +353,7 @@ function GuestView({
         {game.tagline && <p className="game-tagline">{game.tagline}</p>}
         {game.phase === "setup" && <WhenWhere game={game} />}
       </header>
+      <CheckInAsk game={game} accept={accept} />
 
       <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="stack">
         {tab === "gifts" && (
@@ -511,7 +519,13 @@ function StatusBar({ game, mine }: { game: GameView; mine: boolean }) {
   const names = (ids: string[]) => ids.map((id) => game.players.find((p) => p.id === id)?.name ?? "?").join(", ") || "nobody";
   const final = game.phase === "finalRound" ? "Final Round · " : "";
   let body: ReactNode;
-  if (game.phase === "setup") {
+  if (game.phase === "setup" && game.checkIn.open) {
+    body = (
+      <p>
+        Checking in · {game.players.length - game.checkIn.waiting.length} of {game.players.length} so far
+      </p>
+    );
+  } else if (game.phase === "setup") {
     body = (
       <p>
         Waiting for the Host to start · {game.players.length} {game.players.length === 1 ? "player" : "players"} so far

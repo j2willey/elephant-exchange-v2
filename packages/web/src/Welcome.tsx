@@ -87,6 +87,8 @@ export function WelcomeForm({ game, signedIn, accept, onWatch }: { game: GameVie
   const [error, setError] = useState<string | null>(null);
   const selfSignUp = game.rosterMode === "self";
   const started = game.phase !== "setup";
+  // A Game made for later, before check-in opens: signing up is a plan; on the day they check in to confirm it.
+  const ahead = game.later && !game.checkIn.open && !started;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -172,13 +174,21 @@ export function WelcomeForm({ game, signedIn, accept, onWatch }: { game: GameVie
       )}
       <label className="check">
         <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
-        {selfSignUp ? "I brought a gift, and I'm playing" : "I brought a gift: ask the Host to add me as a Player"}
+        {selfSignUp
+          ? ahead
+            ? "I'm planning to bring a gift, and play"
+            : game.later
+              ? "I brought my gift, and I'm playing"
+              : "I brought a gift, and I'm playing"
+          : "I brought a gift: ask the Host to add me as a Player"}
       </label>
       <p className="muted hint">
         {gift && selfSignUp
           ? started
             ? "You'll join the Players not called yet."
-            : "You'll be on the Players list, waiting for the Host to start."
+            : ahead
+              ? "You'll be on the Players list. On the day, you'll check in on your phone to say you brought it."
+              : "You'll be on the Players list, waiting for the Host to start."
           : gift
             ? "The Host adds you with a tap. Meanwhile you can chat and post photos."
             : "You can chat and post photos as a guest."}

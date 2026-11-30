@@ -198,6 +198,15 @@ export function SendInvitations({ game, list }: { game: GameView; list: GuestLis
             person in as their Player, so they're in without typing anything. It comes from Elephant Exchange's address,
             so it may land in spam.
           </p>
+          {!game.later && game.phase === "setup" && !game.checkIn.open && (
+            <p className="muted hint">
+              Sending these ahead of the party? Make this Game for later, so on the day people check in to say they brought
+              their gift, and only they are called.{" "}
+              <button type="button" className="link" onClick={() => void api.setGameOptions(game.id, { later: true })}>
+                Make it for later
+              </button>
+            </p>
+          )}
           <div className="inline">
             <button type="button" disabled={busy} onClick={() => void send()}>
               {busy ? "Sending…" : "Send"}

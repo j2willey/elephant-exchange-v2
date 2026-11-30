@@ -12,7 +12,15 @@ export interface GameSettings {
 export type DrawFn = (candidates: PlayerId[]) => PlayerId;
 
 export type Command =
-  | { type: "AddPlayer"; playerId: PlayerId; name: string }
+  /** `confirmed: false`: added once check-in is open but not checked in yet (left out, they're checked in). */
+  | { type: "AddPlayer"; playerId: PlayerId; name: string; confirmed?: boolean }
+  /**
+   * Opens check-in before the Game starts (a Game made for later): the Players listed must check in, saying they
+   * brought their gift, before they can be drawn. The server says who: those who signed up ahead.
+   */
+  | { type: "OpenCheckIn"; notConfirmed: PlayerId[] }
+  /** A Player checks in (or the Host checks them in): they brought their gift, and can be drawn. */
+  | { type: "ConfirmPlayer"; playerId: PlayerId }
   | { type: "StartGame" }
   | { type: "OpenGift"; playerId: PlayerId; giftId: GiftId; name: string; description?: string }
   | { type: "Steal"; playerId: PlayerId; giftId: GiftId }
@@ -30,7 +38,9 @@ export type Command =
 
 /** What actually happened; these are what the Game's log stores. */
 export type Event =
-  | { type: "PlayerAdded"; playerId: PlayerId; name: string }
+  | { type: "PlayerAdded"; playerId: PlayerId; name: string; confirmed?: false }
+  | { type: "CheckInOpened"; notConfirmed: PlayerId[] }
+  | { type: "PlayerConfirmed"; playerId: PlayerId }
   | { type: "GameStarted" }
   | { type: "PlayerDrawn"; playerId: PlayerId }
   | { type: "GiftOpened"; playerId: PlayerId; giftId: GiftId; name: string; description?: string }
@@ -56,6 +66,8 @@ export interface RuleError {
 interface Player {
   id: PlayerId;
   name: string;
+  /** Checked in: they brought their gift. Only a Game with check-in has anyone who isn't; only they can be drawn. */
+  confirmed: boolean;
 }
 
 interface Gift {
@@ -75,6 +87,8 @@ export type Phase = "setup" | "playing" | "finalRound" | "ended";
 export interface GameState {
   settings: GameSettings;
   phase: Phase;
+  /** Check-in has opened (a Game made for later): Players not confirmed aren't drawn until they check in. */
+  checkIn: boolean;
   /** Unopened Gifts still on the table; counted by the Host when the Final Round starts. */
   leftoverGifts: number;
   players: Player[];
@@ -96,7 +110,7 @@ export interface GameState {
 }
 
 export function newGame(settings: GameSettings): GameState {
-  return { settings, phase: "setup", leftoverGifts: 0, players: [], called: [], active: [], onDeck: [], takenFrom: {}, gifts: [], picks: 0, beforeLastPick: null };
+  return { settings, phase: "setup", checkIn: false, leftoverGifts: 0, players: [], called: [], active: [], onDeck: [], takenFrom: {}, gifts: [], picks: 0, beforeLastPick: null };
 }
 
 export function decide(state: GameState, command: Command, draw: DrawFn): Event[] | RuleError {
@@ -119,8 +133,23 @@ export function decide(state: GameState, command: Command, draw: DrawFn): Event[
     return { code: "NotActive", message: "It isn't this Player's Turn" };
   }
   switch (command.type) {
-    case "AddPlayer":
-      return withDraws(state, [{ type: "PlayerAdded", playerId: command.playerId, name: command.name }], draw);
+    case "AddPlayer": {
+      const added: Event = { type: "PlayerAdded", playerId: command.playerId, name: command.name };
+      return withDraws(state, [command.confirmed === false ? { ...added, confirmed: false } : added], draw);
+    }
+    case "OpenCheckIn": {
+      if (state.phase !== "setup" || state.checkIn) {
+        return { code: "WrongPhase", message: state.checkIn ? "Check-in is already open" : "The Game has already started" };
+      }
+      const players = new Set(state.players.map((p) => p.id));
+      return [{ type: "CheckInOpened", notConfirmed: command.notConfirmed.filter((id) => players.has(id)) }];
+    }
+    case "ConfirmPlayer": {
+      const player = state.players.find((p) => p.id === command.playerId);
+      if (!player) return { code: "NoSuchPlayer", message: "There's no such Player in this Game" };
+      if (player.confirmed) return [];
+      return withDraws(state, [{ type: "PlayerConfirmed", playerId: command.playerId }], draw);
+    }
     case "StartGame":
       // A stale console could send it again: never put a Game under way (or a Final Round) back to its start.
       if (state.phase !== "setup") return { code: "WrongPhase", message: "The Game has already started" };
@@ -232,7 +261,11 @@ function putBack(gifts: Gift[], playerId: PlayerId): Gift[] {
 function apply(state: GameState, event: Event): GameState {
   switch (event.type) {
     case "PlayerAdded":
-      return { ...state, players: [...state.players, { id: event.playerId, name: event.name }] };
+      return { ...state, players: [...state.players, { id: event.playerId, name: event.name, confirmed: event.confirmed ?? true }] };
+    case "CheckInOpened":
+      return { ...state, checkIn: true, players: state.players.map((p) => (event.notConfirmed.includes(p.id) ? { ...p, confirmed: false } : p)) };
+    case "PlayerConfirmed":
+      return { ...state, players: state.players.map((p) => (p.id === event.playerId ? { ...p, confirmed: true } : p)) };
     case "GameStarted":
       return { ...state, phase: "playing" };
     case "FinalRoundStarted":
@@ -328,9 +361,9 @@ function without<V>(record: Record<PlayerId, V>, key: PlayerId): Record<PlayerId
   return rest;
 }
 
-/** Players never yet drawn: the pool for the next Draw. */
+/** Players never yet drawn, and checked in: the pool for the next Draw. */
 function notYetCalled(state: GameState): PlayerId[] {
-  return state.players.map((p) => p.id).filter((id) => !state.called.includes(id));
+  return state.players.filter((p) => p.confirmed && !state.called.includes(p.id)).map((p) => p.id);
 }
 
 /** On Deck Players move up while the active count is below the slot limit. */
@@ -406,6 +439,11 @@ export function leftoverGiftCount(state: GameState): number {
 
 export function phase(state: GameState): Phase {
   return state.phase;
+}
+
+/** Whether check-in is open (it stays so once the Game starts), and the Players who haven't checked in, in Roster order. */
+export function checkIn(state: GameState): { open: boolean; waiting: PlayerId[] } {
+  return { open: state.checkIn, waiting: state.players.filter((p) => !p.confirmed).map((p) => p.id) };
 }
 
 export function roster(state: GameState): { id: PlayerId; name: string }[] {

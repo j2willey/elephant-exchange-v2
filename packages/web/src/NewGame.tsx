@@ -29,6 +29,8 @@ export function NewGame({
   const [open, setOpen] = useState(false);
   const [noting, setNoting] = useState(false);
   const [name, setName] = useState("Gift exchange");
+  // When the swap is: right now (everyone is here), or later, with the link sent ahead and check-in on the day.
+  const [later, setLater] = useState(false);
   const [orgs, setOrgs] = useState<MyOrg[]>([]);
   const [orgId, setOrgId] = useState("");
   const [customizing, setCustomizing] = useState(false);
@@ -74,7 +76,7 @@ export function NewGame({
     setBusy(true);
     setFailed(null);
     try {
-      const id = await api.createGame({ name: name.trim(), orgId: orgId || undefined, ...request });
+      const id = await api.createGame({ name: name.trim(), orgId: orgId || undefined, later, ...request });
       if (request.remember === true) onOptionsSaved(request.options, true);
       if (request.remember === false) onOptionsSaved(saved, false);
       navigate(`/games/${id}`);
@@ -121,6 +123,23 @@ export function NewGame({
           </select>
         </>
       )}
+
+      <fieldset className="when-swap">
+        <legend>When is the swap?</legend>
+        <label className="check">
+          <input type="radio" name="when-swap" checked={!later} onChange={() => setLater(false)} /> Right now: everyone's here
+        </label>
+        <label className="check">
+          <input type="radio" name="when-swap" checked={later} onChange={() => setLater(true)} /> Later: I'll send the link ahead
+        </label>
+        {later && (
+          <p className="muted hint">
+            On the day there are two steps. As people arrive, press <strong>Open check-in</strong>: everyone who signed up
+            confirms on their phone that they brought their gift. Then press <strong>Start game</strong> when the swap begins.
+            Only those checked in are called.
+          </p>
+        )}
+      </fieldset>
 
       {!customizing && usesSaved && (
         <>

@@ -13,6 +13,7 @@ import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
   activePlayers,
+  checkIn,
   gifts,
   leftoverGiftCount,
   onDeck,
@@ -213,13 +214,17 @@ function tally(ballots: ReadonlyMap<string, string>): Record<string, number> {
 
 /** What screens are shown about a Game: answers from the rules module, never its internal state. */
 export function view(id: string, game: LoadedGame, now: Date) {
-  const { name, tagline, whenWhere, demo, rosterMode, moderation, approveNames, turnSeconds, postsPerMinute, repitchMinutes, clocks, state, seq, vote, screen } = game;
+  const { name, tagline, whenWhere, later, demo, rosterMode, moderation, approveNames, turnSeconds, postsPerMinute, repitchMinutes, clocks, state, seq, vote, screen } = game;
   return {
     id,
     name,
     tagline,
     /** When and where the party is, in the Host's words; "" for none. */
     whenWhere,
+    /** Made for later: on the day, check-in comes before the start. */
+    later,
+    /** Whether check-in has opened, and the Players who haven't checked in yet (they won't be called until they do). */
+    checkIn: checkIn(state),
     demo,
     theme: resolveTheme(id, game.theme),
     rosterMode,
@@ -679,6 +684,7 @@ export function createServer({
     const row = {
       id,
       name: body.data.name,
+      later: body.data.later,
       rosterMode,
       turnSeconds,
       approveNames,
@@ -696,6 +702,7 @@ export function createServer({
       if (remember === false) tx.update(users).set({ alwaysMyOptions: false }).where(eq(users.email, email)).run();
     });
     stats.gameCreated(id, { choice: start ?? null, looked, options });
+    if (body.data.later) stats.noteFeature(id, "later");
     // A durable count, so deleting demo Games never changes it (ADR-0005).
     if (body.data.demo && body.data.demoStart) stats.countToday(`demosStarted:${body.data.demoStart}`);
     return c.json({ id }, 201);
@@ -728,7 +735,7 @@ export function createServer({
 
 
   // People in a Game: the Co-hosts panel, Names, Co-hosts and self sign-up (people-routes.ts).
-  app.route("/", peopleRoutes({ access, people, feed, load: (id) => load(id)!, staffChanged }));
+  app.route("/", peopleRoutes({ access, people, feed, load: (id) => load(id)!, staffChanged, noteFeature: (id, feature) => stats.noteFeature(id, feature) }));
 
   /** The Host deletes their own Game, with everything in it (not a Co-host: it's the Host's Game). */
   app.delete("/api/games/:id", access.need("host", "Only the Host can delete a Game"), (c) => {
@@ -775,6 +782,9 @@ export function createServer({
     // A demo Game's made-up Players each get a stand-in email, so the Host can find them in the Co-hosts panel and
     // make one a Co-host, as with real people. At example.com, which takes no mail: nobody can ever sign in as one.
     const cmd = body.data;
+    // A Game made for later starts once check-in has opened, so nobody who signed up ahead is called unchecked.
+    if (cmd.type === "StartGame" && game.later && !checkIn(game.state).open && phase(game.state) === "setup")
+      return c.json({ code: "CheckInFirst", message: "Open check-in first, as people arrive" }, 409);
     const standIn = game.demo && cmd.type === "AddPlayer" ? people.standInEmail(id, cmd.name) : undefined;
     const result = run(id, cmd, (tx) => {
       if (standIn && cmd.type === "AddPlayer") people.linkPlayer(tx, id, cmd.playerId, standIn);
@@ -783,6 +793,20 @@ export function createServer({
     if (!("code" in result) && cmd.type === "ChangeSettings")
       for (const [option, value] of Object.entries(cmd.settings))
         if (value !== game.state.settings[option as keyof typeof game.state.settings]) stats.optionChanged(id, option);
+    return "code" in result ? c.json(result, 409) : c.json(result);
+  });
+
+  /**
+   * The Host or a Co-host opens check-in, in a Game made for later, as people arrive and well before the start.
+   * Everyone who signed up ahead (a Player with an email, but not the Host or a Co-host playing) must check in;
+   * a Player the Host typed in without an email counts as here.
+   */
+  app.post("/api/games/:id/check-in", access.need("staff", "Only the Host and Co-hosts can open check-in"), (c) => {
+    const { id } = c.var.access;
+    const game = load(id)!;
+    if (!game.later) return c.json({ code: "WrongPhase", message: "Only a Game made for later has check-in" }, 409);
+    const result = run(id, { type: "OpenCheckIn", notConfirmed: people.mustCheckIn(id, game) });
+    if (!("code" in result)) stats.noteFeature(id, "checkIn");
     return "code" in result ? c.json(result, 409) : c.json(result);
   });
 
@@ -949,12 +973,17 @@ export function createServer({
     const { id } = c.var.access;
     const body = await parseBody(c, gameOptionsEdit);
     if (!body.ok) return body.res;
-    const { name, tagline, whenWhere, turnSeconds, rosterMode, approveNames, postsPerMinute, repitchMinutes } = body.data;
+    const { name, tagline, whenWhere, later, turnSeconds, rosterMode, approveNames, postsPerMinute, repitchMinutes } = body.data;
+    // Right now or later is settled once check-in opens (who must check in is fixed then) or the Game starts.
+    const before = load(id)!;
+    if (later !== undefined && later !== before.later && (phase(before.state) !== "setup" || checkIn(before.state).open))
+      return c.json({ code: "WrongPhase", message: "Check-in has opened, so this Game stays as it is" }, 409);
     const counted = { turnSeconds, rosterMode, approveNames, postsPerMinute, repitchMinutes };
     const game = store.change(id, (was) => {
       for (const [option, value] of Object.entries(counted))
         if (value !== undefined && value !== was[option as keyof typeof counted]) stats.optionChanged(id, option);
-      return { name, tagline, whenWhere, ...counted };
+      if (later !== undefined && later !== was.later) stats.optionChanged(id, "later");
+      return { name, tagline, whenWhere, later, ...counted };
     })!;
     return c.json(view(id, game, now()));
   });

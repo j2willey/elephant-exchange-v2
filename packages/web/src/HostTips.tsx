@@ -13,12 +13,12 @@ export const TIPS = [
   {
     icon: "📝",
     title: "Set up the Game ahead of time",
-    body: "Create it a few days before the party and add When & where (\"Fri Dec 12, 10 am · Conference room B\"). Choose the settings for your crowd: a relaxed group may enjoy 3 or 4 Steals per gift and lots of back-and-forth, while 1 or 2 keeps it short when everyone needs to get back to work. Paste in the guest list now, so on the day you can start on time.",
+    body: "Create it a few days before the party, choosing \"Later\" for when the swap is, and add When & where (\"Fri Dec 12, 10 am · Conference room B\"). Choose the settings for your crowd: a relaxed group may enjoy 3 or 4 Steals per gift and lots of back-and-forth, while 1 or 2 keeps it short when everyone needs to get back to work. Paste in the guest list now, so on the day you can start on time.",
   },
   {
     icon: "🔗",
     title: "Send the link",
-    body: "Send the Game's link to your guests: in your own email, your team chat or the department list. Guests who'd like to can open it on their phones ahead of time and sign up; they'll see when and where it starts, and the Game waits until you start it. Ask them to tick \"I brought a gift\" only if they're bringing one, so there's a gift on the table for every Player.",
+    body: "Send the Game's link to your guests: in your own email, your team chat or the department list. Guests who'd like to can open it on their phones ahead of time and sign up; they'll see when and where it starts, and the Game waits until you start it. On the day, open check-in as people arrive, well before you start: each one confirms on their phone that they brought their gift, so someone who left it at home watches instead of taking a gift from someone else.",
   },
   {
     icon: "🎁",
@@ -82,6 +82,7 @@ export function BeforeTheParty({ game, onInvite }: { game: GameView; onInvite?: 
           ),
         }}
       />
+      {game.later && <OnTheDay />}
       <button
         type="button"
         className="link"
@@ -97,6 +98,28 @@ export function BeforeTheParty({ game, onInvite }: { game: GameView; onInvite?: 
         Got it, hide this
       </button>
     </section>
+  );
+}
+
+/**
+ * For a Game made for later: the day itself has two steps, so a Host doesn't arrive, open the Game, and open
+ * check-in and start in the same breath.
+ */
+export function OnTheDay() {
+  return (
+    <div className="on-the-day" role="note" aria-label="On the day">
+      <strong>On the day, two steps:</strong>
+      <ol>
+        <li>
+          <strong>Open check-in</strong> as people arrive (say, when lunch starts). Everyone who signed up confirms on their
+          phone that they brought their gift.
+        </li>
+        <li>
+          <strong>Start game</strong> when the swap begins. Only those checked in are called; anyone who checks in late
+          joins the line.
+        </li>
+      </ol>
+    </div>
   );
 }
 
