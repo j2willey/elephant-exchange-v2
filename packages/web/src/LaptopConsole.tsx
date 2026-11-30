@@ -1,3 +1,4 @@
+import { Watching } from "./Watching.js";
 import { CheckInList, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { RenameButton } from "./Rename.js";
@@ -8,7 +9,7 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { renderSVG } from "uqr";
 import type { Command } from "@elephant/rules";
-import type { GameView, GuestListEntry, Post, SharedGame, Viewer } from "./api.js";
+import type { GameView, GuestListEntry, Watcher, Post, SharedGame, Viewer } from "./api.js";
 import { Countdown } from "./Countdown.js";
 import { Feed } from "./Feed.js";
 import { EndGame } from "./GameSettings.js";
@@ -43,6 +44,7 @@ export function LaptopConsole({
   staffRole,
   guestOf,
   guestList,
+  watchers,
 }: {
   game: GameView;
   /** Whether a Player is the Host or a Co-host, marked beside their name. */
@@ -51,6 +53,8 @@ export function LaptopConsole({
   guestOf: (playerId: string) => GuestListEntry | undefined;
   /** The whole guest list, for Email invitations in the Invite dialog. */
   guestList: GuestListEntry[];
+  /** Who's watching (signed in, not playing), shown under the Participants. */
+  watchers: Watcher[];
   send: (command: Command) => Promise<void>;
   /** In a Game made for later: opens check-in, before the start. */
   openCheckIn: () => Promise<void>;
@@ -204,7 +208,7 @@ export function LaptopConsole({
         ) : (
           <section className="card" aria-label="Participants">
             <div className="lc-head">
-              <h2>Participants</h2>
+              <h2>Participants ({game.players.length})</h2>
               {playing && (
                 <button className="secondary" onClick={() => void send({ type: "Undo" })}>
                   ↩ Undo last pick
@@ -228,6 +232,7 @@ export function LaptopConsole({
               </>
             )}
             {playerList}
+            <Watching game={game} watchers={watchers} />
             {joinPanel}
           </section>
         )}

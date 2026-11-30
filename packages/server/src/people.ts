@@ -256,6 +256,26 @@ export function createPeople<G, Result = unknown>(deps: {
     return emails;
   }
 
+  /**
+   * For the Staff: who's watching, signed in but neither a Player nor running the Game (a Guest), by the name they
+   * go by here, or null for someone who hasn't given one yet. By name; those with none go last.
+   */
+  function watchers(gameId: string, game: G): { key: string; name: string | null }[] {
+    const roles = staff(gameId);
+    return [...knownPeople(gameId)]
+      .filter((who) => !roles.has(who) && !playerOf(gameId, who, game))
+      .map((who) => {
+        const posted = db
+          .select({ author: posts.author })
+          .from(posts)
+          .where(and(eq(posts.gameId, gameId), eq(posts.email, who)))
+          .orderBy(desc(posts.createdAt))
+          .get()?.author;
+        return { key: personKey(gameId, who), name: nameRow(gameId, who)?.name || posted || null };
+      })
+      .sort((a, b) => (a.name === null ? 1 : 0) - (b.name === null ? 1 : 0) || (a.name ?? "").localeCompare(b.name ?? ""));
+  }
+
   /** The email behind a person's key in the Game's Co-hosts panel, if there's such a person. */
   const byKey = (gameId: string, key: string): string | undefined => [...knownPeople(gameId)].find((e) => personKey(gameId, e) === key);
 
@@ -575,6 +595,7 @@ export function createPeople<G, Result = unknown>(deps: {
     mutedIn,
     setMuted,
     panel,
+    watchers,
     appoint,
     pending,
     approve,

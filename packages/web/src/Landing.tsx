@@ -554,7 +554,9 @@ export function Playbook() {
         <p>
           Don't leave opening check-in until you start: give people the time it takes to find their phones. For a swap
           everyone joins in the room (<strong>Right now: everyone's here</strong>), there's no check-in: signing up is
-          checking in.
+          checking in. Tick <strong>Let people sign themselves up on their phones</strong>, put the QR code on the big
+          screen as people arrive, and your console counts the Players and lists who's watching, so you know when you're
+          ready to start.
         </p>
       </section>
 

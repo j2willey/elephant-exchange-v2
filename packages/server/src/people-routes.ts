@@ -67,6 +67,7 @@ export function peopleRoutes<Result extends object>(deps: {
     if (!body.ok) return body.res;
     const changed = people.changeMyName(id, email, body.data.name);
     if (changed === "locked") return c.json({ code: "NameLocked", message: "Your Host set this name" }, 409);
+    staffChanged(id); // the Staff's list of who's watching shows the new name
     return c.body(null, changed === "held" ? 202 : 204); // 202: accepted, waiting for approval
   });
 
@@ -89,6 +90,12 @@ export function peopleRoutes<Result extends object>(deps: {
       people.rename(id, { email: by }, name, locked);
     }
     return c.body(null, 204);
+  });
+
+  /** For the Staff: who's watching (signed in, not playing), by name, never by email. */
+  routes.get("/api/games/:id/watchers", access.need("staff", "Only the Host and Co-hosts"), (c) => {
+    const { id, game } = c.var.access;
+    return c.json({ watchers: people.watchers(id, game) satisfies Wire.Watcher[] });
   });
 
   // The guest list: Players with emails, so whoever signs in with one is that Player (ADR 0007). Emails are seen

@@ -155,3 +155,39 @@ describe("A Game made for right now", () => {
     expect(ask()).not.toBeInTheDocument();
   });
 });
+
+describe("A party where people sign up at the door", () => {
+  it("is suggested on New Game: tick the box and people add themselves as Players from their phones", async () => {
+    const { signedIn } = await startServer();
+    const host = await signedIn("host@example.com");
+    openApp(host);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole("button", { name: /new game/i }));
+
+    const box = screen.getByRole("checkbox", { name: /let people sign themselves up on their phones/i });
+    expect(box).not.toBeChecked();
+    expect(box.closest("div")).toHaveTextContent(/tip: for a party where people arrive and scan the qr code/i);
+    await user.click(box);
+    await user.click(screen.getByRole("button", { name: /use recommended settings/i }));
+
+    await screen.findByRole("heading", { name: /players \(0\)/i });
+    const id = (await host.myGames())[0]!.id;
+    expect((await host.game(id))!.rosterMode).toBe("self");
+  });
+
+  it("shows the Host how many are playing and who's watching, by name; once it starts, watching folds to a count", async () => {
+    const { host, id, signedIn, user } = await lunchSwap({ later: false });
+    const dot = await signedIn("dot@example.com");
+    await dot.game(id); // opened it, signed in
+    await dot.changeMyName(id, "Dot");
+    openApp(host, `/games/${id}`);
+
+    expect(await screen.findByRole("heading", { name: "Players (3)" })).toBeInTheDocument();
+    const watching = await screen.findByRole("region", { name: /watching \(1\)/i });
+    expect(within(watching).getByRole("list", { name: /watching/i })).toHaveTextContent("Dot");
+
+    await user.click(screen.getByRole("button", { name: /^start game$/i }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: /watching/i })).not.toBeInTheDocument());
+    expect(screen.getByText("Watching (1)")).toBeInTheDocument(); // folded away, a tap to open
+  });
+});
