@@ -109,6 +109,12 @@ export interface Person {
 
 /** A Player who is also the Host or a Co-host, marked on their consoles. */
 /** For the Host and Co-hosts only: a Player's email on the guest list, and whether they've opened the Game signed in. */
+/** For the Staff: someone watching (signed in, not playing), by the name they go by here; null before they give one. */
+export interface Watcher {
+  key: string;
+  name: string | null;
+}
+
 export interface GuestListEntry {
   playerId: string;
   email: string;

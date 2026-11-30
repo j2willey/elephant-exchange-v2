@@ -3796,3 +3796,18 @@ kbd {
   margin: 6px 0 0;
   padding-left: 20px;
 }
+
+/* The Staff's list of who's watching: names in a row, wrapping. */
+.watching {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.watching-list h3,
+.watching-list summary {
+  font-size: 1rem;
+  margin: 8px 0 4px;
+}

@@ -1,3 +1,4 @@
+import { useWatchers, Watching } from "./Watching.js";
 import { CheckInAsk, CheckInList, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
@@ -33,6 +34,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   const [game, accept, feedChanges, staffChanges] = useLiveGame(id);
   const staffRole = useStaff(game, staffChanges);
   const guestList = useGuestList(game, staffChanges);
+  const watchers = useWatchers(game, staffChanges);
   const guestOf = (playerId: string) => guestList.find((e) => e.playerId === playerId);
   const [error, setError] = useState<string | null>(null);
   const stars = useStars(id);
@@ -69,7 +71,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
 
   const players = (
     <section className="card">
-      <h2>Players</h2>
+      <h2>Players ({game.players.length})</h2>
       {game.players.length === 0 ? (
         <p className="muted">No players yet.</p>
       ) : (
@@ -88,6 +90,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
           ))}
         </ol>
       )}
+      {runs && <Watching game={game} watchers={watchers} />}
       {runs && game.phase !== "ended" && <AddPlayer onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}
       {runs && game.phase === "setup" && <RosterPaste gameId={game.id} roster={game.players.map((p) => p.name)} onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}
       {runs && <SendInvitations game={game} list={guestList} />}
@@ -184,6 +187,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
         staffRole={staffRole}
         guestOf={guestOf}
         guestList={guestList}
+        watchers={watchers}
         resetTimer={async (playerId) => {
           const next = await api.resetTimer(game.id, playerId);
           if (next) accept(next);

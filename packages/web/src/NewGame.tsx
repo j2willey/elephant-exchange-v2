@@ -31,6 +31,8 @@ export function NewGame({
   const [name, setName] = useState("Gift exchange");
   // When the swap is: right now (everyone is here), or later, with the link sent ahead and check-in on the day.
   const [later, setLater] = useState(false);
+  // Whether people add themselves as Players from their phones (scanning the QR code) or the Host adds each one.
+  const [selfSignUp, setSelfSignUp] = useState(() => (session.alwaysMyOptions && session.myOptions ? session.myOptions.rosterMode : RECOMMENDED_OPTIONS.rosterMode) === "self");
   const [orgs, setOrgs] = useState<MyOrg[]>([]);
   const [orgId, setOrgId] = useState("");
   const [customizing, setCustomizing] = useState(false);
@@ -75,6 +77,11 @@ export function NewGame({
   async function create(request: Omit<NewGameRequest, "name" | "orgId">) {
     setBusy(true);
     setFailed(null);
+    // On the quick paths, the sign-up box decides who adds the Players; changing it makes the settings their own.
+    if (!customizing) {
+      const rosterMode = selfSignUp ? "self" : "host";
+      if (rosterMode !== request.options.rosterMode) request = { ...request, options: { ...request.options, rosterMode }, start: "customized" };
+    }
     try {
       const id = await api.createGame({ name: name.trim(), orgId: orgId || undefined, later, ...request });
       if (request.remember === true) onOptionsSaved(request.options, true);
@@ -140,6 +147,22 @@ export function NewGame({
           </p>
         )}
       </fieldset>
+
+      {!customizing && (
+        <div className="sign-up-choice">
+          <label className="check">
+            <input type="checkbox" checked={selfSignUp} onChange={(e) => setSelfSignUp(e.target.checked)} /> Let people sign themselves up
+            on their phones
+          </label>
+          <p className="muted hint">
+            {selfSignUp
+              ? "They scan the QR code or open the link, and say whether they brought a gift. You can still add anyone without a phone."
+              : later
+                ? "You'll add each Player yourself, or paste in a guest list; anyone else who opens the link asks you to add them."
+                : "Tip: for a party where people arrive and scan the QR code, tick this so they add themselves while you mingle. Otherwise you add each Player yourself."}
+          </p>
+        </div>
+      )}
 
       {!customizing && usesSaved && (
         <>

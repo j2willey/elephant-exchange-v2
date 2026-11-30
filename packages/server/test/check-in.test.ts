@@ -134,3 +134,22 @@ describe("A Game made for right now", () => {
     expect(offered[0]).toEqual([annId, bobId, "cat", "hal"].sort());
   });
 });
+
+describe("Who's watching", () => {
+  it("lists for the Host and Co-hosts everyone signed in who isn't playing, by name, never by email", async () => {
+    const { app, sent, id, host, ann, openCheckIn, answer, bob } = await later();
+    const dot = await signIn(app, sent, "dot@example.com");
+    await app.request(`/api/games/${id}`, { headers: { cookie: dot } }); // opened it: no name yet
+    const eve = await signIn(app, sent, "eve@example.com");
+    await app.request(`/api/games/${id}/me/name`, post({ name: "Eve" }, eve));
+    await openCheckIn();
+    await answer(bob, false); // forgot his gift: he's watching now
+    const watchers = async (cookie = host) => app.request(`/api/games/${id}/watchers`, { headers: { cookie } });
+
+    const res = await watchers();
+    expect(res.status).toBe(200);
+    expect(((await res.json()) as { watchers: { name: string | null }[] }).watchers.map((w) => w.name)).toEqual(["Bob", "Eve", null]);
+    expect(JSON.stringify(await (await watchers()).json())).not.toContain("@");
+    expect((await watchers(ann)).status).toBe(403);
+  });
+});

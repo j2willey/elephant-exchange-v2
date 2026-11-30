@@ -1,6 +1,6 @@
 import type { Command, GameOptions, GameSettings, Phase, RuleErrorCode } from "@elephant/rules";
 import { io } from "socket.io-client";
-import type { AdminGame, AdminPerson, Emoji, FeedbackAsk, FeedbackSummary, StatsSummary, SystemReport, Testimonial, GameView, Moderation, MyGame, MyOrg, PendingName, Person, Post, RosterMode, ScreenMode, Session, SharedGame, StaffMember, GuestListEntry, AskingToPlay, Theme, VoteDisplay } from "./wire";
+import type { AdminGame, AdminPerson, Emoji, FeedbackAsk, FeedbackSummary, StatsSummary, SystemReport, Testimonial, GameView, Moderation, MyGame, MyOrg, PendingName, Person, Post, RosterMode, ScreenMode, Session, SharedGame, StaffMember, GuestListEntry, Watcher, AskingToPlay, Theme, VoteDisplay } from "./wire";
 
 export type {
   AdminGame,
@@ -29,6 +29,7 @@ export type {
   SharedGame,
   StaffMember,
   GuestListEntry,
+  Watcher,
   Theme,
   Viewer,
   VoteDisplay,
@@ -509,6 +510,13 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
 
     /** Which Players are the Host or a Co-host, for their consoles. */
     /** For the Host and Co-hosts: the Players with emails, and whether each has opened the Game signed in. */
+    /** For the Host and Co-hosts: who's watching (signed in, not playing), by name. */
+    async watchers(gameId: string): Promise<Watcher[]> {
+      const res = await fetchFn(`/api/games/${encodeURIComponent(gameId)}/watchers`);
+      if (!res.ok) throw new Error(`loading who's watching failed: ${res.status}`);
+      return ((await res.json()) as { watchers: Watcher[] }).watchers;
+    },
+
     async guestList(gameId: string): Promise<GuestListEntry[]> {
       const res = await fetchFn(`/api/games/${encodeURIComponent(gameId)}/guest-list`);
       if (!res.ok) throw new Error(`loading the guest list failed: ${res.status}`);

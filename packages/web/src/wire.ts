@@ -26,6 +26,7 @@ export type {
   SharedGame,
   StaffMember,
   GuestListEntry,
+  Watcher,
   StatsInsights,
   StatsSummary,
   SystemReport,
