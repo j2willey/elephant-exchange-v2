@@ -3721,3 +3721,30 @@ kbd {
 .inline > .mute-form {
   flex-basis: 100%;
 }
+
+/* Front page for a new visitor: watch, then try, then (quietly) host. */
+.landing-hero .landing-watch.muted {
+  font-size: 0.95rem;
+}
+.landing-ready {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+/* "Ready to host your own?" after the guided tour and a demo (HostTips.tsx), with the three things folded inside. */
+.host-your-own {
+  margin-top: 16px;
+}
+.host-your-own-tips summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.guided-next {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+.demo-hint-host {
+  display: block;
+  margin-top: 4px;
+}

@@ -101,6 +101,11 @@ export function NewGame({
         📖 New to hosting, or want a refresher? The <Link to="/guide">Host's Guide</Link> explains how the game
         works and how to run a smooth party.
       </p>
+      <p className="muted hint new-game-crowd">
+        Choose the settings for your crowd: a relaxed group may enjoy 3 or 4 Steals per gift and lots of back-and-forth,
+        while 1 or 2 keeps it short when everyone needs to get back to work. Once it's created, you'll see the{" "}
+        <Link to="/guide#before-the-party">three things to do before the party</Link>.
+      </p>
       <label htmlFor="game-name">Name of the Game</label>
       <input id="game-name" required maxLength={100} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
       {orgs.length > 0 && (

@@ -1,10 +1,12 @@
 import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it } from "vitest";
 import { browser, openApp, startServer } from "./harness.js";
 
 describe("The landing page", () => {
+  beforeEach(() => localStorage.clear());
+
   it("tells a visitor what the app is, each problem it helps with beside how, and how it works, with the ways in", async () => {
     const { origin } = await startServer();
     openApp(browser(origin));
@@ -12,7 +14,7 @@ describe("The landing page", () => {
     const hero = await screen.findByRole("region", { name: /what it is/i });
     expect(hero).toHaveTextContent(/white elephant gift swap/i);
     expect(within(hero).getByRole("link", { name: /^try a demo$/i })).toHaveAttribute("href", "/try");
-    expect(within(hero).getByRole("link", { name: /^create a new game$/i })).toHaveAttribute("href", "/login");
+    expect(within(hero).getByRole("link", { name: /^create a new game$/i })).toHaveAttribute("href", "/login?host");
     expect(within(hero).getByRole("link", { name: /enter your code/i })).toHaveAttribute("href", "/join");
 
     // Each problem in the same row as its answer.
@@ -61,23 +63,57 @@ describe("The landing page", () => {
     expect(screen.getByRole("link", { name: /about elephant exchange/i })).toHaveAttribute("href", "/about");
   });
 
-  it("has the same two start buttons as a signed-in Host's home, in the same order and colors; only the ▶ moves", async () => {
-    const { origin, signedIn } = await startServer();
+  it("leads a new visitor with watching a swap, then trying the demo, with hosting a quieter link after", async () => {
+    const { origin } = await startServer();
     openApp(browser(origin));
-    const signedOut = within(await screen.findByRole("region", { name: /what it is/i })).getAllByRole("link", { name: /new game|demo/i });
-    expect(signedOut.map((b) => [b.textContent, b.classList.contains("secondary-button")])).toEqual([
-      ["Create a New Game", false],
-      ["▶ Try a Demo", true],
+    const hero = await screen.findByRole("region", { name: /what it is/i });
+    const buttons = within(hero).getAllByRole("link", { name: /watch a swap|demo|new game/i });
+    expect(buttons.map((b) => [b.textContent, b.classList.contains("button"), b.classList.contains("secondary-button")])).toEqual([
+      ["▶ Watch a swap play out", true, false],
+      ["Try a Demo", true, true],
+      ["Create a New Game", false, false],
     ]);
-    cleanup();
+    expect(buttons[0]).toHaveAttribute("href", "/guided/happy-path?autoplay");
+    expect(within(hero).getByText(/ready to host\?/i)).toBeInTheDocument();
+  });
 
-    openApp(await signedIn("host@example.com"));
+  it("leads with Create a New Game for someone who has hosted from this browser, as on a signed-in Host's home", async () => {
+    const { origin, signedIn } = await startServer();
+    const host = await signedIn("host@example.com");
+    openApp(host);
     await screen.findByRole("button", { name: /^create a new game$/i });
     const home = screen.getAllByRole("button", { name: /^(create a new game|try a demo)$/i });
     expect(home.map((b) => [b.textContent, b.classList.contains("secondary")])).toEqual([
       ["▶ Create a New Game", false],
       ["Try a Demo", true],
     ]);
+    cleanup();
+
+    // Signed out again, on the same browser.
+    openApp(browser(origin));
+    const hero = await screen.findByRole("region", { name: /what it is/i });
+    const back = within(hero).getAllByRole("link", { name: /new game|demo/i });
+    expect(back.map((b) => [b.textContent, b.classList.contains("secondary-button")])).toEqual([
+      ["Create a New Game", false],
+      ["▶ Try a Demo", true],
+    ]);
+    expect(back[0]).toHaveAttribute("href", "/login");
+    expect(within(hero).getByRole("link", { name: /watch a swap play out/i })).toBeInTheDocument();
+  });
+
+  it("shows the three things before the party to someone signing in to host, not to someone just signing in", async () => {
+    const { origin } = await startServer();
+    openApp(browser(origin), "/login?host");
+    await screen.findByRole("heading", { name: /sign in to host a game/i });
+    const tips = screen.getByRole("region", { name: /before the party/i });
+    for (const thing of [/set up the game ahead of time/i, /send the link/i, /bring 2 to 5 extra gifts/i]) expect(within(tips).getByText(thing)).toBeInTheDocument();
+    expect(tips).toHaveTextContent(/3 or 4 steals.*1 or 2/i);
+    expect(tips).toHaveTextContent(/i brought a gift/i);
+    cleanup();
+
+    openApp(browser(origin), "/login");
+    await screen.findByRole("heading", { name: /sign in to host a game/i });
+    expect(screen.queryByRole("region", { name: /before the party/i })).not.toBeInTheDocument();
   });
 
   it("sends Create a New Game to signing in", async () => {
