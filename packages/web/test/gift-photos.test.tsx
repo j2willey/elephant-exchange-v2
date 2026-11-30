@@ -50,7 +50,8 @@ describe("A Gift's Posts on a phone", () => {
     openApp(gus, `/games/${id}`);
     await onTab(/gifts/i);
 
-    await user.click(within(await gift("Mug")).getByRole("button", { name: /see all 3 posts about mug/i }));
+    // The Gifts show before their Posts have loaded: wait for the count.
+    await user.click(await within(await gift("Mug")).findByRole("button", { name: /see all 3 posts about mug/i }));
     const viewer = screen.getByRole("dialog", { name: /mug/i });
     expect(viewer).toHaveTextContent(/1 of 3/);
     expect(viewer).toHaveTextContent(/steal me/i);
