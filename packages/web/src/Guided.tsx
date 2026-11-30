@@ -7,8 +7,12 @@ import type { Bubble, DemoScript } from "./demo-scripts/format.js";
 import { createRunner, ScriptError, type Runner } from "./demo-scripts/runner.js";
 import { SCRIPTS } from "./demo-scripts/scripts.js";
 import { findTarget } from "./demo-scripts/targets.js";
+import { HostYourOwn } from "./HostTips.js";
 import { useTheme } from "./theme.js";
 import { useLiveGame } from "./useLiveGame.js";
+
+/** Past the first Steal (step 12), a visitor has seen how a swap goes: offer the demo and hosting. */
+const GOT_THE_IDEA = 11;
 
 /** The guided tour's console frame, which the bubbles point into. */
 const CONSOLE_FRAME = "guided-console";
@@ -134,6 +138,11 @@ function Guided({ script }: { script: DemoScript }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [next, show, step, last]);
 
+  // At the end of the swap, where to go from here.
+  useEffect(() => {
+    if (last && ready) document.getElementById("host-your-own")?.scrollIntoView?.({ behavior: "smooth", block: "start" });
+  }, [last, ready]);
+
   const chapter = script.steps.slice(0, step + 1).reverse().find((s) => s.chapter)?.chapter;
   const phonePlayer = live?.players[0];
 
@@ -179,6 +188,11 @@ function Guided({ script }: { script: DemoScript }) {
         {drift && (
           <p className="error guided-drift" role="alert">
             Off script at {drift}
+          </p>
+        )}
+        {step >= GOT_THE_IDEA && (
+          <p className="guided-next">
+            Got the idea? <Link to="/try">Try a demo yourself</Link>, or <a href="#host-your-own">host your own</a>.
           </p>
         )}
         <p className="muted hint">
@@ -238,6 +252,7 @@ function Guided({ script }: { script: DemoScript }) {
         </section>
       </div>
 
+      <HostYourOwn tipsOpen={last} />
     </div>
   );
 }

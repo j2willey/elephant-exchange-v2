@@ -23,6 +23,7 @@ import medallion from "./assets/medallion.webp";
 import { Backdrop } from "./Backdrop.js";
 import { HighlightsPage } from "./HighlightsPage.js";
 import { WatchScreen } from "./WatchScreen.js";
+import { rememberHost, TipList } from "./HostTips.js";
 
 /** The demo's pages, as the statistics count them (landingOf in the server's visitors.ts). */
 export const isDemoPath = (path: string) => path === "/try" || path === "/sample" || path.startsWith("/guided/") || /^\/games\/[^/]+\/demo$/.test(path);
@@ -239,7 +240,10 @@ function Home() {
 
   useEffect(() => {
     let current = true;
-    api.session().then((s) => current && setSession(s ?? null));
+    api.session().then((s) => {
+      if (s && !s.visitor) rememberHost(); // back on the front page later, signed out: it leads with hosting
+      if (current) setSession(s ?? null);
+    });
     return () => {
       current = false;
     };
@@ -260,6 +264,7 @@ function Home() {
           </div>
         </section>
         <SignInForm heading="Host your own party" next="/" />
+        <BeforeYouHost />
         <DemoGame />
         <MyGames />
         <ContactForm />
@@ -402,10 +407,22 @@ function MyGames({ children }: { children?: ReactNode }) {
   );
 }
 
-/** Where emailed links land: uses the link up once, then goes back where the person started (home if nowhere). */
+/** The three things before the party, for someone about to host: the days before the party are when they help. */
+function BeforeYouHost() {
+  return (
+    <section className="card before-you-host" aria-label="Before the party">
+      <h2>Before the party</h2>
+      <p className="muted">Three things that make the swap go well, best done a few days ahead:</p>
+      <TipList />
+    </section>
+  );
+}
+
 /** Signing in to host, from the front page's Create a New Game and the top bar's Sign in: no password, an emailed link. */
 function SignInPage() {
   const signedIn = useSignedIn();
+  const [params] = useSearchParams();
+  const hosting = params.has("host");
   const navigate = useNavigate();
   useEffect(() => {
     if (signedIn === true) navigate("/", { replace: true });
@@ -415,6 +432,8 @@ function SignInPage() {
     <div className="stack">
       <Backdrop />
       <SignInForm heading="Sign in to host a Game" next="/" />
+      {/* From a "Ready to host?" or "Create a New Game": about to host, so this is when the three things help. */}
+      {hosting && <BeforeYouHost />}
       <section className="card">
         <p className="muted">
           New here? Signing in is all it takes to host a Game: no password, nothing to install. Going to a party

@@ -130,6 +130,27 @@ describe("A demo Game's hint", () => {
     await expect.poll(async () => (await hint()).textContent).toMatch(/it's (ann|bob)'s turn.*press 🎁.*press 😈/i);
   });
 
+  it("offers hosting their own a few gifts in, and at the end, Host your own with the three things before the party", async () => {
+    const { signedIn } = await startServer();
+    const host = await signedIn("host@example.com");
+    const id = await host.createGame({ name: "Demo game", demo: true, options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3, rosterMode: "self", turnSeconds: 60 } });
+    for (const [playerId, name] of [["ann", "Ann"], ["bob", "Bob"], ["cat", "Cat"]] as const) await host.command(id, { type: "AddPlayer", playerId, name });
+    await host.command(id, { type: "StartGame" });
+    openApp(host, `/games/${id}`);
+    expect(within(await hint()).queryByRole("link", { name: /host your own/i })).not.toBeInTheDocument();
+
+    for (const [i, gift] of ["Socks", "Mug", "Candle"].entries()) {
+      const up = (await host.game(id))!.active[0]!;
+      await host.command(id, { type: "OpenGift", playerId: up, giftId: `g${i}`, name: gift });
+    }
+    await expect.poll(async () => within(await hint()).queryByRole("link", { name: /host your own/i })?.getAttribute("href")).toBe("/login?host");
+
+    await host.command(id, { type: "EndGame" });
+    const card = await screen.findByRole("region", { name: /host your own/i });
+    expect(within(card).getByRole("link", { name: /create a new game/i })).toBeInTheDocument();
+    expect(within(card).getByText(/bring 2 to 5 extra gifts/i)).toBeVisible();
+  });
+
   it("isn't on a real Game", async () => {
     const { signedIn } = await startServer();
     const host = await signedIn("host@example.com");

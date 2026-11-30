@@ -3,21 +3,22 @@
  * link, and bring a few extra gifts. In the Host's Guide (linked from the front page) for Hosts to come, and on a new
  * Game's console (BeforeTheParty) where a Host can act on them. Wording: the app adds to the party; phones are optional.
  */
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { GameView } from "./api.js";
+import { useApi } from "./ApiContext.js";
 import { CopyInvitation } from "./Welcome.js";
 
 export const TIPS = [
   {
     icon: "📝",
     title: "Set up the Game ahead of time",
-    body: "Create it a few days before the party and add When & where (\"Fri Dec 12, 10 am · Conference room B\"). Paste in the guest list now, so on the day you can start on time.",
+    body: "Create it a few days before the party and add When & where (\"Fri Dec 12, 10 am · Conference room B\"). Choose the settings for your crowd: a relaxed group may enjoy 3 or 4 Steals per gift and lots of back-and-forth, while 1 or 2 keeps it short when everyone needs to get back to work. Paste in the guest list now, so on the day you can start on time.",
   },
   {
     icon: "🔗",
     title: "Send the link",
-    body: "Send the Game's link to your guests: in your own email, your team chat or the department list. Guests who'd like to can open it on their phones ahead of time and sign up; they'll see when and where it starts, and the Game waits until you start it.",
+    body: "Send the Game's link to your guests: in your own email, your team chat or the department list. Guests who'd like to can open it on their phones ahead of time and sign up; they'll see when and where it starts, and the Game waits until you start it. Ask them to tick \"I brought a gift\" only if they're bringing one, so there's a gift on the table for every Player.",
   },
   {
     icon: "🎁",
@@ -95,6 +96,72 @@ export function BeforeTheParty({ game, onInvite }: { game: GameView; onInvite?: 
       >
         Got it, hide this
       </button>
+    </section>
+  );
+}
+
+/** Remembered on this browser once someone has been signed in as a Host: the front page then leads with hosting. */
+const HOSTED_KEY = "ee-hosted";
+export function rememberHost() {
+  try {
+    localStorage.setItem(HOSTED_KEY, "1");
+  } catch {
+    // private browsing: they see the new visitor's front page
+  }
+}
+export function hasHosted(): boolean {
+  try {
+    return localStorage.getItem(HOSTED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+/** Where Create a New Game goes: a signed-in Host's home has the form; anyone else signs in first, with the tips. */
+export const HOST_SIGN_IN = "/login?host";
+function useCreateLink(): string {
+  const api = useApi();
+  const [to, setTo] = useState(HOST_SIGN_IN);
+  useEffect(() => {
+    let current = true;
+    api.session().then(
+      (s) => current && s && !s.visitor && setTo("/"),
+      () => {},
+    );
+    return () => {
+      current = false;
+    };
+  }, [api]);
+  return to;
+}
+
+/**
+ * "Ready to host your own?": where someone who has watched the tour or run a demo decides to host, with the three
+ * things before the party right there (folded away until they're done watching, then open), so they hear them days
+ * ahead rather than on the day.
+ */
+export function HostYourOwn({ tipsOpen = false, demo = false }: { tipsOpen?: boolean; demo?: boolean }) {
+  const to = useCreateLink();
+  return (
+    <section className="card host-your-own" id="host-your-own" aria-label="Host your own">
+      <h2>Ready to host your own?</h2>
+      <p>
+        Hosting is free: sign in with your email (no password, nothing to install) and set up your party's Game.{" "}
+        {demo ? null : (
+          <>
+            Want to press the buttons first? <Link to="/try">Try a demo</Link>.
+          </>
+        )}
+      </p>
+      <p>
+        <Link to={to} className="button">
+          Create a New Game
+        </Link>
+      </p>
+      <details className="host-your-own-tips" open={tipsOpen}>
+        <summary>Three things to do before the party</summary>
+        <TipList />
+      </details>
     </section>
   );
 }

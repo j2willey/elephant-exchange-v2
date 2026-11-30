@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from "react-router";
 import { BUSY_MESSAGE, ServerBusy, type Api, type Emoji, type GameView } from "./api.js";
 import { useApi } from "./ApiContext.js";
 import giftTable from "./assets/demo-gift-table.webp";
+import { HOST_SIGN_IN, HostYourOwn } from "./HostTips.js";
 import { useLiveGame } from "./useLiveGame.js";
 
 /** Made-up Players for a demo Game: enough for the largest demo, all different. */
@@ -164,10 +165,20 @@ export function DemoHint({ game }: { game: GameView }) {
   else if (up.length === 0) what = "Every gift is opened: on to the Final Round.";
   else if (game.phase === "finalRound") what = `Final Round: ${who} can keep their gift, or press 😈 to steal one.`;
   else what = `It's ${who}'s turn. When they open a wrapped gift, press 🎁 and type in what it is; to steal one, press 😈, then pick the gift.`;
+  // A few gifts in, they've seen how it goes: hosting their own is one tap away; at the end, it's the next step.
+  const gotTheIdea = game.phase !== "setup" && game.gifts.length >= 3;
   return (
-    <p className="card demo-hint" role="note" aria-label="How to run the demo">
-      <strong>You're the Host of this practice party.</strong> {what} <span className="demo-hint-watch">Rather watch? <Link to={WATCH_TOUR}>▶ Watch the guided tour</Link></span>
-    </p>
+    <>
+      <p className="card demo-hint" role="note" aria-label="How to run the demo">
+        <strong>You're the Host of this practice party.</strong> {what} <span className="demo-hint-watch">Rather watch? <Link to={WATCH_TOUR}>▶ Watch the guided tour</Link></span>
+        {gotTheIdea && game.phase !== "ended" && (
+          <span className="demo-hint-host">
+            Got the idea? <Link to={HOST_SIGN_IN}>Host your own</Link>
+          </span>
+        )}
+      </p>
+      {game.phase === "ended" && <HostYourOwn tipsOpen demo />}
+    </>
   );
 }
 

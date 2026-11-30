@@ -7,7 +7,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import medallion from "./assets/medallion.webp";
 import { Backdrop } from "./Backdrop.js";
 import party from "./assets/landing-party.webp";
-import { TipList } from "./HostTips.js";
+import { hasHosted, HOST_SIGN_IN, TipList } from "./HostTips.js";
 import { HowItWorksSketch } from "./HowItWorksSketch.js";
 
 /** The guided tour, playing by itself: the quickest way to see a whole swap. */
@@ -72,21 +72,43 @@ export function Landing() {
           their own phones too, keeping up with the gifts and sharing photos and comments. No phone? No problem: the big
           screen shows everyone everything.
         </p>
-        <div className="landing-ctas">
-          {/* The same two buttons, in the same order and colors, as a signed-in Host's home; here the ▶ is on the demo. */}
-          <Link to="/login" className="button">
-            Create a New Game
-          </Link>
-          <Link to="/try" className="button secondary-button">
-            <span aria-hidden="true">▶ </span>Try a Demo
-          </Link>
-        </div>
-        <p className="landing-watch">
-          <Link to={TOUR}>
-            <span aria-hidden="true">▶ </span>Watch a swap play out
-          </Link>{" "}
-          <span className="muted">(about five minutes, pause any time)</span>
-        </p>
+        {hasHosted() ? (
+          // Back again, having hosted from this browser: hosting first, as on a signed-in Host's home.
+          <>
+            <div className="landing-ctas">
+              <Link to="/login" className="button">
+                Create a New Game
+              </Link>
+              <Link to="/try" className="button secondary-button">
+                <span aria-hidden="true">▶ </span>Try a Demo
+              </Link>
+            </div>
+            <p className="landing-watch">
+              <Link to={TOUR}>
+                <span aria-hidden="true">▶ </span>Watch a swap play out
+              </Link>{" "}
+              <span className="muted">(about five minutes, pause any time)</span>
+            </p>
+          </>
+        ) : (
+          // New here: watch a swap first, then press the buttons yourself, and only then host.
+          <>
+            <div className="landing-ctas">
+              <Link to={TOUR} className="button">
+                <span aria-hidden="true">▶ </span>Watch a swap play out
+              </Link>
+              <Link to="/try" className="button secondary-button">
+                Try a Demo
+              </Link>
+            </div>
+            <p className="landing-watch muted">
+              The swap plays by itself, about five minutes; pause any time. Then run a practice one yourself.
+            </p>
+            <p className="landing-ready">
+              Ready to host? <Link to={HOST_SIGN_IN}>Create a New Game</Link>
+            </p>
+          </>
+        )}
         <p className="landing-party-link">
           Going to a party? <Link to="/join">Enter your code</Link>
         </p>
