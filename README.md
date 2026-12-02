@@ -156,3 +156,14 @@ The smoke test uses Playwright to drive real browsers against the running, packa
 docker compose up -d --build
 npm run smoke                      # or SMOKE_URL=https://… SMOKE_LOGS="ssh … docker compose logs app --no-log-prefix" npm run smoke
 ```
+
+## Soak test
+
+`scripts/soak-test.mjs` plays whole Games against a running server for as long as you ask: the long-game paths nobody can play by hand. Several Games run at once, each with 30 Players and 20 screens watching live. The Host plays random moves: opens, Steals until Gifts are Frozen, Victims' turns, Skips, Undos, a Late Arrival, a change to the steal limit, the Final Round and the end. Meanwhile guests post, and screens drop off and reconnect, as sleeping phones do. Every 10 moves it checks that each connected screen has exactly the server's Game and Feed, and at the end of each Game that the rules held (one Gift each, none held twice). It exits non-zero on any disagreement, 5xx or timeout. The script's header lists the settings.
+
+```sh
+docker compose up -d --build
+MINUTES=30 node scripts/soak-test.mjs        # or TARGET=http://… LOGS="ssh … docker compose logs app --no-log-prefix"
+```
+
+It refuses to run against elephantexchange.app. `scripts/load-test.mjs` is its partner for speed under load (see `docs/scale-plan.md`).
