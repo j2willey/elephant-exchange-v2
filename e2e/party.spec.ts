@@ -1,4 +1,4 @@
-import { expect, test, type Locator, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
 import { runId, signIn } from "./support";
 
 /**
@@ -22,6 +22,29 @@ test("a whole party: Host and Co-host share the console, guests follow on their 
   test.setTimeout(240_000);
   const run = runId(browserName);
   const phone = async () => (await browser.newContext()).newPage();
+
+  /**
+   * A phone whose connection the test can cut and restore, like walking out of Wi-Fi range. Offline, every request
+   * fails and its live connection is dropped and refused until it's back. (The browsers' own offline mode differs:
+   * Safari's leaves an open live connection running, so the test cuts each part itself.)
+   */
+  async function droppablePhone() {
+    const context = await browser.newContext();
+    let offline = false;
+    const open = new Set<WebSocketRoute>();
+    await context.route("**/*", (route) => (offline ? route.abort("internetdisconnected") : route.fallback()));
+    await context.routeWebSocket(/\/socket\.io\//, (ws) => {
+      if (offline) return void ws.close();
+      ws.connectToServer();
+      open.add(ws);
+      ws.onClose(() => open.delete(ws));
+    });
+    const setOnline = async (online: boolean) => {
+      offline = !online;
+      if (!online) for (const ws of open) await ws.close();
+    };
+    return { page: await context.newPage(), setOnline };
+  }
 
   // ---- Before the party: the Host sets it up, with a Co-host and two Players who have no phone ------------------
   const host = await phone();
@@ -57,8 +80,10 @@ test("a whole party: Host and Co-host share the console, guests follow on their 
 
   // ---- Guests arrive and sign themselves up -----------------------------------------------------------------------
   const guests: Record<string, Page> = {};
+  let setBobOnline: (online: boolean) => Promise<void> = async () => {};
   for (const name of ["Ann", "Bob", "Cat"]) {
-    const page = await phone();
+    const { page, setOnline } = await droppablePhone();
+    if (name === "Bob") setBobOnline = setOnline;
     await page.goto(gameUrl);
     const join = page.getByRole("form", { name: /join this game/i });
     await join.getByLabel(/your name/i).fill(name);
@@ -127,7 +152,7 @@ test("a whole party: Host and Co-host share the console, guests follow on their 
 
     // After the first Gift is opened, Bob's phone loses its connection for a Steal and a Chat post…
     if (opened.length === 1 && target.steals === 0 && !bobOffline) {
-      await guests["Bob"]!.context().setOffline(true);
+      await setBobOnline(false);
       bobOffline = true;
     }
     // …and comes back once the Gift has been stolen: it must catch up on the Gift and on the Chat it missed.
@@ -144,7 +169,7 @@ test("a whole party: Host and Co-host share the console, guests follow on their 
       const stolenBy = (await board.getByRole("listitem", { name: first! }).locator(".board-holder").textContent())!;
       await bob.waitForTimeout(1_000); // time enough for an update to arrive, had the phone been online
       await expect(bobsGift).not.toContainText(stolenBy); // offline: it really missed the Steal
-      await bob.context().setOffline(false);
+      await setBobOnline(true);
       bobOffline = false;
       await expect(bobsGift).toContainText(stolenBy, { timeout: 15_000 });
       await bob.getByRole("tab", { name: /chat/i }).click();
