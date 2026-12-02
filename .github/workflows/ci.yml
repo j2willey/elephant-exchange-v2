@@ -39,7 +39,7 @@ jobs:
           node-version-file: .node-version
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
       - name: Build and start the image
         run: docker compose up -d --build --wait
       - run: npm run smoke

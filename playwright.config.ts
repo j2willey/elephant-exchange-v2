@@ -24,7 +24,12 @@ export default defineConfig({
   reporter: "list",
   use: {
     baseURL,
-    ...devices["Pixel 7"], // phone-sized: it's a phone-first app
     trace: "retain-on-failure",
   },
+  // Phone-sized: it's a phone-first app. Guests bring both kinds of phone, so every test runs in Chrome on Android
+  // and in Safari on an iPhone (Playwright's WebKit, the engine every iPhone browser uses).
+  projects: [
+    { name: "android", use: { ...devices["Pixel 7"] } },
+    { name: "iphone", use: { ...devices["iPhone 15"] } },
+  ],
 });
