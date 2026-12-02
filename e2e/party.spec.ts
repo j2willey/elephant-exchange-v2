@@ -69,7 +69,10 @@ test("a whole party: Host and Co-host share the console, guests follow on their 
   // A Co-host, added by email before they've ever opened the Game.
   await host.goto(`${gameUrl}/cohosts`);
   await host.getByLabel(/add a co-host by email/i).fill(`dee-${run}@example.com`);
-  await host.getByRole("button", { name: /^add$/i }).click();
+  await Promise.all([
+    host.waitForResponse((r) => r.request().method() === "POST" && /\/cohosts$/.test(r.url()) && r.ok()),
+    host.getByRole("button", { name: /^add$/i }).click(),
+  ]);
   await host.goto(gameUrl);
 
   const dee = await phone();
