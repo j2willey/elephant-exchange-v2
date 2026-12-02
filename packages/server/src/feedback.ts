@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { and, between, desc, eq, inArray, isNull, like, sql } from "drizzle-orm";
 import { dailyCounts, feedback, feedbackEmails, gameEvents, gameHosts, games, gameStats, users, type Db } from "./db.js";
+import { dayOf } from "./days.js";
 import { isTestEmail } from "./stats.js";
 
 /** A Host is asked by email a day after their Game ends, until a week after; never twice for one Game. */
@@ -151,7 +152,7 @@ export function createFeedback(db: Db, now: () => Date, keyOf: (email: string) =
    */
   function dueForFollowUp(cap: number): { gameId: string; name: string; email: string }[] {
     const at = now().getTime();
-    const day = now().toISOString().slice(0, 10);
+    const day = dayOf(now()); // the day stats.countToday counts the emails on
     const sentToday = db
       .select({ n: sql<number>`coalesce(sum(${dailyCounts.count}), 0)` })
       .from(dailyCounts)

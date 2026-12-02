@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { createServer } from "../src/server.js";
-import { capturingMailer, signIn } from "./support.js";
+import { capturingMailer, post, signIn } from "./support.js";
 import { dailyCounts, openDb, refVisits, visitorDays, visitorsSeen } from "../src/db.js";
 import { createVisitors } from "../src/visitors.js";
 
@@ -134,6 +134,40 @@ describe("Counting visitors", () => {
     expect(restarted.arrived({ ip: "1.2.3.4", userAgent: PHONE, path: "/" })).toBe("again");
   });
 
+  it("counts the guided tour and a demo Game apart from opening the demo page, each once a visitor a day", () => {
+    const { visitors } = setup();
+    visitors.arrived({ ip: "1.1.1.1", userAgent: PHONE, path: "/try" }); // looks, and leaves
+    visitors.arrived({ ip: "2.2.2.2", userAgent: PHONE, path: "/try" });
+    visitors.told({ ip: "2.2.2.2", userAgent: PHONE, started: "guided" });
+    visitors.told({ ip: "2.2.2.2", userAgent: PHONE, started: "guided" }); // watches it again
+    visitors.arrived({ ip: "3.3.3.3", userAgent: PHONE, path: "/try" });
+    visitors.told({ ip: "3.3.3.3", userAgent: PHONE, started: "self" });
+    visitors.told({ ip: "4.4.4.4", userAgent: "LinkedInBot/1.0 (compatible; Mozilla/5.0)", started: "self" });
+
+    expect(today(visitors)).toMatchObject({ visitors: 3, triedDemo: 3, watchedTour: 1, ranDemo: 1 });
+  });
+
+  it("runs its days midnight to midnight Pacific time, not UTC", () => {
+    const db = openDb(":memory:");
+    let at = new Date("2026-12-02T01:36:00Z"); // 5:36 pm on Tuesday, Dec 1, in California
+    const visitors = createVisitors({ db, now: () => at });
+    visitors.arrived({ ip: "1.1.1.1", userAgent: PHONE, path: "/" });
+    expect(visitors.lastDays(1)[0]).toMatchObject({ day: "2026-12-01", visitors: 1 });
+
+    at = new Date("2026-12-02T08:05:00Z"); // 12:05 am on Wednesday, Dec 2
+    visitors.arrived({ ip: "1.1.1.1", userAgent: PHONE, path: "/" });
+    expect(visitors.lastDays(2).map((d) => [d.day, d.visitors])).toEqual([
+      ["2026-12-01", 1],
+      ["2026-12-02", 1],
+    ]);
+  });
+
+  it("lists every Pacific day once across a change of the clocks", () => {
+    const db = openDb(":memory:");
+    const visitors = createVisitors({ db, now: () => new Date("2026-11-03T07:30:00Z") }); // 11:30 pm Nov 2, after Nov 1's change
+    expect(visitors.lastDays(4).map((d) => d.day)).toEqual(["2026-10-30", "2026-10-31", "2026-11-01", "2026-11-02"]);
+  });
+
   it("lists the last days oldest first, with a row for every day even when nobody came", () => {
     const { visitors, nextDay } = setup();
     visitors.arrived({ ip: "1.2.3.4", userAgent: PHONE, path: "/" });
@@ -190,5 +224,23 @@ describe("Visitors, on the server", () => {
     const stats = await today();
     expect(stats.visitors.at(-1)).toMatchObject({ visitors: 1, triedDemo: 1, fromLinks: 1 });
     expect(stats.sources).toEqual([{ ref: "facebook", visits: 1, signUps: 0 }]);
+  });
+
+  it("counts a visitor who starts the guided tour or a demo Game, but not a signed-in admin", async () => {
+    const { sent, mailer } = capturingMailer();
+    const { app } = createServer({ dbPath: ":memory:", mailer, adminEmails: ["jim@example.org"] });
+    const jim = await signIn(app, sent, "jim@example.org");
+    const as = (cookie: string, body: object) => ({ ...post(body, cookie), headers: { ...post(body, cookie).headers, "user-agent": PHONE } });
+    const visitor = async () => (await app.request("/api/demo/visitor", as("", {}))).headers.get("set-cookie")!.match(/^session=[^;]+/)![0];
+    const newGame = (cookie: string, body: object) => app.request("/api/games", as(cookie, { name: "Demo game", settings: { activeSlots: 1, maxSteals: 3 }, demo: true, ...body }));
+
+    const ann = await visitor();
+    expect((await newGame(ann, { demoStart: "guided" })).status).toBe(201);
+    expect((await newGame(ann, {})).status).toBe(201); // the tour's Restart: not another tour
+    expect((await newGame(ann, { demoStart: "self" })).status).toBe(201);
+    await newGame(jim, { demoStart: "self" }); // Jim trying it: not counted
+
+    const stats = (await (await app.request("/api/admin/stats", { headers: { cookie: jim } })).json()) as { visitors: { watchedTour: number; ranDemo: number }[] };
+    expect(stats.visitors.at(-1)).toMatchObject({ watchedTour: 1, ranDemo: 1 });
   });
 });

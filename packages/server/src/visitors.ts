@@ -1,13 +1,14 @@
 import { createHmac, randomBytes } from "node:crypto";
 import { and, eq, gte, lt, sql } from "drizzle-orm";
 import { dailyCounts, refVisits, visitorDays, visitorsSeen, type Db } from "./db.js";
+import { dayOf, daysBefore } from "./days.js";
 
 /** Where a visitor first landed on a day. */
 export type Landing = "front" | "demo" | "game" | "other";
 
 /** One day's visitors, as the admin's Stats page shows them. */
 export interface VisitorDay {
-  /** YYYY-MM-DD, UTC. */
+  /** YYYY-MM-DD, Pacific time (days.ts). */
   day: string;
   /** Different visitors that day (each counted once, wherever they went). */
   visitors: number;
@@ -16,8 +17,15 @@ export interface VisitorDay {
   demo: number;
   game: number;
   other: number;
-  /** Visitors who reached the demo that day (the demo, the guided tour), wherever they landed. */
+  /**
+   * Visitors who opened a demo page that day (the Try a demo page, the guided tour, a demo Game), wherever they
+   * landed. Opening the Try a demo page makes nothing: plenty look and leave.
+   */
   triedDemo: number;
+  /** Visitors who started the guided tour that day (it plays in a demo Game of its own). */
+  watchedTour: number;
+  /** Visitors who made a demo Game to run themselves that day. */
+  ranDemo: number;
   /** Visitors who came from a ?ref= link (a post) that day, on whichever page. */
   fromLinks: number;
   /** Link previews and crawlers (LinkedIn, Facebook, Slack, search engines, uptime checks): not visitors. */
@@ -37,8 +45,6 @@ function landingOf(path: string): Landing {
   if (path.startsWith("/games/")) return "game";
   return "other";
 }
-
-const dayOf = (at: Date) => at.toISOString().slice(0, 10);
 
 /**
  * Unique visitors, without tracking anyone: each page load is reduced to a keyed hash of the visitor's address and
@@ -75,9 +81,14 @@ export function createVisitors(deps: { db: Db; now: () => Date }) {
     return db.insert(visitorsSeen).values({ day, fingerprint: key }).onConflictDoNothing().run().changes > 0;
   }
 
-  /** Counted once a visitor a day, on whichever page it happens: reaching the demo, coming from a ?ref= link. */
-  function note(day: string, fingerprint: string, what: { demo?: boolean | undefined; ref?: string | undefined }) {
+  /**
+   * Counted once a visitor a day, on whichever page it happens: reaching the demo, starting the guided tour or a
+   * demo Game, coming from a ?ref= link.
+   */
+  function note(day: string, fingerprint: string, what: { demo?: boolean | undefined; started?: "guided" | "self" | undefined; ref?: string | undefined }) {
     if (what.demo && firstToday(day, fingerprint, "demo")) add(day, "visitors:triedDemo");
+    if (what.started === "guided" && firstToday(day, fingerprint, "tour")) add(day, "visitors:watchedTour");
+    if (what.started === "self" && firstToday(day, fingerprint, "demoGame")) add(day, "visitors:ranDemo");
     if (what.ref) {
       if (firstToday(day, fingerprint, "link")) add(day, "visitors:fromLinks");
       // Each source once: someone who comes from LinkedIn and then Facebook counts for both.
@@ -111,10 +122,11 @@ export function createVisitors(deps: { db: Db; now: () => Date }) {
   }
 
   /**
-   * What the browser says happened inside the app, where the server sees no page load: it moved to the demo, or it
-   * arrived with a ?ref=. The same rules as a page load: once a visitor a day, robots not at all.
+   * What happened inside the app, where the server sees no page load: the browser moved to the demo or arrived with
+   * a ?ref=, or it started the guided tour or a demo Game. The same rules as a page load: once a visitor a day,
+   * robots not at all.
    */
-  function told(visit: { ip: string; userAgent: string; demo?: boolean | undefined; ref?: string | undefined }) {
+  function told(visit: { ip: string; userAgent: string; demo?: boolean | undefined; started?: "guided" | "self" | undefined; ref?: string | undefined }) {
     if (isRobot(visit.userAgent)) return;
     const day = dayOf(now());
     note(day, fingerprintOf(day, visit.ip, visit.userAgent), visit);
@@ -122,8 +134,8 @@ export function createVisitors(deps: { db: Db; now: () => Date }) {
 
   /** The last `n` days, oldest first, one row a day (zeros on a day nobody came). */
   function lastDays(n: number): VisitorDay[] {
-    const today = now();
-    const days = Array.from({ length: n }, (_, i) => dayOf(new Date(today.getTime() - (n - 1 - i) * 24 * 60 * 60_000)));
+    const today = dayOf(now());
+    const days = Array.from({ length: n }, (_, i) => daysBefore(today, n - 1 - i));
     const rows = db
       .select({ day: dailyCounts.day, name: dailyCounts.name, count: dailyCounts.count })
       .from(dailyCounts)
@@ -138,6 +150,8 @@ export function createVisitors(deps: { db: Db; now: () => Date }) {
       game: count(day, "visitors:game"),
       other: count(day, "visitors:other"),
       triedDemo: count(day, "visitors:triedDemo"),
+      watchedTour: count(day, "visitors:watchedTour"),
+      ranDemo: count(day, "visitors:ranDemo"),
       fromLinks: count(day, "visitors:fromLinks"),
       previews: count(day, "previews"),
     }));

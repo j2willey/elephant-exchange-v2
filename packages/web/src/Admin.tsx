@@ -1,3 +1,4 @@
+import { STATS_TIME_ZONE } from "./days.js";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import type { AdminGame, AdminPerson } from "./api.js";
@@ -7,7 +8,7 @@ import { CommitLink } from "./System.js";
 /** The smoke test's accounts: an address nobody can really have. */
 const isTestAccount = (email: string) => email.toLowerCase().endsWith("@example.com");
 
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—");
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { timeZone: STATS_TIME_ZONE, month: "short", day: "numeric", year: "numeric" }) : "—");
 const phaseWords = { setup: "Not started", playing: "In progress", finalRound: "Final Round", ended: "Finished" } as const;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 

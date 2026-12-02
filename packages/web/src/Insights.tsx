@@ -1,3 +1,4 @@
+import { dayOf, daysBefore } from "./days.js";
 import type { StatsInsights } from "./api.js";
 
 const STEPS = { signedIn: "Signed in", created: "Created a Game", started: "Started one", finished: "Finished one", voted: "Ran the vote" } as const;
@@ -93,10 +94,10 @@ export function Insights({ insights, now = new Date() }: { insights: StatsInsigh
     name: h === 0 ? "12a" : h < 12 ? `${h}a` : h === 12 ? "12p" : `${h - 12}p`,
     value: starts.filter((s) => s.getHours() === h).length,
   }));
-  const today = now.toISOString().slice(0, 10);
+  const today = dayOf(now);
   const emailsToday = costs.signInEmails.find((d) => d.day === today)?.count ?? 0;
   const busiestEmailDay = Math.max(0, ...costs.signInEmails.map((d) => d.count));
-  const fortnightAgo = new Date(now.getTime() - 13 * 24 * 60 * 60_000).toISOString().slice(0, 10);
+  const fortnightAgo = daysBefore(today, 13);
   const demosToday = demosOn(demosStarted.find((d) => d.day === today) ?? { self: 0, guided: 0 });
   const demos14 = demosStarted.filter((d) => d.day >= fortnightAgo).reduce((n, d) => n + demosOn(d), 0);
   const demosAll = demosStarted.reduce((n, d) => n + demosOn(d), 0);

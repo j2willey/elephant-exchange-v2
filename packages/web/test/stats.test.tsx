@@ -140,13 +140,14 @@ describe("Visitors on the Stats page", () => {
 
     const chart = within(section).getByRole("img", { name: /unique visitors per day, last 14 days/i });
     expect(within(chart).getAllByTestId("visitor-bar")).toHaveLength(14);
-    expect(within(section).getByText("Today (UTC)", { selector: "dt" }).nextElementSibling).toHaveTextContent(/^2$/);
+    expect(within(section).getByText("Today", { selector: "dt" }).nextElementSibling).toHaveTextContent(/^2$/);
     const rows = within(within(section).getByRole("table")).getAllByRole("row");
-    // The latest day: visitors, landed on the front page, the demo, a Game, elsewhere; tried the demo, from links, previews.
-    expect(rows[1]).toHaveTextContent(/2\s*1\s*1\s*0\s*0\s*1\s*1\s*1$/);
+    // The latest day: visitors, landed on the front page, the demo, a Game, elsewhere; opened the demo page, watched
+    // the tour, ran a demo game, from links, previews.
+    expect(rows[1]).toHaveTextContent(/2\s*1\s*1\s*0\s*0\s*1\s*0\s*0\s*1\s*1$/);
   });
 
-  it("counts a visitor who taps through to the demo from the front page as trying it", async () => {
+  it("counts a visitor who taps through to the demo page from the front page as opening it, not as running a demo", async () => {
     const server = await startServer({ adminEmails: ["boss@example.org"] });
     const user = userEvent.setup();
     openApp(browser(server.origin), "/");
@@ -156,6 +157,8 @@ describe("Visitors on the Stats page", () => {
 
     openApp(await server.signedIn("boss@example.org"), "/admin/stats");
     const section = await screen.findByRole("region", { name: /visitors/i });
-    await waitFor(() => expect(within(section).getByText("Tried the demo", { selector: "dt" }).nextElementSibling).toHaveTextContent(/^1$/));
+    await waitFor(() => expect(within(section).getByText("Opened the demo page", { selector: "dt" }).nextElementSibling).toHaveTextContent(/^1$/));
+    expect(within(section).getByText("Watched the guided tour", { selector: "dt" }).nextElementSibling).toHaveTextContent(/^0$/);
+    expect(within(section).getByText("Ran a demo game", { selector: "dt" }).nextElementSibling).toHaveTextContent(/^0$/);
   });
 });
