@@ -146,11 +146,12 @@ The droplet keeps the last three images. On the droplet: `docker images elephant
 
 ## Smoke test
 
-The smoke test uses Playwright to drive real browsers against the running, packaged app. Its three tests:
+The smoke test uses Playwright to drive real browsers against the running, packaged app. Every test runs twice: in Chrome on an Android phone and in Safari on an iPhone (Playwright's WebKit). Its tests:
 
 - **A whole party:** a Host signs in and sets up a Game; a guest follows from the Game's link, signs in, joins, posts words and a sideways camera Photo (checked upright and stripped of its location); the Host downloads the album; the big screen shows the Posts; then the Game ends and the guest's vote is counted live on the big screen, through the Parade to the reveal. Live updates throughout.
 - **Reloads and caching:** any of the app's addresses loads, and the build's files are cached for good.
 - **Themes:** an Organizer colors their Organization and gives it a logo, runs a Game in it, and the big screen is drawn in that Theme.
+- **A whole party on seven screens** (`e2e/party.spec.ts`): the Host and a Co-host take turns entering picks from their own phones while three guests follow on theirs and the big screen keeps score: Steals until a Gift is Frozen, a Victim's turn, the Final Round, the end. One guest's phone loses its connection for a Steal and a Chat post and must catch up on both. At the end every screen must agree on who went home with what.
 
 ```sh
 docker compose up -d --build

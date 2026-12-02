@@ -1,33 +1,8 @@
-import { execSync } from "node:child_process";
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test } from "@playwright/test";
+import { runId, signIn } from "./support";
 
-/**
- * Sign-in links are written to the server's log until email is set up, so the test reads them from there.
- * SMOKE_LOGS is the command that prints that log; by default, the local Docker Compose app's.
- */
-const logsCommand = process.env["SMOKE_LOGS"] ?? "docker compose logs app --no-log-prefix";
-
-function linkFor(email: string): string {
-  const lines = execSync(logsCommand, { encoding: "utf8" }).split("\n");
-  const line = lines.filter((l) => l.includes(`Sign-in link for ${email}: `)).at(-1);
-  if (!line) throw new Error(`no sign-in link for ${email} in the server log`);
-  const url = new URL(line.split(": ").at(-1)!.trim());
-  return url.pathname + url.search; // opened on this server, whatever BASE_URL the links name
-}
-
-/** Asks for a link on the page in view, then follows it from the log, as someone would from their email. */
-async function signIn(page: Page, email: string) {
-  await page.getByLabel(/email/i).first().fill(email);
-  await page.getByRole("button", { name: /send.*link|email me a link/i }).first().click();
-  await expect(page.getByText(/check your email/i)).toBeVisible();
-  await expect.poll(() => linkFor(email), { timeout: 5_000 }).toContain("token=");
-  await page.goto(linkFor(email));
-}
-
-// Fresh addresses every run, so repeated runs never meet the per-address limit on links.
-const run = Date.now().toString(36);
-
-test("a Host runs a Game while a guest follows along on their phone", async ({ browser }) => {
+test("a Host runs a Game while a guest follows along on their phone", async ({ browser, browserName }) => {
+  const run = runId(browserName);
   const host = await (await browser.newContext()).newPage();
   await host.goto("/");
   await host.getByRole("link", { name: /create a new game/i }).click(); // from the front page
@@ -91,6 +66,7 @@ test("a Host runs a Game while a guest follows along on their phone", async ({ b
   expect((await upload.sizes()).requestBodySize).toBeLessThan(200_000 + 2_000); // the photo, plus the form's few fields
   const photo = host.getByRole("feed").getByRole("img", { name: /photo from cat/i });
   await expect(photo).toBeVisible();
+  await photo.scrollIntoViewIfNeeded(); // Feed Photos load lazily, and Safari waits until one is on screen
   // The Feed shows its small copy (at most 640 px), still upright; the full Photo keeps all the phone sent.
   await expect.poll(() => photo.evaluate((img: HTMLImageElement) => [img.naturalWidth, img.naturalHeight])).toEqual([480, 640]);
   const full = (await photo.getAttribute("src"))!.replace("/photo-small.jpg", "/photo.jpg");
@@ -144,7 +120,8 @@ test("a reload anywhere in the app still works, and the build's files are cached
   expect((await request.get(script!)).headers()["cache-control"]).toMatch(/immutable/);
 });
 
-test("an Organizer themes their Organization, and a Game in it shows that Theme", async ({ browser }) => {
+test("an Organizer themes their Organization, and a Game in it shows that Theme", async ({ browser, browserName }) => {
+  const run = runId(browserName);
   const page = await (await browser.newContext()).newPage();
   await page.goto("/login");
   await signIn(page, `organizer-${run}@example.com`);

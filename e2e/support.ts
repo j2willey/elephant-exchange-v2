@@ -1,0 +1,32 @@
+import { execSync } from "node:child_process";
+import { expect, type Page } from "@playwright/test";
+
+/**
+ * Sign-in links are written to the server's log until email is set up, so the tests read them from there.
+ * SMOKE_LOGS is the command that prints that log; by default, the local Docker Compose app's.
+ */
+const logsCommand = process.env["SMOKE_LOGS"] ?? "docker compose logs app --no-log-prefix";
+
+function linkFor(email: string): string {
+  const lines = execSync(logsCommand, { encoding: "utf8", maxBuffer: 64 * 1024 * 1024 }).split("\n");
+  const line = lines.filter((l) => l.includes(`Sign-in link for ${email}: `)).at(-1);
+  if (!line) throw new Error(`no sign-in link for ${email} in the server log`);
+  const url = new URL(line.split(": ").at(-1)!.trim());
+  return url.pathname + url.search; // opened on this server, whatever BASE_URL the links name
+}
+
+/** Asks for a link on the page in view, then follows it from the log, as someone would from their email. */
+export async function signIn(page: Page, email: string) {
+  await page.getByLabel(/email/i).first().fill(email);
+  await page.getByRole("button", { name: /send.*link|email me a link/i }).first().click();
+  await expect(page.getByText(/check your email/i)).toBeVisible();
+  await expect.poll(() => linkFor(email), { timeout: 5_000 }).toContain("token=");
+  // The page signs in as it loads: wait for that before going anywhere else (Safari can be slower to finish).
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/auth/verify")),
+    page.goto(linkFor(email)),
+  ]);
+}
+
+/** Fresh addresses every run (and per browser), so repeated runs never meet the per-address limit on links. */
+export const runId = (browserName: string) => `${Date.now().toString(36)}${browserName.slice(0, 2)}`;
