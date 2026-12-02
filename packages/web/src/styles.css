@@ -3352,6 +3352,26 @@ kbd {
   margin-top: 10px;
 }
 
+/* The visitors table: many columns of small numbers, so the headers wrap onto a few lines and the columns stay
+   narrow enough to fit the page without scrolling (it still scrolls on a phone). Numbers line up on the right. */
+.admin .visitor-table th {
+  white-space: normal;
+  vertical-align: bottom;
+  min-width: 4em;
+  max-width: 6.5em;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+.admin .visitor-table th,
+.admin .visitor-table td {
+  padding: 8px 6px;
+}
+.admin .visitor-table th:not(:first-child),
+.admin .visitor-table td:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
 /* The admin's Stats page: unique visitors a day (Visitors.tsx). One series in the accent color, recessive grid. */
 /* On a phone the chart keeps a readable size and scrolls sideways within the card, as the tables do. */
 .visitor-scroll {
