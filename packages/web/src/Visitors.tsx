@@ -57,13 +57,15 @@ export function Visitors({ days }: { days: VisitorDay[] }) {
       <p className="muted hint">
         Different visitors a day, each counted once however many pages they open, without a cookie or anything that
         identifies them (so someone who comes back tomorrow counts again). Your own visits as admin don't count. Link
-        previews (LinkedIn, Facebook, Slack…) and search engines are counted apart. Days run midnight to midnight UTC
-        (4 pm to 4 pm Pacific). Where each visitor first landed, then what they did that day on any page: tried the
-        demo (or the guided tour), came from one of your ?ref= links.
+        previews (LinkedIn, Facebook, Slack…) and search engines are counted apart. Days run midnight to midnight
+        Pacific time. Where each visitor first landed, then what they did that day on any page: opened the demo page
+        (Try a demo, which makes nothing until they choose), watched the guided tour, ran a demo game of their own, came
+        from one of your ?ref= links. The tour and demo games each make a Demo Game on the admin page; a visitor who
+        starts two in a day counts once here.
       </p>
       <dl className="stat-tiles">
         <div>
-          <dt>Today (UTC)</dt>
+          <dt>Today</dt>
           <dd>{today?.visitors ?? 0}</dd>
         </div>
         <div>
@@ -71,8 +73,16 @@ export function Visitors({ days }: { days: VisitorDay[] }) {
           <dd>{total}</dd>
         </div>
         <div>
-          <dt>Tried the demo</dt>
+          <dt>Opened the demo page</dt>
           <dd>{days.reduce((n, d) => n + d.triedDemo, 0)}</dd>
+        </div>
+        <div>
+          <dt>Watched the guided tour</dt>
+          <dd>{days.reduce((n, d) => n + d.watchedTour, 0)}</dd>
+        </div>
+        <div>
+          <dt>Ran a demo game</dt>
+          <dd>{days.reduce((n, d) => n + d.ranDemo, 0)}</dd>
         </div>
         <div>
           <dt>From your links</dt>
@@ -132,7 +142,9 @@ export function Visitors({ days }: { days: VisitorDay[] }) {
             <strong>{date(shown.day, { weekday: "short", month: "short", day: "numeric" })}</strong>
             <span>{plural(shown.visitors, "visitor")}</span>
             {shown.visitors > 0 && <span className="muted">First landed on: {landings(shown)}</span>}
-            {shown.triedDemo > 0 && <span className="muted">{shown.triedDemo} tried the demo</span>}
+            {shown.triedDemo > 0 && <span className="muted">{shown.triedDemo} opened the demo page</span>}
+            {shown.watchedTour > 0 && <span className="muted">{shown.watchedTour} watched the guided tour</span>}
+            {shown.ranDemo > 0 && <span className="muted">{shown.ranDemo} ran a demo game</span>}
             {shown.fromLinks > 0 && <span className="muted">{shown.fromLinks} from your links</span>}
             {shown.previews > 0 && <span className="muted">{plural(shown.previews, "link preview")}</span>}
           </div>
@@ -150,7 +162,9 @@ export function Visitors({ days }: { days: VisitorDay[] }) {
               <th>Landed on the demo</th>
               <th>Landed on a Game's link</th>
               <th>Landed elsewhere</th>
-              <th>Tried the demo</th>
+              <th>Opened the demo page</th>
+              <th>Watched the guided tour</th>
+              <th>Ran a demo game</th>
               <th>From your links</th>
               <th>Link previews</th>
             </tr>
@@ -165,6 +179,8 @@ export function Visitors({ days }: { days: VisitorDay[] }) {
                 <td>{d.game}</td>
                 <td>{d.other}</td>
                 <td>{d.triedDemo}</td>
+                <td>{d.watchedTour}</td>
+                <td>{d.ranDemo}</td>
                 <td>{d.fromLinks}</td>
                 <td>{d.previews}</td>
               </tr>

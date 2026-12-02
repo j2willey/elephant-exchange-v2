@@ -704,7 +704,11 @@ export function createServer({
     stats.gameCreated(id, { choice: start ?? null, looked, options });
     if (body.data.later) stats.noteFeature(id, "later");
     // A durable count, so deleting demo Games never changes it (ADR-0005).
-    if (body.data.demo && body.data.demoStart) stats.countToday(`demosStarted:${body.data.demoStart}`);
+    if (body.data.demo && body.data.demoStart) {
+      stats.countToday(`demosStarted:${body.data.demoStart}`);
+      // And who: the visitors who watched the guided tour or ran a demo Game today, beside those who opened the demo page.
+      if (!isAdmin(email)) visitors.told({ ip: clientIp(c), userAgent: c.req.header("user-agent") ?? "", started: body.data.demoStart });
+    }
     return c.json({ id }, 201);
   });
 

@@ -1,3 +1,4 @@
+import { STATS_TIME_ZONE } from "./days.js";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
 import type { GameRecord, StatsSummary } from "./api.js";
@@ -5,7 +6,7 @@ import { useApi } from "./ApiContext.js";
 import { Insights } from "./Insights.js";
 import { Visitors } from "./Visitors.js";
 
-const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) : "—");
+const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { timeZone: STATS_TIME_ZONE, month: "short", day: "numeric", year: "numeric" }) : "—");
 const mins = (m: number | null) => (m === null ? "—" : m < 1 ? "under 1 min" : m < 90 ? `${Math.round(m)} min` : `${(m / 60).toFixed(1)} h`);
 
 /**
@@ -233,7 +234,7 @@ const RECORDS: Record<GameRecord["record"], { title: string; unit: (n: number) =
 
 /** The record holders: "the biggest party so far had 60 Players and took 1 h 40 min". Played Games only. */
 function Records({ records }: { records: GameRecord[] }) {
-  const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" });
+  const day = (iso: string) => new Date(iso).toLocaleDateString(undefined, { timeZone: STATS_TIME_ZONE, month: "short", day: "numeric", year: "numeric" });
   return (
     <section className="card" aria-label="Records">
       <h2>Records</h2>

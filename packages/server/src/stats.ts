@@ -1,4 +1,5 @@
 import type { VisitorDay } from "./visitors.js";
+import { dayOf, daysBefore } from "./days.js";
 import { createHmac, randomBytes } from "node:crypto";
 import { and, asc, count, desc, eq, gte, isNotNull, like, sql } from "drizzle-orm";
 import { activePlayers, evolve, newGame, OPTION_NAMES, RECOMMENDED_OPTIONS, type Event, type GameOptions, type GameSettings } from "@elephant/rules";
@@ -371,9 +372,9 @@ export function createStats(db: Db, now: () => Date) {
     db.insert(gameFeatures).values({ gameId, feature }).onConflictDoNothing().run();
   }
 
-  /** Adds one to today's count of `name`. */
+  /** Adds one to today's count of `name` (a Pacific day, days.ts). */
   function countToday(name: string) {
-    const day = now().toISOString().slice(0, 10);
+    const day = dayOf(now());
     db.insert(dailyCounts)
       .values({ day, name, count: 1 })
       .onConflictDoUpdate({ target: [dailyCounts.day, dailyCounts.name], set: { count: sql`${dailyCounts.count} + 1` } })
@@ -444,7 +445,7 @@ export function createStats(db: Db, now: () => Date) {
     for (const f of db.select().from(gameFeatures).all()) used.set(f.feature, (used.get(f.feature) ?? new Set()).add(f.gameId));
     const countedWith = (test: (s: (typeof counted)[number]) => boolean) => counted.filter(test).length;
     const usedIn = (feature: string) => countedWith((s) => used.get(feature)?.has(s.g.gameId) ?? false);
-    const fortnightAgo = new Date(now().getTime() - 13 * 24 * 60 * 60_000).toISOString().slice(0, 10);
+    const fortnightAgo = daysBefore(dayOf(now()), 13);
     const emails = db
       .select({ day: dailyCounts.day, count: dailyCounts.count })
       .from(dailyCounts)
