@@ -133,8 +133,9 @@ function watcher(party, n) {
     // A screen keeps the newest copy; an older one arriving later must never replace it (as the app does).
     if (screen.game && g.version < screen.game.version) return;
     screen.game = g;
-    const sent = party.sentAt.get(g.version);
-    if (sent !== undefined && !screen.catchingUp) totals.delays.push(performance.now() - sent);
+    // Moves in a Game go one at a time, so a newer Game heard live is the answer to the move last sent. (The server
+    // tells the screens before it answers the Host, so this can't wait for the answer's version number.)
+    if (!screen.catchingUp && party.sentAt !== undefined) totals.delays.push(performance.now() - party.sentAt);
     screen.catchingUp = false;
   });
   let fetching = false;
@@ -192,7 +193,7 @@ async function check(party, why) {
 
 /** Sends a command as the Host; returns the Game after it, or undefined if the rules refused it (noted by code). */
 async function send(party, command) {
-  const sentAt = performance.now();
+  party.sentAt = performance.now();
   const res = await call(`/api/games/${party.id}/commands`, json(command), party.host);
   if (!res) return undefined;
   const body = await res.json().catch(() => ({}));
@@ -204,7 +205,6 @@ async function send(party, command) {
     return undefined;
   }
   const game = body.game ?? body;
-  party.sentAt.set(game.version, sentAt);
   party.game = game;
   totals.moves++;
   return game;
@@ -263,7 +263,7 @@ async function playGame(host, slot, round, deadline) {
   const settings = { activeSlots: 1 + Math.floor(random() * 3), maxSteals: 2 + Math.floor(random() * 2) };
   const created = await call("/api/games", json({ name, settings, rosterMode: "host" }), host);
   if (created?.status !== 201) return problem(`${name}: creating it answered ${created?.status}`);
-  const party = { name, host, id: (await created.json()).id, game: undefined, screens: [], sentAt: new Map(), late: false, checking: false };
+  const party = { name, host, id: (await created.json()).id, game: undefined, screens: [], sentAt: undefined, late: false, checking: false };
   for (let i = 0; i < PLAYERS; i++) await send(party, { type: "AddPlayer", playerId: `p${i}`, name: `Player ${i}` });
   for (let i = 0; i < WATCHERS; i++) party.screens.push(watcher(party, i));
   await sleep(500);
