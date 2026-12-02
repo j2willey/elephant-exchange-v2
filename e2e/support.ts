@@ -21,7 +21,11 @@ export async function signIn(page: Page, email: string) {
   await page.getByRole("button", { name: /send.*link|email me a link/i }).first().click();
   await expect(page.getByText(/check your email/i)).toBeVisible();
   await expect.poll(() => linkFor(email), { timeout: 5_000 }).toContain("token=");
-  await page.goto(linkFor(email));
+  // The page signs in as it loads: wait for that before going anywhere else (Safari can be slower to finish).
+  await Promise.all([
+    page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/api/auth/verify")),
+    page.goto(linkFor(email)),
+  ]);
 }
 
 /** Fresh addresses every run (and per browser), so repeated runs never meet the per-address limit on links. */
