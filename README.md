@@ -152,6 +152,7 @@ The smoke test uses Playwright to drive real browsers against the running, packa
 - **Reloads and caching:** any of the app's addresses loads, and the build's files are cached for good.
 - **Themes:** an Organizer colors their Organization and gives it a logo, runs a Game in it, and the big screen is drawn in that Theme.
 - **A whole party on seven screens** (`e2e/party.spec.ts`): the Host and a Co-host take turns entering picks from their own phones while three guests follow on theirs and the big screen keeps score: Steals until a Gift is Frozen, a Victim's turn, the Final Round, the end. One guest's phone loses its connection for a Steal and a Chat post and must catch up on both. At the end every screen must agree on who went home with what.
+- **Every way into a Game** (`e2e/joining.spec.ts`): where the Host enters the Players, a guest signs in with the email the Host has for her, one opens an emailed invitation (which won't work a second time), and one asks to play and is added. In a Game made for later, guests sign up ahead (one only to watch), check in on the day or forget their gift, check in after the start, or sign up after it; everyone who's here is called exactly once, and nobody else.
 
 ```sh
 docker compose up -d --build
