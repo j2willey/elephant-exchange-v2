@@ -153,7 +153,7 @@ export function Visitors({ days }: { days: VisitorDay[] }) {
       </div>
 
       <div className="table-scroll">
-        <table>
+        <table className="visitor-table">
           <thead>
             <tr>
               <th>Day</th>
