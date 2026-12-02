@@ -124,14 +124,18 @@ function watcher(party, n) {
   const screen = { n, game: undefined, feed: undefined, connected: false };
   const socket = io(TARGET, { query: { game: party.id }, transports: ["websocket"], reconnection: true });
   screen.socket = socket;
-  socket.on("connect", () => (screen.connected = true));
+  socket.on("connect", () => {
+    screen.connected = true;
+    screen.catchingUp = true; // the whole Game, sent on connecting: not a live update to time
+  });
   socket.on("disconnect", () => (screen.connected = false));
   socket.on("game", (g) => {
     // A screen keeps the newest copy; an older one arriving later must never replace it (as the app does).
     if (screen.game && g.version < screen.game.version) return;
     screen.game = g;
     const sent = party.sentAt.get(g.version);
-    if (sent !== undefined) totals.delays.push(performance.now() - sent);
+    if (sent !== undefined && !screen.catchingUp) totals.delays.push(performance.now() - sent);
+    screen.catchingUp = false;
   });
   let fetching = false;
   let again = false;
@@ -150,26 +154,36 @@ function watcher(party, n) {
   return screen;
 }
 
-/** Waits for every connected screen to have the server's latest Game and Feed, then compares them. */
+/**
+ * Waits for every connected screen to have the server's latest Game and Feed, then compares them. Posting pauses
+ * meanwhile, and the server's copy is read afresh each time round, so a Post landing mid-check isn't a false alarm.
+ */
 async function check(party, why) {
   totals.checks++;
-  const res = await call(`/api/games/${party.id}`);
-  if (!res?.ok) return;
-  const truth = shared(await res.json());
-  const feedRes = await call(`/api/games/${party.id}/posts`);
-  const feed = feedRes?.ok ? (await feedRes.json()).map((p) => p.id).sort() : undefined;
-  const settled = () =>
-    party.screens.every((s) => !s.connected || (s.game?.version === truth.version && (!feed || JSON.stringify(s.feed) === JSON.stringify(feed))));
+  party.checking = true;
+  await sleep(200); // let a Post already on its way land
+  const latest = async () => {
+    const [res, feedRes] = await Promise.all([call(`/api/games/${party.id}`), call(`/api/games/${party.id}/posts`)]);
+    if (!res?.ok || !feedRes?.ok) return undefined;
+    return { game: shared(await res.json()), feed: (await feedRes.json()).map((p) => p.id).sort() };
+  };
+  const agrees = (s, truth) => s.game?.version === truth.game.version && JSON.stringify(s.feed) === JSON.stringify(truth.feed);
+  let truth = await latest();
   const until = performance.now() + SETTLE_MS;
-  while (!settled() && performance.now() < until) await sleep(50);
+  while (truth && party.screens.some((s) => s.connected && !agrees(s, truth)) && performance.now() < until) {
+    await sleep(100);
+    truth = await latest();
+  }
+  party.checking = false;
+  if (!truth) return;
   for (const s of party.screens) {
     if (!s.connected) continue;
-    if (s.game?.version !== truth.version) {
-      problem(`${party.name}, ${why}: screen ${s.n} is at version ${s.game?.version} after ${SETTLE_MS} ms; the server is at ${truth.version}`);
-    } else if (JSON.stringify(shared(s.game)) !== JSON.stringify(truth)) {
-      problem(`${party.name}, ${why}: screen ${s.n} has version ${truth.version} but a different Game:\n    screen ${JSON.stringify(shared(s.game))}\n    server ${JSON.stringify(truth)}`);
-    } else if (feed && JSON.stringify(s.feed) !== JSON.stringify(feed)) {
-      problem(`${party.name}, ${why}: screen ${s.n} shows ${s.feed?.length} Posts; the server has ${feed.length}`);
+    if (s.game?.version !== truth.game.version) {
+      problem(`${party.name}, ${why}: screen ${s.n} is at version ${s.game?.version} after ${SETTLE_MS} ms; the server is at ${truth.game.version}`);
+    } else if (JSON.stringify(shared(s.game)) !== JSON.stringify(truth.game)) {
+      problem(`${party.name}, ${why}: screen ${s.n} has version ${truth.game.version} but a different Game:\n    screen ${JSON.stringify(shared(s.game))}\n    server ${JSON.stringify(truth.game)}`);
+    } else if (JSON.stringify(s.feed) !== JSON.stringify(truth.feed)) {
+      problem(`${party.name}, ${why}: screen ${s.n} shows ${s.feed?.length} Posts; the server has ${truth.feed.length}`);
     }
   }
 }
@@ -249,7 +263,7 @@ async function playGame(host, slot, round, deadline) {
   const settings = { activeSlots: 1 + Math.floor(random() * 3), maxSteals: 2 + Math.floor(random() * 2) };
   const created = await call("/api/games", json({ name, settings, rosterMode: "host" }), host);
   if (created?.status !== 201) return problem(`${name}: creating it answered ${created?.status}`);
-  const party = { name, host, id: (await created.json()).id, game: undefined, screens: [], sentAt: new Map(), late: false };
+  const party = { name, host, id: (await created.json()).id, game: undefined, screens: [], sentAt: new Map(), late: false, checking: false };
   for (let i = 0; i < PLAYERS; i++) await send(party, { type: "AddPlayer", playerId: `p${i}`, name: `Player ${i}` });
   for (let i = 0; i < WATCHERS; i++) party.screens.push(watcher(party, i));
   await sleep(500);
@@ -263,6 +277,7 @@ async function playGame(host, slot, round, deadline) {
     next();
   };
   every(POSTS_PER_MIN, async () => {
+    if (party.checking) return;
     const res = await call(`/api/games/${party.id}/posts`, json({ text: `Post ${totals.posts}`, name: "Host" }), host);
     if (res?.ok) totals.posts++;
   });
