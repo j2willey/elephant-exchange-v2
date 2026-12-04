@@ -118,7 +118,7 @@ function GameOptions({ game, onSaved }: { game: GameView; onSaved: (game: Shared
           id="opt-when-where"
           maxLength={120}
           autoComplete="off"
-          placeholder="Fri Dec 12, 10 am · Conference room B"
+          placeholder="Sat Dec 20, 4 pm · Grandma's living room"
           aria-describedby="opt-when-where-hint"
           value={whenWhere}
           onChange={(e) => setWhenWhere(e.target.value)}

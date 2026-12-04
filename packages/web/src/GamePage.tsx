@@ -4,7 +4,7 @@ import { aboutGift, GiftPitch } from "./Pitch.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
 import { MyName, NamesToApprove, RenameButton } from "./Rename.js";
 import { StaffMark, useStaff } from "./Cohosts.js";
-import { PlayerEmail, SendInvitations, useGuestList } from "./GuestList.js";
+import { GuestMarksLegend, PlayerEmail, SendInvitations, useGuestList } from "./GuestList.js";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useLocation, useParams } from "react-router";
 import type { Command } from "@elephant/rules";
@@ -90,6 +90,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
           ))}
         </ol>
       )}
+      {runs && game.players.some((p) => guestOf(p.id)) && <GuestMarksLegend />}
       {runs && <Watching game={game} watchers={watchers} />}
       {runs && game.phase !== "ended" && <AddPlayer onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}
       {runs && game.phase === "setup" && <RosterPaste gameId={game.id} roster={game.players.map((p) => p.name)} onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}

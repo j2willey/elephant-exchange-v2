@@ -13,7 +13,7 @@ export const TIPS = [
   {
     icon: "📝",
     title: "Set up the Game ahead of time",
-    body: "Create it a few days before the party, choosing \"Later\" for when the swap is, and add When & where (\"Fri Dec 12, 10 am · Conference room B\"). Choose the settings for your crowd: a relaxed group may enjoy 3 or 4 Steals per gift and lots of back-and-forth, while 1 or 2 keeps it short when everyone needs to get back to work. Paste in the guest list now, so on the day you can start on time.",
+    body: "Create it a few days before the party, choosing \"Later\" for when the swap is, and add When & where (\"Fri Dec 12, 10 am · Conference room B\" or \"Sat Dec 20, 4 pm · Grandma's living room\"). Choose the settings for your crowd: a relaxed group may enjoy 3 or 4 Steals per gift and lots of back-and-forth, while 1 or 2 keeps it short when everyone needs to get back to work, or the kids are getting restless. Paste in the guest list now, so on the day you can start on time.",
   },
   {
     icon: "🔗",

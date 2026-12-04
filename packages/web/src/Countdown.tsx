@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { GameView } from "./api.js";
+import { Link } from "react-router";
 import { useApi } from "./ApiContext.js";
 
 /**
@@ -47,5 +48,42 @@ export function Countdown({ game, playerId, name }: { game: GameView; playerId: 
     <span className="countdown" role="timer" aria-label={`${name}'s time`} data-state={state}>
       {shown}
     </span>
+  );
+}
+
+const TIMER_NOTE_KEY = "ee-timer-note-done";
+
+/**
+ * Said once, the first time a turn timer runs on this device: it's a guide, not a rule. Hidden once the Host says Got
+ * it; Settings is where it's changed or turned off.
+ */
+export function TimerNote({ game }: { game: GameView }) {
+  const [done, setDone] = useState(() => {
+    try {
+      return localStorage.getItem(TIMER_NOTE_KEY) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const running = game.clock.turnSeconds > 0 && (game.phase === "playing" || game.phase === "finalRound") && game.active.length > 0;
+  if (done || !running) return null;
+  return (
+    <p className="lc-note timer-note" role="note" aria-label="About the turn timer">
+      ⏱ The turn timer is a guide only: nobody is skipped when it runs out. <Link to={`/games/${game.id}/settings`}>Change it in Settings</Link>.{" "}
+      <button
+        type="button"
+        className="link"
+        onClick={() => {
+          setDone(true);
+          try {
+            localStorage.setItem(TIMER_NOTE_KEY, "1");
+          } catch {
+            // Shown again next time; no harm.
+          }
+        }}
+      >
+        Got it
+      </button>
+    </p>
   );
 }
