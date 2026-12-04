@@ -32,7 +32,7 @@ describe("The landing page", () => {
       expect.stringMatching(/drifted off.*whole room stays in it/i),
     ]);
     expect(screen.getByRole("region", { name: /sound familiar/i })).toHaveTextContent(/nothing to install/i);
-    expect(screen.getByRole("region", { name: /how it works/i })).toHaveTextContent(/create a game.*scoreboard on the big screen.*call names/i);
+    expect(screen.getByRole("region", { name: /how it works/i })).toHaveTextContent(/create a game.*scoreboard on the big screen.*call names.*guests follow along on their phones/i);
     expect(screen.getByRole("link", { name: /read the host's guide/i })).toHaveAttribute("href", "/guide");
     expect(screen.getByRole("link", { name: /three things to do before the party/i })).toHaveAttribute("href", "/guide#before-the-party");
   });
@@ -150,6 +150,16 @@ describe("The landing page", () => {
       expect(await screen.findByText(/acme holiday party/i)).toBeInTheDocument();
     });
   }
+
+  it("tells a guest their part, signed out, on the front page and on /join", async () => {
+    const { origin } = await startServer();
+    for (const path of ["/", "/join"]) {
+      openApp(browser(origin), path);
+      const guest = await screen.findByRole("region", { name: /invited to a swap/i });
+      expect(guest).toHaveTextContent(/bring one wrapped gift.*scan the qr code.*phones are optional.*play, or just watch/i);
+      cleanup();
+    }
+  });
 
   it("links a signed-in Host to the Guide too", async () => {
     const { signedIn } = await startServer();
