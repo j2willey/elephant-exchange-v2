@@ -4,13 +4,13 @@ import { aboutGift, GiftPitch } from "./Pitch.js";
 import { RenameButton } from "./Rename.js";
 import { GiftMedia } from "./GiftPosts.js";
 import { StaffMark } from "./Cohosts.js";
-import { PlayerEmail, SendInvitations } from "./GuestList.js";
+import { GuestMarksLegend, PlayerEmail, SendInvitations } from "./GuestList.js";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { renderSVG } from "uqr";
 import type { Command } from "@elephant/rules";
 import type { GameView, GuestListEntry, Watcher, Post, SharedGame, Viewer } from "./api.js";
-import { Countdown } from "./Countdown.js";
+import { Countdown, TimerNote } from "./Countdown.js";
 import { Feed } from "./Feed.js";
 import { EndGame } from "./GameSettings.js";
 import { ThemeLogo } from "./theme.js";
@@ -89,23 +89,27 @@ export function LaptopConsole({
     game.players.length === 0 ? (
       <p className="muted">No participants yet.</p>
     ) : (
-      <ul className="lc-players">
-        {inPlayOrder(game).map((p) => (
-          <ParticipantRow
-            key={p.id}
-            game={game}
-            player={p}
-            stealing={stealing === p.id}
-            onOpen={() => setOpening(p)}
-            onSteal={() => setStealer(p.id)}
-            onCancelSteal={() => setStealer(null)}
-            send={send}
-            resetTimer={() => resetTimer(p.id)}
-            staff={staffRole(p.id)}
-            guest={guestOf(p.id)}
-          />
-        ))}
-      </ul>
+      <>
+        <TimerNote game={game} />
+        <ul className="lc-players">
+          {inPlayOrder(game).map((p) => (
+            <ParticipantRow
+              key={p.id}
+              game={game}
+              player={p}
+              stealing={stealing === p.id}
+              onOpen={() => setOpening(p)}
+              onSteal={() => setStealer(p.id)}
+              onCancelSteal={() => setStealer(null)}
+              send={send}
+              resetTimer={() => resetTimer(p.id)}
+              staff={staffRole(p.id)}
+              guest={guestOf(p.id)}
+            />
+          ))}
+        </ul>
+        {game.players.some((p) => guestOf(p.id)) && <GuestMarksLegend />}
+      </>
     );
   const giftList =
     game.gifts.length === 0 ? (

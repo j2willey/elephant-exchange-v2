@@ -34,6 +34,16 @@ export function useGuestList(game: GameView | null | "loading", changes: number)
 /** Who on the guest list hasn't opened the Game or been emailed an invitation yet. */
 export const notInvited = (list: GuestListEntry[]) => list.filter((e) => !e.joined && e.invitedAt === null);
 
+/** What the marks beside each name mean, under a list of Players once any has an email. */
+export function GuestMarksLegend() {
+  return (
+    <p className="muted hint guest-legend" aria-label="What the marks mean">
+      ✓ in: they've opened the Game · ✉ invited: emailed, not opened yet · not yet: neither · ✉ beside a name: add or
+      change their email
+    </p>
+  );
+}
+
 /** ✓ in, or ✉ not yet, with the email on hover; then ✉ to edit it. */
 export function PlayerEmail({ gameId, playerId, name, entry }: { gameId: string; playerId: string; name: string; entry: GuestListEntry | undefined }) {
   const [open, setOpen] = useState(false);
