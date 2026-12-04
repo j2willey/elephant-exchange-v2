@@ -65,7 +65,7 @@ describe("The landing page", () => {
     expect(screen.queryByRole("img", { name: /scoreboard on the party's big screen/i })).not.toBeInTheDocument();
     expect(screen.queryByLabelText(/email/i)).not.toBeInTheDocument();
     expect(screen.queryByRole("form", { name: /open a game/i })).not.toBeInTheDocument();
-    expect(screen.queryByRole("region", { name: /leave a tip/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /a note from jim/i })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: /about elephant exchange/i })).toHaveAttribute("href", "/about");
   });
 
@@ -175,13 +175,14 @@ describe("The Host's Guide", () => {
 });
 
 describe("The tip jar", () => {
-  const tipLink = () => within(screen.getByRole("region", { name: /leave a tip/i })).getByRole("link", { name: /leave a tip/i });
+  const tipLink = () => within(screen.getByRole("region", { name: /a note from jim/i })).getByRole("link", { name: /leave a tip/i });
 
-  it("offers a plain tip link, with no note and no email-plan talk, on the About page, the Guide and the Host's home, linking to Ko-fi in a new tab", async () => {
+  it("asks, with no strings and no email-plan talk, on the About page, the Guide and the Host's home, linking to Ko-fi in a new tab", async () => {
     const { origin, signedIn } = await startServer();
     openApp(browser(origin), "/about");
     await screen.findByRole("heading", { name: /about elephant exchange/i });
-    expect(screen.getByRole("main")).not.toHaveTextContent(/email plan|sign-in emails a day|a note from jim/i);
+    expect(screen.getByRole("region", { name: /a note from jim/i })).toHaveTextContent(/a small tip helps cover the cost.*no strings/i);
+    expect(screen.getByRole("main")).not.toHaveTextContent(/email plan|sign-in emails a day/i);
     expect(tipLink()).toHaveAttribute("href", "https://ko-fi.com/jimwilley");
     expect(tipLink()).toHaveAttribute("target", "_blank");
     expect(tipLink()).toHaveAttribute("rel", expect.stringContaining("noopener"));
@@ -195,7 +196,7 @@ describe("The tip jar", () => {
     // On the Host's home, just the link, at the foot by itself.
     openApp(await signedIn("host@example.com"));
     await screen.findByRole("button", { name: /new game/i });
-    expect(screen.queryByRole("region", { name: /leave a tip/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: /a note from jim/i })).not.toBeInTheDocument();
     const homeTip = within(screen.getByRole("contentinfo", { name: /about you/i })).getByRole("link", { name: /leave a tip/i });
     expect(homeTip).toHaveAttribute("href", "https://ko-fi.com/jimwilley");
     expect(homeTip).toHaveAttribute("target", "_blank");

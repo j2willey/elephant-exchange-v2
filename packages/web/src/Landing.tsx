@@ -193,7 +193,7 @@ export function JoinPage() {
 }
 
 /**
- * About Elephant Exchange: who made it and why, a tip link, and what's counted. Linked from the front
+ * About Elephant Exchange: who made it and why, Jim's note and a tip link, and what's counted. Linked from the front
  * page and the Host's home.
  */
 export function AboutPage() {
@@ -237,12 +237,18 @@ export function AboutPage() {
 const TIP_URL = "https://ko-fi.com/jimwilley";
 
 /**
- * A plain tip link on the pages Hosts read (never in a Game, where guests are): no ask and no reason given, nothing
+ * Jim's short note and a tip link, on the pages Hosts read (never in a Game, where guests are). No strings: nothing
  * is bought, and it's free either way.
  */
 export function TipJar() {
   return (
-    <section className="card tip-jar" aria-label="Leave a tip">
+    <section className="card tip-jar" aria-label="A note from Jim">
+      <h3>A note from Jim</h3>
+      <p>
+        I built Elephant Exchange for my own holiday party, and I hope it helps yours. It runs on a server in the cloud.
+        A small tip helps cover the cost and keeps it running for everyone this season. No strings attached, and it's
+        free either way.
+      </p>
       <TipLine />
     </section>
   );
