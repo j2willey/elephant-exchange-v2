@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { runId, signIn } from "./support";
+import { runId, shownNow, signIn } from "./support";
 
 /**
  * Every way into a Game, each from its own phone: the paths a Host can't try alone. Two Games: one where the Host
@@ -173,7 +173,7 @@ test("a Game for later: sign up ahead, check in on the day, forget a gift, or ar
     const turn = host.getByRole("region", { name: /'s turn$/ });
     const finalPanel = host.getByRole("region", { name: "Final Round" });
     await expect(turn.or(finalPanel).first()).toBeVisible();
-    const now = async () => ((await finalPanel.isVisible()) ? "final" : (await turn.count()) ? await turn.getAttribute("aria-label") : "");
+    const now = async () => ((await finalPanel.isVisible()) ? "final" : await shownNow(turn, "aria-label"));
     await expect.poll(async () => [before, ""].includes(await now()), { timeout: 10_000 }).toBe(false); // the Host's console has moved on
     if (await finalPanel.isVisible()) break;
     before = (await turn.getAttribute("aria-label"))!;
