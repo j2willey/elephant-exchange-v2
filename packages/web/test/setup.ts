@@ -7,3 +7,6 @@ import { afterEach } from "vitest";
 configure({ asyncUtilTimeout: 5000 });
 
 afterEach(() => cleanup());
+
+// jsdom has no scrolling: a new page's scroll to the top (ScrollToTop in App.tsx) does nothing here, quietly.
+window.scrollTo = () => {};

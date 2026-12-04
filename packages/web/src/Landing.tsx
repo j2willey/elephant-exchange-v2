@@ -144,37 +144,7 @@ export function Landing() {
         </p>
       </section>
 
-      <section className="card" aria-label="How it works">
-        <h2>How it works</h2>
-        <HowItWorksSketch />
-        <p className="landing-watch">
-          See it for yourself:{" "}
-          <Link to={TOUR}>
-            <span aria-hidden="true">▶ </span>Watch a swap play out
-          </Link>
-          , eight friends from the first gift to the last.
-        </p>
-        <ol className="landing-steps">
-          <li>
-            <strong>Create a Game</strong> and paste in your guest list, or let guests sign themselves up on their phones.
-          </li>
-          <li>
-            <strong>Put the scoreboard on the big screen</strong> (a TV or projector). Guests who'd like to can scan its QR code to follow along and post from their phones.
-          </li>
-          <li>
-            <strong>Call names, open gifts and make steals</strong> from the Host console on your laptop. The scoreboard keeps up, so nobody loses track.
-          </li>
-          <li>
-            <strong>Guests follow along on their phones</strong> if they'd like: star the gifts they're after, post photos,
-            vote for the Worst Gift.
-          </li>
-        </ol>
-        <p className="muted">
-          Shines at big parties of 25 or more (office parties, reunions, clubs), and works for a family gathering too.{" "}
-          <Link to="/guide">Read the Host's Guide</Link> for running a smooth one, starting with the{" "}
-          <Link to="/guide#before-the-party">three things to do before the party</Link>.
-        </p>
-      </section>
+      <HowItWorks />
 
       <GuestIntro />
 
@@ -185,6 +155,43 @@ export function Landing() {
         anything about you. <Link to="/about">About Elephant Exchange</Link>
       </p>
     </div>
+  );
+}
+
+/** How it works: the sketch, the guided tour and the four steps. On the front page, and on a demo visitor's home. */
+export function HowItWorks() {
+  return (
+    <section className="card" aria-label="How it works">
+      <h2>How it works</h2>
+      <HowItWorksSketch />
+      <p className="landing-watch">
+        See it for yourself:{" "}
+        <Link to={TOUR}>
+          <span aria-hidden="true">▶ </span>Watch a swap play out
+        </Link>
+        , eight friends from the first gift to the last.
+      </p>
+      <ol className="landing-steps">
+        <li>
+          <strong>Create a Game</strong> and paste in your guest list, or let guests sign themselves up on their phones.
+        </li>
+        <li>
+          <strong>Put the scoreboard on the big screen</strong> (a TV or projector). Guests who'd like to can scan its QR code to follow along and post from their phones.
+        </li>
+        <li>
+          <strong>Call names, open gifts and make steals</strong> from the Host console on your laptop. The scoreboard keeps up, so nobody loses track.
+        </li>
+        <li>
+          <strong>Guests follow along on their phones</strong> if they'd like: star the gifts they're after, post photos,
+          vote for the Worst Gift.
+        </li>
+      </ol>
+      <p className="muted">
+        Shines at big parties of 25 or more (office parties, reunions, clubs), and works for a family gathering too.{" "}
+        <Link to="/guide">Read the Host's Guide</Link> for running a smooth one, starting with the{" "}
+        <Link to="/guide#before-the-party">three things to do before the party</Link>.
+      </p>
+    </section>
   );
 }
 
