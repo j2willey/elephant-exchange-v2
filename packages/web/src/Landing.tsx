@@ -164,6 +164,10 @@ export function Landing() {
           <li>
             <strong>Call names, open gifts and make steals</strong> from the Host console on your laptop. The scoreboard keeps up, so nobody loses track.
           </li>
+          <li>
+            <strong>Guests follow along on their phones</strong> if they'd like: star the gifts they're after, post photos,
+            vote for the Worst Gift.
+          </li>
         </ol>
         <p className="muted">
           Shines at big parties of 25 or more (office parties, reunions, clubs), and works for a family gathering too.{" "}
@@ -171,6 +175,8 @@ export function Landing() {
           <Link to="/guide#before-the-party">three things to do before the party</Link>.
         </p>
       </section>
+
+      <GuestIntro />
 
       <Testimonials />
 
@@ -187,8 +193,33 @@ export function JoinPage() {
   return (
     <div className="stack">
       <Backdrop />
+      <GuestIntro />
       <OpenGame />
     </div>
+  );
+}
+
+/** A guest's side of it, on the front page and on /join: what to bring, how to get in, and that a phone is optional. */
+function GuestIntro() {
+  return (
+    <section className="card guest-intro" aria-label="Invited to a swap?">
+      <h2>Invited to a swap?</h2>
+      <ul className="landing-steps">
+        <li>
+          <strong>Bring one wrapped gift.</strong> Your host sets the price.
+        </li>
+        <li>
+          <strong>Scan the QR code</strong> on the big screen, or open the link your host sent.
+        </li>
+        <li>
+          <strong>Phones are optional</strong> and there's nothing to install. The big screen shows everyone everything.
+        </li>
+        <li>
+          <strong>Play, or just watch.</strong> Star the gifts you're after, post photos, and vote for the Worst Gift if
+          you'd like.
+        </li>
+      </ul>
+    </section>
   );
 }
 
