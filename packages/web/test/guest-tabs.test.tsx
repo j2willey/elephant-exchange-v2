@@ -36,7 +36,7 @@ describe("A guest's phone", () => {
 
     const bar = await screen.findByRole("status", { name: /who's up/i });
     // Ann opened her Gift, so it's Bob's turn.
-    await waitFor(() => expect(bar).toHaveTextContent(/up now:\s*bob\s*·\s*on deck:\s*cat/i));
+    await waitFor(() => expect(bar).toHaveTextContent(/up now:\s*bob\s*·\s*on deck \(up next\):\s*cat/i));
     expect(within(bar).getAllByRole("paragraph")).toHaveLength(1);
   });
 
@@ -52,7 +52,7 @@ describe("A guest's phone", () => {
     await waitFor(() => expect(within(bar).getAllByRole("paragraph")).toHaveLength(2));
     const [up, deck] = within(bar).getAllByRole("paragraph");
     expect(up).toHaveTextContent(/up now:\s*ann, bob, cat/i);
-    expect(deck).toHaveTextContent(/on deck:\s*dot, eve/i);
+    expect(deck).toHaveTextContent(/on deck \(up next\):\s*dot, eve/i);
   });
 
   it("says the Game hasn't started yet, before it has", async () => {

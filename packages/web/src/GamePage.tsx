@@ -540,7 +540,7 @@ function StatusBar({ game, mine }: { game: GameView; mine: boolean }) {
   } else if (game.settings.activeSlots <= 2) {
     body = (
       <p>
-        {final}Up now: <strong>{names(game.active)}</strong> · On deck: <strong>{names(game.onDeck)}</strong>
+        {final}Up now: <strong>{names(game.active)}</strong> · On deck <span className="muted">(up next)</span>: <strong>{names(game.onDeck)}</strong>
       </p>
     );
   } else {
@@ -550,7 +550,7 @@ function StatusBar({ game, mine }: { game: GameView; mine: boolean }) {
           {final}Up now: <strong>{names(game.active)}</strong>
         </p>
         <p>
-          On deck: <strong>{names(game.onDeck)}</strong>
+          On deck <span className="muted">(up next)</span>: <strong>{names(game.onDeck)}</strong>
         </p>
       </>
     );

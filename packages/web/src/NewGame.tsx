@@ -4,7 +4,6 @@ import { Link, useNavigate } from "react-router";
 import { BUSY_MESSAGE, ServerBusy, type MyOrg, type NewGameRequest, type Session } from "./api.js";
 import { useApi } from "./ApiContext.js";
 import { fromDraft, GameOptionFields, optionsInWords, toDraft, type OptionDraft } from "./GameOptionFields.js";
-import { TipNoteDialog } from "./Landing.js";
 
 const same = (a: GameOptions, b: GameOptions) => (Object.keys(a) as (keyof GameOptions)[]).every((k) => a[k] === b[k]);
 
@@ -12,22 +11,17 @@ const same = (a: GameOptions, b: GameOptions) => (Object.keys(a) as (keyof GameO
  * Creating a Game. A first-time Host picks "Use recommended settings" or "Customize settings"; the full list explains
  * every option, and "Always start with these settings" saves them to their account, so next time one tap creates the
  * Game with them. Whatever is chosen can be changed later in the Game's Settings.
- *
- * `tipNoteRead`: whether this Host has read and considered Jim's tip note; until then New Game shows it first.
  */
 export function NewGame({
   session,
-  onTipNoteRead,
   onOptionsSaved,
 }: {
   session: Session;
-  onTipNoteRead: () => void;
   onOptionsSaved: (options: GameOptions | null, always: boolean) => void;
 }) {
   const api = useApi();
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
-  const [noting, setNoting] = useState(false);
   const [name, setName] = useState("Gift exchange");
   // When the swap is: right now (everyone is here), or later, with the link sent ahead and check-in on the day.
   const [later, setLater] = useState(false);
@@ -55,22 +49,9 @@ export function NewGame({
     return (
       <>
         {/* The same two buttons, in the same order and colors, as the front page's; signed in, the ▶ is on this one. */}
-        <button onClick={() => (session.tipNoteRead ? setOpen(true) : setNoting(true))}>
+        <button onClick={() => setOpen(true)}>
           <span aria-hidden="true">▶ </span>Create a New Game
         </button>
-        {noting && (
-          <TipNoteDialog
-            onClose={() => setNoting(false)}
-            onContinue={(read) => {
-              setNoting(false);
-              setOpen(true);
-              if (read) {
-                onTipNoteRead();
-                void api.markTipNoteRead();
-              }
-            }}
-          />
-        )}
       </>
     );
 

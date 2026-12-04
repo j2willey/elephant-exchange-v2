@@ -68,9 +68,9 @@ export function Landing() {
         <p className="landing-lede">
           Your party already has the gifts and the tradition. Elephant Exchange adds a big screen: from a laptop plugged
           into a TV or projector, every opened gift, who has it and how many times it's been stolen goes up for the whole
-          room. Guests are welcome to follow along on
-          their own phones too, keeping up with the gifts and sharing photos and comments. No phone? No problem: the big
-          screen shows everyone everything.
+          room. Everyone can see what's on the table, so people decide from their seats and turns move faster. Guests
+          are welcome to follow along on their own phones too, keeping up with the gifts and sharing photos and comments.
+          No phone? No problem: the big screen shows everyone everything.
         </p>
         {hasHosted() ? (
           // Back again, having hosted from this browser: hosting first, as on a signed-in Host's home.
@@ -110,7 +110,7 @@ export function Landing() {
           </>
         )}
         <p className="landing-party-link">
-          Going to a party? <Link to="/join">Enter your code</Link>
+          Going to a party? <Link to="/join">Got a link from your host?</Link>
         </p>
       </section>
 
@@ -138,7 +138,8 @@ export function Landing() {
         </ul>
         <p className="landing-install">
           <strong>📱 Nothing to install.</strong> It runs in the browser: you run it from a laptop, and guests who'd like
-          to follow along scan the QR code on the big screen. Nobody needs a phone to play. Free.
+          to follow along scan the QR code on the big screen. Nobody needs a phone to play. Guests can watch from the QR code
+          with no sign-in. Only the host, and guests who'd like to post or vote, sign in with an emailed link. Free.
         </p>
       </section>
 
@@ -164,8 +165,7 @@ export function Landing() {
           </li>
         </ol>
         <p className="muted">
-          Made for big parties of 25 or more: office holiday parties, family reunions, troops and clubs. (The bigger the
-          party, the more it helps keep the fun going and the whole room in it.){" "}
+          Shines at big parties of 25 or more (office parties, reunions, clubs), and works for a family gathering too.{" "}
           <Link to="/guide">Read the Host's Guide</Link> for running a smooth one, starting with the{" "}
           <Link to="/guide#before-the-party">three things to do before the party</Link>.
         </p>
@@ -192,7 +192,7 @@ export function JoinPage() {
 }
 
 /**
- * About Elephant Exchange: who made it and why, Jim's note and the tip jar, and what's counted. Linked from the front
+ * About Elephant Exchange: who made it and why, a tip link, and what's counted. Linked from the front
  * page and the Host's home.
  */
 export function AboutPage() {
@@ -236,31 +236,18 @@ export function AboutPage() {
 const TIP_URL = "https://ko-fi.com/jimwilley";
 
 /**
- * Jim's ask, on the pages Hosts read (never in a Game, where guests are): a tip toward the paid email plan,
- * since sign-in emails are what runs out first (docs/scale-plan.md). No strings: nothing is bought.
+ * A plain tip link on the pages Hosts read (never in a Game, where guests are): no ask and no reason given, nothing
+ * is bought, and it's free either way.
  */
 export function TipJar() {
   return (
-    <section className="card tip-jar" aria-label="A note from Jim">
-      <h3>A note from Jim</h3>
-      <TipNoteText />
-      <TipLink />
+    <section className="card tip-jar" aria-label="Leave a tip">
+      <TipLine />
     </section>
   );
 }
 
-function TipNoteText() {
-  return (
-    <p>
-      I built Elephant Exchange for my own holiday party, and I'm glad it's helping yours. It runs on my own small
-      server, and the free email plan I'm on sends only 100 sign-in emails a day across the whole site. If your
-      organization's party had fun with it, a $20 tip moves me to the paid email plan and keeps it running for everyone
-      this season. No strings attached, and it's free either way.
-    </p>
-  );
-}
-
-/** On the Host's home, at the foot, by itself: for a Host who'd like to leave a tip after all. */
+/** On the Host's home, at the foot, by itself, and in the tip jar: for a Host who'd like to leave a tip. */
 export function TipLine() {
   return (
     <p className="tip-line">
@@ -269,44 +256,6 @@ export function TipLine() {
         ☕ Leave a tip
       </a>
     </p>
-  );
-}
-
-function TipLink() {
-  return (
-    <a className="button tip-link" href={TIP_URL} target="_blank" rel="noopener noreferrer">
-      ☕ Leave a tip
-    </a>
-  );
-}
-
-/**
- * The same note, shown when a Host starts a New Game until they tick that they've read and considered it.
- * `onContinue` says whether they ticked it; the New Game form follows either way.
- */
-export function TipNoteDialog({ onContinue, onClose }: { onContinue: (read: boolean) => void; onClose: () => void }) {
-  const [read, setRead] = useState(false);
-  return (
-    <div className="lc-overlay" onClick={onClose}>
-      <div role="dialog" aria-modal="true" aria-label="A note from Jim" className="card lc-dialog tip-jar" onClick={(e) => e.stopPropagation()}>
-        <h2>A note from Jim</h2>
-        <TipNoteText />
-        <label className="check">
-          <input type="checkbox" checked={read} onChange={(e) => setRead(e.target.checked)} />
-          I've read and considered this <span className="muted">(this note won't show again)</span>
-        </label>
-        {/* Continue first, where the eye lands; the tip last, on its own, for whoever wants it. */}
-        <div className="inline tip-note-actions">
-          <button type="button" onClick={() => onContinue(read)}>
-            Continue
-          </button>
-          <button type="button" className="secondary" onClick={onClose}>
-            Not now
-          </button>
-          <TipLink />
-        </div>
-      </div>
-    </div>
   );
 }
 
@@ -323,9 +272,9 @@ function OpenGame() {
 
   return (
     <form className="card stack" aria-label="Open a Game" onSubmit={open}>
-      <h2>Going to a party?</h2>
+      <h2>Got a link from your host?</h2>
       <p className="muted">Scan the QR code on the big screen, or paste the link your Host sent.</p>
-      <label htmlFor="game-link">Game link or code</label>
+      <label htmlFor="game-link">Game link</label>
       <input id="game-link" autoComplete="off" autoCapitalize="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
       <button type="submit" disabled={!id}>
         Open the Game
