@@ -68,6 +68,8 @@ export interface Step {
   id: string;
   /** Optional section heading for the control bar's step list ("Getting started", "The Final Round"). */
   chapter?: string;
+  /** Optional short name for the step list ("Cat steals the blanket"); without one, the bubble's first sentence. */
+  title?: string;
 
   /**
    * When this step's actions run:

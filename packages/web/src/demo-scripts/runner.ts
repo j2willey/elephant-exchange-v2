@@ -3,8 +3,8 @@
  * (Guided.tsx) shows the bubbles and calls `show(k)` and `next()`.
  *
  * The state shown at step k is every action of steps 0..k-1, plus step k's own if it runs on "enter" (FORMAT.md,
- * "Steps"). Going back, or jumping, rebuilds: a fresh demo Game played up to that point without pauses, after which
- * the old one is deleted. Undo can't do it alone, since it covers only the last Pick and not Posts.
+ * "Steps"). Jumping forward carries on in the Game shown, step by step. Going back, or Restart, rebuilds: a fresh demo
+ * Game played up to that point without pauses, after which the old one is deleted. Undo can't do it alone, since it covers only the last Pick and not Posts.
  */
 import type { Api, SharedGame } from "../api.js";
 import type { Action, DemoScript, Step } from "./format.js";
@@ -26,7 +26,7 @@ export interface Runner {
   gameId(): string | null;
   /** The step now shown. */
   step(): number;
-  /** Builds a fresh demo Game showing step k, then deletes the one before. */
+  /** Shows step k: forward, by playing on from the step shown; back, by building a fresh demo Game and deleting the old. */
   show(k: number): Promise<void>;
   /** Runs this step's "next" actions, if any, then moves to the next step and runs its "enter" actions. */
   next(): Promise<void>;
@@ -40,9 +40,11 @@ export interface Runner {
 export interface RunnerOptions {
   /** A step's `expect` didn't hold: in development the page shows it; the replay carries on either way. */
   onDrift?: (stepId: string, differences: string[]) => void;
+  /** While `show` plays a fresh Game up to a step: how many of the steps before it are done, out of how many. */
+  onProgress?: (done: number, total: number) => void;
 }
 
-export function createRunner(api: Api, script: DemoScript, { onDrift }: RunnerOptions = {}): Runner {
+export function createRunner(api: Api, script: DemoScript, { onDrift, onProgress }: RunnerOptions = {}): Runner {
   // Which Draws are left before every action: from playing the script through the rules alone (play.ts).
   const { drawsBefore } = validate(script);
   let current: Game | null = null;
@@ -163,6 +165,14 @@ export function createRunner(api: Api, script: DemoScript, { onDrift }: RunnerOp
 
   const runsOnEnter = (k: number) => (script.steps[k]?.run ?? "enter") === "enter";
 
+  async function next() {
+    const game = current;
+    if (!game || at >= script.steps.length - 1) return;
+    if (!runsOnEnter(at)) await runStep(game, at);
+    at += 1;
+    if (runsOnEnter(at)) await runStep(game, at);
+  }
+
   return {
     gameId: () => current?.id ?? null,
     giftId: (key) => current?.gifts.get(key),
@@ -171,13 +181,25 @@ export function createRunner(api: Api, script: DemoScript, { onDrift }: RunnerOp
 
     async show(k) {
       const target = Math.max(0, Math.min(k, script.steps.length - 1));
+      // Forward: carry on in the Game already shown, as Next would, rather than building a fresh one from the start.
+      if (current && target > at) {
+        const from = at;
+        while (at < target) {
+          onProgress?.(at - from, target - from);
+          await next();
+        }
+        return;
+      }
       const game = await create();
       if (closed) {
         void discard(game);
         return;
       }
       try {
-        for (let j = 0; j < target; j++) await runStep(game, j);
+        for (let j = 0; j < target; j++) {
+          onProgress?.(j, target);
+          await runStep(game, j);
+        }
         if (runsOnEnter(target)) await runStep(game, target);
       } catch (e) {
         // The broken Game is still shown, stopped where the script went wrong.
@@ -193,13 +215,7 @@ export function createRunner(api: Api, script: DemoScript, { onDrift }: RunnerOp
       if (old) void discard(old);
     },
 
-    async next() {
-      const game = current;
-      if (!game || at >= script.steps.length - 1) return;
-      if (!runsOnEnter(at)) await runStep(game, at);
-      at += 1;
-      if (runsOnEnter(at)) await runStep(game, at);
-    },
+    next,
 
     async dispose() {
       closed = true;

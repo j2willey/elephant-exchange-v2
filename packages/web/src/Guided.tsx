@@ -46,6 +46,8 @@ function Guided({ script }: { script: DemoScript }) {
   const [ready, setReady] = useState(false);
   const [broken, setBroken] = useState<string | null>(null);
   const [drift, setDrift] = useState<string | null>(null);
+  /** While a Back, a jump or Restart replays the swap up to a step: how far it's got. */
+  const [catchingUp, setCatchingUp] = useState<{ done: number; total: number } | null>(null);
   // A link with ?autoplay (the front page's "Watch a swap play out", a post's link) starts it playing by itself.
   const [searchParams] = useSearchParams();
   const [autoplay, setAutoplay] = useState(() => searchParams.has("autoplay"));
@@ -69,6 +71,7 @@ function Guided({ script }: { script: DemoScript }) {
       setAutoplay(false);
       setBroken(e instanceof ScriptError ? `The tour stopped at ${e.message}` : e instanceof ServerBusy ? BUSY_MESSAGE : "The tour couldn't go on. Press ↺ Restart to try again.");
     } finally {
+      setCatchingUp(null);
       if (runner.current !== r) return; // the page closed, or its tour started over (React's second mount)
       setGameId(r.gameId());
       setStep(r.step());
@@ -85,6 +88,8 @@ function Guided({ script }: { script: DemoScript }) {
         if (import.meta.env.DEV) setDrift(said);
         else console.warn(`Guided tour off script at ${said}`);
       },
+      // Only worth saying for a long replay: a step or two goes by before anyone could read it.
+      onProgress: (done, total) => setCatchingUp(total > 3 ? { done, total } : null),
     });
     runner.current = r;
     busyRef.current = false;
@@ -167,15 +172,24 @@ function Guided({ script }: { script: DemoScript }) {
           ↺ Restart
         </button>
         <span className="guided-count" aria-live="polite">
-          {step + 1} / {script.steps.length}
-          {chapter ? ` · ${chapter}` : ""}
+          {catchingUp ? (
+            <>
+              Catching up to step {catchingUp.total + 1}…{" "}
+              <progress max={catchingUp.total} value={catchingUp.done} aria-label="Catching up" />
+            </>
+          ) : (
+            <>
+              {step + 1} / {script.steps.length}
+              {chapter ? ` · ${chapter}` : ""}
+            </>
+          )}
         </span>
         <label className="guided-jump">
           <select aria-label="Go to step" value={step} disabled={busy} onChange={(e) => show(Number(e.target.value))}>
             {script.steps.map((s, i) => (
               <option key={s.id} value={i}>
                 {i + 1}. {s.chapter ? `${s.chapter}: ` : ""}
-                {s.bubble.text.length > 60 ? `${s.bubble.text.slice(0, 57)}…` : s.bubble.text}
+                {stepTitle(s)}
               </option>
             ))}
           </select>
@@ -214,6 +228,12 @@ function Guided({ script }: { script: DemoScript }) {
               </button>
             ))}
           </div>
+          {/* On the scoreboard there's nothing to point at, and a bubble over it hid the gifts: say it above instead. */}
+          {gameId && ready && !broken && tab === "screen" && (
+            <p className="guided-bubble guided-caption" role="status" aria-live="polite">
+              {current.bubble.text}
+            </p>
+          )}
           <div className="guided-stage">
             {gameId ? (
               <>
@@ -225,7 +245,7 @@ function Guided({ script }: { script: DemoScript }) {
                 <p className="muted">Setting up the swap…</p>
               </div>
             )}
-            {gameId && ready && !broken && (
+            {gameId && ready && !broken && tab === "console" && (
               <BubbleLayer
                 key={`${gameId}-${step}`}
                 bubble={current.bubble}
@@ -272,6 +292,18 @@ interface Box {
   top: number;
   width: number;
   height: number;
+}
+
+/**
+ * A step's name in the step list: its own title, else its bubble's first sentence, ended at a whole word if it's long.
+ */
+export function stepTitle(step: { title?: string; bubble: { text: string } }, max = 70): string {
+  if (step.title) return step.title;
+  const sentence = step.bubble.text.match(/^.*?[.!?…](?=\s|$)/)?.[0] ?? step.bubble.text;
+  if (sentence.length <= max) return sentence;
+  const cut = sentence.slice(0, max);
+  const end = cut.lastIndexOf(" ");
+  return `${cut.slice(0, end > 0 ? end : max).replace(/[,;:]$/, "")}…`;
 }
 
 type Side = "above" | "below" | "left" | "right";
