@@ -288,7 +288,6 @@ function Home() {
       <div className="home-actions">
         <NewGame
           session={session}
-          onTipNoteRead={() => setSession({ ...session, tipNoteRead: true })}
           onOptionsSaved={(myOptions, alwaysMyOptions) => setSession({ ...session, myOptions, alwaysMyOptions })}
         />
         <DemoGame />
@@ -437,7 +436,7 @@ function SignInPage() {
       <section className="card">
         <p className="muted">
           New here? Signing in is all it takes to host a Game: no password, nothing to install. Going to a party
-          instead? <Link to="/join">Enter your code</Link>.
+          instead? <Link to="/join">Got a link from your host?</Link>
         </p>
       </section>
     </div>

@@ -51,8 +51,6 @@ test("a whole party: Host and Co-host share the console, guests follow on their 
   await host.goto("/login");
   await signIn(host, `host-${run}@example.com`);
   await host.getByRole("button", { name: /new game/i }).click();
-  const note = host.getByRole("dialog", { name: /a note from jim/i });
-  if (await note.isVisible()) await note.getByRole("button", { name: /continue/i }).click();
   await host.getByLabel(/name of the game/i).fill(`Party ${run}`);
   await host.getByRole("button", { name: /customize settings/i }).click();
   await host.getByLabel(/steals before a gift is frozen/i).fill(String(STEALS_TO_FREEZE));

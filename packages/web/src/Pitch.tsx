@@ -130,6 +130,7 @@ export function GiftPitch({
             🎤 {holder === me ? "Pitch it" : `Pitch it for ${nameOf(holder)}`}
           </button>
         ))}
+      {offerNew && editing !== holder && holder === me && <span className="muted hint"> Sell your gift like an ad.</span>}
     </div>
   );
 }

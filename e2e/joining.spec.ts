@@ -28,8 +28,6 @@ async function newGame(host: Page, name: string, { later, selfSignUp }: { later:
   await host.goto("/login");
   await signIn(host, `host-${name.toLowerCase().replace(/\W+/g, "-")}@example.com`);
   await host.getByRole("button", { name: /new game/i }).click();
-  const note = host.getByRole("dialog", { name: /a note from jim/i });
-  if (await note.isVisible()) await note.getByRole("button", { name: /continue/i }).click();
   await host.getByLabel(/name of the game/i).fill(name);
   if (later) await host.getByRole("radio", { name: /later: i'll send the link ahead/i }).check();
   await host.getByRole("button", { name: /customize settings/i }).click();

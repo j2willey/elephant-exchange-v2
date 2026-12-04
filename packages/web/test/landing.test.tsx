@@ -13,9 +13,15 @@ describe("The landing page", () => {
 
     const hero = await screen.findByRole("region", { name: /what it is/i });
     expect(hero).toHaveTextContent(/white elephant gift swap/i);
+    expect(hero).toHaveTextContent(/decide from their seats and turns move faster/i);
     expect(within(hero).getByRole("link", { name: /^try a demo$/i })).toHaveAttribute("href", "/try");
     expect(within(hero).getByRole("link", { name: /^create a new game$/i })).toHaveAttribute("href", "/login?host");
-    expect(within(hero).getByRole("link", { name: /enter your code/i })).toHaveAttribute("href", "/join");
+    expect(within(hero).getByRole("link", { name: /got a link from your host/i })).toHaveAttribute("href", "/join");
+
+    // Who signs in, and who doesn't.
+    expect(screen.getByRole("region", { name: /sound familiar/i })).toHaveTextContent(
+      /watch from the QR code with no sign-in.*only the host, and guests who'd like to post or vote, sign in/i,
+    );
 
     // Each problem in the same row as its answer.
     const rows = within(screen.getByRole("region", { name: /sound familiar/i })).getAllByRole("listitem");
@@ -136,9 +142,9 @@ describe("The landing page", () => {
       const user = userEvent.setup();
       openApp(browser(origin));
 
-      await user.click(await screen.findByRole("link", { name: /enter your code/i }));
+      await user.click(await screen.findByRole("link", { name: /got a link from your host/i }));
       const join = await screen.findByRole("form", { name: /open a game/i });
-      await user.type(within(join).getByLabelText(/game link or code/i), typed("http://localhost:3000", id));
+      await user.type(within(join).getByLabelText(/game link/i), typed("http://localhost:3000", id));
       await user.click(within(join).getByRole("button", { name: /open/i }));
 
       expect(await screen.findByText(/acme holiday party/i)).toBeInTheDocument();
@@ -171,11 +177,12 @@ describe("The Host's Guide", () => {
 describe("The tip jar", () => {
   const tipLink = () => within(screen.getByRole("region", { name: /a note from jim/i })).getByRole("link", { name: /leave a tip/i });
 
-  it("asks, with no strings, on the About page, the Guide and the Host's home, linking to Ko-fi in a new tab", async () => {
+  it("asks, with no strings and no email-plan talk, on the About page, the Guide and the Host's home, linking to Ko-fi in a new tab", async () => {
     const { origin, signedIn } = await startServer();
     openApp(browser(origin), "/about");
     await screen.findByRole("heading", { name: /about elephant exchange/i });
-    expect(screen.getByRole("region", { name: /a note from jim/i })).toHaveTextContent(/100 sign-in emails a day.*no strings/i);
+    expect(screen.getByRole("region", { name: /a note from jim/i })).toHaveTextContent(/a small tip helps cover the cost.*no strings/i);
+    expect(screen.getByRole("main")).not.toHaveTextContent(/email plan|sign-in emails a day/i);
     expect(tipLink()).toHaveAttribute("href", "https://ko-fi.com/jimwilley");
     expect(tipLink()).toHaveAttribute("target", "_blank");
     expect(tipLink()).toHaveAttribute("rel", expect.stringContaining("noopener"));
@@ -186,7 +193,7 @@ describe("The tip jar", () => {
     expect(tipLink()).toHaveAttribute("href", "https://ko-fi.com/jimwilley");
     cleanup();
 
-    // On the Host's home, just the link, at the foot by itself: the note itself comes with their first New Game.
+    // On the Host's home, just the link, at the foot by itself.
     openApp(await signedIn("host@example.com"));
     await screen.findByRole("button", { name: /new game/i });
     expect(screen.queryByRole("region", { name: /a note from jim/i })).not.toBeInTheDocument();
@@ -202,7 +209,7 @@ describe("The tip jar", () => {
     openApp(host, `/games/${id}`);
     await screen.findByText(/acme holiday party/i);
 
-    expect(screen.queryByRole("region", { name: /a note from jim/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /leave a tip/i })).not.toBeInTheDocument();
   });
 });
 
