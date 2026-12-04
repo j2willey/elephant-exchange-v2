@@ -68,9 +68,10 @@ export function Landing() {
         <p className="landing-lede">
           Your party already has the gifts and the tradition. Elephant Exchange adds a big screen: from a laptop plugged
           into a TV or projector, every opened gift, who has it and how many times it's been stolen goes up for the whole
-          room. Everyone can see what's on the table, so people decide from their seats and turns move faster. Guests
-          are welcome to follow along on their own phones too, keeping up with the gifts and sharing photos and comments.
-          No phone? No problem: the big screen shows everyone everything.
+          room. Everyone can see what's been opened and who's holding it, on the big screen or on their own phone, so
+          people decide from their seats and turns move faster. Guests are welcome to follow along on their own phones
+          too, keeping up with the gifts and sharing photos and comments. No phone? No problem: the big screen shows
+          everyone everything.
         </p>
         {hasHosted() ? (
           // Back again, having hosted from this browser: hosting first, as on a signed-in Host's home.
