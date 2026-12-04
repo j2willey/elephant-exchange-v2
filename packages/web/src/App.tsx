@@ -1,6 +1,6 @@
 import { CohostsPage } from "./Cohosts.js";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { Link, Route, Routes, useLocation, useNavigate, useSearchParams } from "react-router";
+import { Link, Route, Routes, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router";
 import { isReturnPath, type MyGame, type Session } from "./api.js";
 import { useApi } from "./ApiContext.js";
 import { AdminPage } from "./Admin.js";
@@ -14,7 +14,7 @@ import { StatsPage } from "./Stats.js";
 import { SystemPage } from "./System.js";
 import { SAMPLE_GAME_ID, SamplePhone } from "./SamplePhone.js";
 import { ContactForm, ContactPage, FeedbackPage } from "./Feedback.js";
-import { AboutPage, JoinPage, Landing, Playbook, TipLine } from "./Landing.js";
+import { AboutPage, HowItWorks, JoinPage, Landing, Playbook, TipLine } from "./Landing.js";
 import { NewGame } from "./NewGame.js";
 import { MyOrgs, OrgPage } from "./Orgs.js";
 import { SignInForm, useSignedIn } from "./SignIn.js";
@@ -46,6 +46,7 @@ export function AppRoutes() {
   }, [api, pathname]);
   return (
     <main className="page">
+      <ScrollToTop />
       <TopBar />
       <NewVersionNotice />
       <Routes>
@@ -114,6 +115,20 @@ function NewVersionNotice() {
 }
 
 /**
+ * A new page opens at its top, as a browser's own links do: without this, a link far down one page (Watch a swap play
+ * out, under How it works) opened the next one scrolled as far down. Back and Forward, and links to a #section, keep
+ * their place.
+ */
+function ScrollToTop() {
+  const { pathname, hash } = useLocation();
+  const how = useNavigationType();
+  useEffect(() => {
+    if (how !== "POP" && !hash) window.scrollTo?.(0, 0);
+  }, [pathname, how, hash]);
+  return null;
+}
+
+/**
  * The app's name, with Sign in or Sign out at the far end. Sign out is on every page for someone signed in, except
  * inside a Game: there a guest could tap it by mistake mid-party, and the TV's scoreboard has no business signing out.
  * A signed-in Host's home has its own heading with the name and Sign out in it, so there's no bar above it.
@@ -148,7 +163,8 @@ function TopBar() {
         </Link>
       </h1>
       {inGame ? null : signedIn ? (
-        <SignOutButton />
+        // Trying the demo isn't signing in, so a visitor ends the demo rather than signing out.
+        <SignOutButton label={session.visitor ? "End demo" : "Sign out"} />
       ) : (
         // Signed out: the way back in, from any page (the front page's Create a New Game leads to the same place).
         pathname !== "/sign-in" &&
@@ -163,12 +179,12 @@ function TopBar() {
 }
 
 /** Signs out and goes home, where the front page shows (each page checks again who's signed in on a new visit). */
-function SignOutButton() {
+function SignOutButton({ label = "Sign out" }: { label?: string }) {
   const api = useApi();
   const navigate = useNavigate();
   return (
     <button className="link sign-out" onClick={() => void api.signOut().then(() => navigate("/"))}>
-      Sign out
+      {label}
     </button>
   );
 }
@@ -267,6 +283,8 @@ function Home() {
         <BeforeYouHost />
         <DemoGame />
         <MyGames />
+        {/* The front page's How it works, with its guided tour, so it isn't lost once someone tries the demo. */}
+        <HowItWorks />
         <ContactForm />
       </div>
     );

@@ -1,7 +1,7 @@
 import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { cleanup, screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { browser, openApp, startServer } from "./harness.js";
 
 describe("The landing page", () => {
@@ -243,11 +243,45 @@ describe("Trying the demo from the front page", () => {
     expect(screen.queryByRole("button", { name: /^new game$/i })).not.toBeInTheDocument();
   });
 
+  it("keeps How it works and the guided tour on a visitor's home, and offers End demo, not Sign out", async () => {
+    const { origin } = await startServer();
+    const user = userEvent.setup();
+    const visitor = browser(origin);
+    openApp(visitor, "/try");
+    await user.click(await screen.findByRole("button", { name: /create demo game/i }));
+    await screen.findByRole("heading", { name: "Demo game" }, { timeout: 5000 });
+    cleanup();
+
+    openApp(visitor, "/");
+    await screen.findByText(/you're trying the demo/i);
+    const how = screen.getByRole("region", { name: /how it works/i });
+    expect(within(how).getByRole("link", { name: /watch a swap play out/i })).toHaveAttribute("href", "/guided/happy-path?autoplay");
+    expect(await screen.findByRole("button", { name: /^end demo$/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^sign out$/i })).not.toBeInTheDocument();
+  });
+
   it("goes straight to the demo's one question for someone signed in", async () => {
     const { signedIn } = await startServer();
     openApp(await signedIn("host@example.com"), "/try");
 
     expect(await screen.findByLabelText(/how many players/i)).toBeInTheDocument();
+  });
+});
+
+describe("Moving between pages", () => {
+  it("opens the next page at its top, not as far down as the link was", async () => {
+    const { origin } = await startServer();
+    const user = userEvent.setup();
+    const scrolled = vi.spyOn(window, "scrollTo");
+    openApp(browser(origin));
+    const how = await screen.findByRole("region", { name: /how it works/i });
+    scrolled.mockClear();
+
+    await user.click(within(how).getByRole("link", { name: /host's guide/i }));
+
+    await screen.findByRole("heading", { level: 2, name: /host's guide/i });
+    expect(scrolled).toHaveBeenCalledWith(0, 0);
+    scrolled.mockRestore();
   });
 });
 
