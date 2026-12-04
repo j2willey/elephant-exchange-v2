@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
-import { runId, signIn } from "./support";
+import { runId, shownNow, signIn } from "./support";
 
 /**
  * A whole party on one machine, the way Jim can't test it with one phone and one laptop: the Host and a Co-host
@@ -117,7 +117,7 @@ test("a whole party: Host and Co-host share the console, guests follow on their 
   /** What a console shows of the play: changes with every pick, so a console showing a new one has caught up. */
   const shown = async (console: Page, turn: Locator) => {
     const gifts = console.getByRole("list", { name: "Gifts" });
-    return `${(await turn.count()) ? await turn.getAttribute("aria-label") : ""}|${(await gifts.count()) ? await gifts.innerText() : ""}`;
+    return `${await shownNow(turn, "aria-label")}|${await shownNow(gifts, "innerText")}`;
   };
   const opened: string[] = [];
   let target = { steals: 0, lastLoser: "" }; // the first Gift opened, stolen until Frozen

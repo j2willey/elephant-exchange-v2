@@ -1,5 +1,5 @@
 import { execSync } from "node:child_process";
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /**
  * Sign-in links are written to the server's log until email is set up, so the tests read them from there.
@@ -30,3 +30,11 @@ export async function signIn(page: Page, email: string) {
 
 /** Fresh addresses every run (and per browser), so repeated runs never meet the per-address limit on links. */
 export const runId = (browserName: string) => `${Date.now().toString(36)}${browserName.slice(0, 2)}`;
+
+/**
+ * What a locator shows right now, without waiting: the first match's attribute (or text, for `innerText`), or ""
+ * when nothing matches. Unlike `getAttribute` after a `count()`, it can't hang when the element goes away in
+ * between, as the last Turn does when the Final Round panel takes its place: `getAttribute` would wait for it forever.
+ */
+export const shownNow = (locator: Locator, what: string) =>
+  locator.evaluateAll((els, what) => (els[0] ? (what === "innerText" ? (els[0] as HTMLElement).innerText : (els[0].getAttribute(what) ?? "")) : ""), what);
