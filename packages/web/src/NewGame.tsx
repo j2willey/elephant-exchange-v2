@@ -7,6 +7,9 @@ import { fromDraft, GameOptionFields, optionsInWords, toDraft, type OptionDraft 
 
 const same = (a: GameOptions, b: GameOptions) => (Object.keys(a) as (keyof GameOptions)[]).every((k) => a[k] === b[k]);
 
+/** A small group in one room (a family's living room): the usual rules, the Host types in the names, no turn timer. */
+export const SMALL_GROUP_OPTIONS: Readonly<GameOptions> = Object.freeze({ ...RECOMMENDED_OPTIONS, rosterMode: "host", turnSeconds: 0 });
+
 /**
  * Creating a Game. A first-time Host picks "Use recommended settings" or "Customize settings"; the full list explains
  * every option, and "Always start with these settings" saves them to their account, so next time one tap creates the
@@ -15,13 +18,18 @@ const same = (a: GameOptions, b: GameOptions) => (Object.keys(a) as (keyof GameO
 export function NewGame({
   session,
   onOptionsSaved,
+  smallGroup = false,
 }: {
   session: Session;
   onOptionsSaved: (options: GameOptions | null, always: boolean) => void;
+  /** From the front page's "Small group?": the form opens with the living-room settings. */
+  smallGroup?: boolean;
 }) {
   const api = useApi();
   const navigate = useNavigate();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(smallGroup);
+  // A small group in one room: right now, the Host types in the names, no turn timer (SMALL_GROUP_OPTIONS).
+  const [small, setSmall] = useState(smallGroup);
   const [name, setName] = useState("Gift exchange");
   // When the swap is: right now (everyone is here), or later, with the link sent ahead and check-in on the day.
   const [later, setLater] = useState(false);
@@ -129,7 +137,26 @@ export function NewGame({
         )}
       </fieldset>
 
-      {!customizing && (
+      {!customizing && small && (
+        <>
+          <p className="muted hint small-group">
+            Living-room settings: you type in each name, one player takes a turn at a time, 3 Steals before a gift is
+            Frozen, and no turn timer.
+          </p>
+          <button
+            type="button"
+            disabled={busy || !name.trim()}
+            onClick={() => void create({ options: { ...SMALL_GROUP_OPTIONS }, start: "customized" })}
+          >
+            Create the Game
+          </button>
+          <button type="button" className="link" onClick={() => setSmall(false)}>
+            Not a small group? Back to the usual choices
+          </button>
+        </>
+      )}
+
+      {!customizing && !small && (
         <div className="sign-up-choice">
           <label className="check">
             <input type="checkbox" checked={selfSignUp} onChange={(e) => setSelfSignUp(e.target.checked)} /> Let people sign themselves up
@@ -145,7 +172,7 @@ export function NewGame({
         </div>
       )}
 
-      {!customizing && usesSaved && (
+      {!customizing && !small && usesSaved && (
         <>
           <p className="muted hint">Your settings: {optionsInWords(saved)}</p>
           <button type="button" disabled={busy || !name.trim()} onClick={() => void create({ options: saved, start: "saved" })}>
@@ -157,7 +184,7 @@ export function NewGame({
         </>
       )}
 
-      {!customizing && !usesSaved && (
+      {!customizing && !small && !usesSaved && (
         <>
           <div className="inline start-choices">
             <button type="button" disabled={busy || !name.trim()} onClick={() => void create({ options: { ...RECOMMENDED_OPTIONS }, start: "recommended" })}>
@@ -169,6 +196,20 @@ export function NewGame({
           </div>
           <p className="muted hint">You can change any setting later, in the Game's Settings.</p>
         </>
+      )}
+
+      {!customizing && !small && (
+        <button
+          type="button"
+          className="link small-group-link"
+          onClick={() => {
+            setSmall(true);
+            setLater(false);
+            setSelfSignUp(false);
+          }}
+        >
+          Small group in one room? Use living-room settings
+        </button>
       )}
 
       {customizing && (

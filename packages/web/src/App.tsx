@@ -253,6 +253,8 @@ function Home() {
   const [session, setSession] = useState<Session | null | "loading">("loading");
   // Checked again on every visit, such as straight after signing out from the top of the page.
   const { key: visit } = useLocation();
+  const [params] = useSearchParams();
+  const smallGroup = params.has("small");
 
   useEffect(() => {
     let current = true;
@@ -306,6 +308,7 @@ function Home() {
       <div className="home-actions">
         <NewGame
           session={session}
+          smallGroup={smallGroup}
           onOptionsSaved={(myOptions, alwaysMyOptions) => setSession({ ...session, myOptions, alwaysMyOptions })}
         />
         <DemoGame />
@@ -440,15 +443,17 @@ function SignInPage() {
   const signedIn = useSignedIn();
   const [params] = useSearchParams();
   const hosting = params.has("host");
+  // From the front page's "Small group?": back on the Host's home, New Game opens with the living-room settings.
+  const home = params.has("small") ? "/?small" : "/";
   const navigate = useNavigate();
   useEffect(() => {
-    if (signedIn === true) navigate("/", { replace: true });
-  }, [signedIn, navigate]);
+    if (signedIn === true) navigate(home, { replace: true });
+  }, [signedIn, navigate, home]);
   if (signedIn !== false) return <p className="muted">Loading…</p>;
   return (
     <div className="stack">
       <Backdrop />
-      <SignInForm heading="Sign in to host a Game" next="/" />
+      <SignInForm heading="Sign in to host a Game" next={home} />
       {/* From a "Ready to host?" or "Create a New Game": about to host, so this is when the three things help. */}
       {hosting && <BeforeYouHost />}
       <section className="card">

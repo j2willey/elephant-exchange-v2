@@ -1,0 +1,216 @@
+{
+  "format": 1,
+  "id": "host-quick",
+  "title": "A quick look at hosting",
+  "summary": "Four friends, ten steps, about a minute: the Host starts the swap, records an opened gift and a steal, and the scoreboard keeps up.",
+  "game": {
+    "name": "Holiday Swap",
+    "tagline": "Ugly sweaters encouraged",
+    "options": {
+      "activeSlots": 1,
+      "maxSteals": 3,
+      "turnSeconds": 0,
+      "rosterMode": "host",
+      "approveNames": false,
+      "moderation": "open"
+    },
+    "postsPerMinute": 0,
+    "repitchMinutes": 0
+  },
+  "players": [
+    "Ann",
+    "Ben",
+    "Cat",
+    "Dev"
+  ],
+  "draws": [
+    "Ann",
+    "Ben",
+    "Cat",
+    "Dev"
+  ],
+  "gifts": {
+    "blanket": {
+      "name": "Heated blanket",
+      "description": "Plush, with a remote"
+    },
+    "fish": {
+      "name": "Singing fish plaque",
+      "description": "Motion-activated"
+    },
+    "espresso": {
+      "name": "Espresso machine",
+      "description": "Barely used"
+    }
+  },
+  "photos": {},
+  "steps": [
+    {
+      "id": "s01-start",
+      "chapter": "Getting started",
+      "run": "next",
+      "actions": [
+        {
+          "do": "startGame"
+        }
+      ],
+      "title": "The Host starts the swap",
+      "bubble": {
+        "text": "This is the Host's console for a swap with 4 players. The Host presses Start game and the app draws who goes first.",
+        "target": "start-game",
+        "placement": "below"
+      }
+    },
+    {
+      "id": "s02-ann-up",
+      "title": "Ann is up first",
+      "bubble": {
+        "text": "Ann is up first, and Ben is On Deck, so he gets a heads-up before his turn.",
+        "target": "player-row:Ann",
+        "placement": "right"
+      },
+      "expect": {
+        "phase": "playing",
+        "up": "Ann",
+        "onDeck": "Ben"
+      }
+    },
+    {
+      "id": "s03-ann-opens",
+      "chapter": "Opening a gift",
+      "run": "next",
+      "actions": [
+        {
+          "do": "open",
+          "player": "Ann",
+          "gift": "blanket"
+        }
+      ],
+      "title": "Ann opens a gift",
+      "bubble": {
+        "text": "Ann unwraps a gift. The Host presses 🎁 and types in what it is.",
+        "target": "open:Ann",
+        "placement": "right"
+      }
+    },
+    {
+      "id": "s04-blanket",
+      "title": "It's on the Gift Tracker",
+      "bubble": {
+        "text": "A heated blanket! It's on the Gift Tracker, and on the scoreboard for anyone who looks up.",
+        "target": "gift-row:blanket",
+        "placement": "left"
+      },
+      "expect": {
+        "holders": {
+          "blanket": "Ann"
+        },
+        "up": "Ben",
+        "onDeck": "Cat"
+      }
+    },
+    {
+      "id": "s05-ben-steal-press",
+      "chapter": "A steal",
+      "title": "Ben decides to steal",
+      "bubble": {
+        "text": "Ben's up. Instead of opening a gift, he can steal one. The Host presses 😈…",
+        "target": "steal:Ben",
+        "placement": "right"
+      }
+    },
+    {
+      "id": "s06-ben-steals",
+      "run": "next",
+      "actions": [
+        {
+          "do": "steal",
+          "player": "Ben",
+          "gift": "blanket"
+        }
+      ],
+      "title": "Ben takes the blanket",
+      "bubble": {
+        "text": "…and picks the heated blanket.",
+        "target": "gift-row:blanket",
+        "placement": "left"
+      }
+    },
+    {
+      "id": "s07-ann-again",
+      "title": "Ann goes again",
+      "bubble": {
+        "text": "Ann lost her gift, so she goes again right away. She can't steal it straight back: No Take-Backs.",
+        "target": "player-row:Ann",
+        "placement": "right"
+      },
+      "expect": {
+        "up": "Ann",
+        "onDeck": "Cat",
+        "holders": {
+          "blanket": "Ben"
+        },
+        "steals": {
+          "blanket": 1
+        }
+      }
+    },
+    {
+      "id": "s08-ann-opens",
+      "run": "next",
+      "actions": [
+        {
+          "do": "open",
+          "player": "Ann",
+          "gift": "fish"
+        }
+      ],
+      "title": "Ann opens a new one",
+      "bubble": {
+        "text": "She opens a new gift instead.",
+        "target": "open:Ann",
+        "placement": "right"
+      }
+    },
+    {
+      "id": "s09-chat",
+      "chapter": "Following along",
+      "actions": [
+        {
+          "do": "post",
+          "as": "Dev",
+          "text": "That fish is coming home with me 🐟",
+          "ref": "dev-fish"
+        },
+        {
+          "do": "react",
+          "as": "Cat",
+          "post": "dev-fish",
+          "emoji": "😂"
+        }
+      ],
+      "title": "Guests post to the Chat",
+      "bubble": {
+        "text": "Guests can follow along on their phones if they like, and post to the 💬 Chat.",
+        "target": "post:dev-fish",
+        "placement": "left"
+      },
+      "expect": {
+        "holders": {
+          "fish": "Ann",
+          "blanket": "Ben"
+        },
+        "up": "Cat",
+        "onDeck": "Dev"
+      }
+    },
+    {
+      "id": "s10-thats-it",
+      "title": "That's the idea",
+      "bubble": {
+        "text": "That's the idea: the Host presses a button for each move, and the big screen keeps the whole room up to date. The full tour shows the Final Round too.",
+        "target": "center"
+      }
+    }
+  ]
+}
