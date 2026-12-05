@@ -648,6 +648,9 @@ function useWideScreen(): boolean {
     const query = window.matchMedia(LAPTOP_WIDE);
     const changed = () => setWide(query.matches);
     query.addEventListener?.("change", changed);
+    // The window can change between the first render and here (the guided tour widens its console frame as it loads),
+    // and that change fires no event for a listener added after it: look again now.
+    changed();
     return () => query.removeEventListener?.("change", changed);
   }, []);
   return wide;
