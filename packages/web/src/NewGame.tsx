@@ -7,7 +7,7 @@ import { fromDraft, GameOptionFields, optionsInWords, toDraft, type OptionDraft 
 
 const same = (a: GameOptions, b: GameOptions) => (Object.keys(a) as (keyof GameOptions)[]).every((k) => a[k] === b[k]);
 
-/** A small group in one room (a family's living room): the usual rules, the Host types in the names, no turn timer. */
+/** A small group: the usual rules, the Host types in the names, no turn timer. Offered, not promoted (big rooms first). */
 export const SMALL_GROUP_OPTIONS: Readonly<GameOptions> = Object.freeze({ ...RECOMMENDED_OPTIONS, rosterMode: "host", turnSeconds: 0 });
 
 /**
@@ -22,7 +22,7 @@ export function NewGame({
 }: {
   session: Session;
   onOptionsSaved: (options: GameOptions | null, always: boolean) => void;
-  /** From the front page's "Small group?": the form opens with the living-room settings. */
+  /** From an older "?small" link: the form opens with the small-group settings. */
   smallGroup?: boolean;
 }) {
   const api = useApi();
@@ -140,8 +140,8 @@ export function NewGame({
       {!customizing && small && (
         <>
           <p className="muted hint small-group">
-            Living-room settings: you type in each name, one player takes a turn at a time, 3 Steals before a gift is
-            Frozen, and no turn timer.
+            Simpler settings for a small group: you type in each name, one player takes a turn at a time, 3 Steals
+            before a gift is Frozen, and no turn timer.
           </p>
           <button
             type="button"
@@ -208,7 +208,7 @@ export function NewGame({
             setSelfSignUp(false);
           }}
         >
-          Small group in one room? Use living-room settings
+          Small group? Simpler settings
         </button>
       )}
 

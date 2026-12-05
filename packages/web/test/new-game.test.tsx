@@ -32,25 +32,25 @@ describe("Starting a new Game", () => {
     });
   });
 
-  it("offers living-room settings for a small group: the Host types in the names, no turn timer", async () => {
+  it("offers simpler settings for a small group: the Host types in the names, no turn timer", async () => {
     const { signedIn } = await startServer();
     const host = await signedIn("host@example.com");
     openApp(host);
     const user = await newGame();
 
-    await user.click(screen.getByRole("button", { name: /small group in one room/i }));
-    expect(screen.getByText(/living-room settings/i)).toHaveTextContent(/no turn timer/i);
+    await user.click(screen.getByRole("button", { name: /small group\? simpler settings/i }));
+    expect(screen.getByText(/simpler settings for a small group/i)).toHaveTextContent(/no turn timer/i);
     await user.click(screen.getByRole("button", { name: /^create the game$/i }));
 
     await screen.findByRole("heading", { name: /players/i });
     expect(await newest(host)).toMatchObject({ settings: { activeSlots: 1, maxSteals: 3 }, clock: { turnSeconds: 0 }, rosterMode: "host" });
   });
 
-  it("opens straight to the living-room settings from the front page's Small group link", async () => {
+  it("opens straight to the small-group settings from an older ?small link", async () => {
     const { signedIn } = await startServer();
     openApp(await signedIn("host@example.com"), "/?small");
 
-    expect(await screen.findByText(/living-room settings/i)).toBeInTheDocument();
+    expect(await screen.findByText(/simpler settings for a small group/i)).toBeInTheDocument();
     expect(screen.getByRole("button", { name: /^create the game$/i })).toBeInTheDocument();
   });
 
