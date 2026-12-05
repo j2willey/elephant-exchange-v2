@@ -108,7 +108,8 @@ export function Landing() {
               The swap plays by itself, about five minutes; pause any time. Then run a practice one yourself.
             </p>
             <p className="landing-ready">
-              Ready to host? <Link to={HOST_SIGN_IN}>Create a New Game</Link>
+              Ready to host? <Link to={HOST_SIGN_IN}>Create a New Game</Link>, ideally a few days before the party so
+              guests can sign up ahead.
             </p>
           </>
         )}
@@ -177,7 +178,8 @@ export function HowItWorks() {
       </p>
       <ol className="landing-steps">
         <li>
-          <strong>Create a Game</strong> and paste in your guest list, or let guests sign themselves up on their phones.
+          <strong>Create a Game a few days ahead</strong> and paste in your guest list, or send the link so guests who'd
+          like to can sign themselves up on their phones.
         </li>
         <li>
           <strong>Put the scoreboard on the big screen</strong> (a TV or projector). Guests who'd like to can scan its QR code to follow along and post from their phones. Guests' phones can't change the game: only you and your Co-hosts can.

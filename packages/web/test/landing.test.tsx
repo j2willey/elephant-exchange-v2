@@ -18,6 +18,9 @@ describe("The landing page", () => {
     expect(within(hero).getByRole("link", { name: /^create a new game$/i })).toHaveAttribute("href", "/login?host");
     expect(within(hero).getByRole("link", { name: /have your game's link/i })).toHaveAttribute("href", "/join");
     expect(hero).toHaveTextContent(/invited to a swap\? bring one wrapped gift; there's nothing else to do/i);
+    // When to host, said where the decision is made: a few days ahead, not the morning of.
+    expect(hero).toHaveTextContent(/create a new game, ideally a few days before the party/i);
+    expect(screen.getByRole("region", { name: /how it works/i })).toHaveTextContent(/create a game a few days ahead/i);
     expect(within(hero).getByRole("link", { name: /more for guests/i })).toHaveAttribute("href", "#invited");
 
     // Big rooms first: small groups aren't turned away (New Game has simpler settings), but the front page doesn't pitch them.
