@@ -8,6 +8,7 @@ import medallion from "./assets/medallion.webp";
 import { Backdrop } from "./Backdrop.js";
 import party from "./assets/landing-party.webp";
 import { hasHosted, HOST_SIGN_IN, TipList } from "./HostTips.js";
+import { RemindMe } from "./RemindMe.js";
 import { HowItWorksSketch } from "./HowItWorksSketch.js";
 
 /** The guided tour, playing by itself: the quickest way to see a whole swap. */
@@ -474,6 +475,7 @@ export function Playbook() {
         <h3>📋 Before the party</h3>
         <p>Three tips make the biggest difference, and they all happen before anyone arrives. The extra gifts are optional, but they make for a fun finish:</p>
         <TipList />
+        <RemindMe />
         <p>
           <strong>Setting up.</strong> Start a Game and name it after your party. Use the recommended settings, or customize them: each one has an ⓘ
           that explains it, and they're all explained at the end of this page too. Tick{" "}
