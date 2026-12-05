@@ -209,6 +209,8 @@ describe("The Host's Guide", () => {
     }
     expect(screen.getByRole("main")).toHaveTextContent(/no take-backs/i);
     expect(screen.getByRole("main")).toHaveTextContent(/ready-made looks/i);
+    // Remote guests: follow along by the link; to play, someone in the room opens or steals for them. Nothing remote to build.
+    expect(screen.getByRole("main")).toHaveTextContent(/someone joining from home\?.*follow along.*someone in the room to play for them.*"\(from home\)"/i);
     expect(screen.getByRole("link", { name: /start a game/i })).toHaveAttribute("href", "/");
   });
 });
