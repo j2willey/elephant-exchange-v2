@@ -24,6 +24,7 @@ import { Backdrop } from "./Backdrop.js";
 import { HighlightsPage } from "./HighlightsPage.js";
 import { WatchScreen } from "./WatchScreen.js";
 import { rememberHost, TipList } from "./HostTips.js";
+import { RemindMe } from "./RemindMe.js";
 import { forgetTourGame, isTourGame, staleTourGames } from "./demo-scripts/leftovers.js";
 
 /** The demo's pages, as the statistics count them (landingOf in the server's visitors.ts). */
@@ -461,6 +462,7 @@ function BeforeYouHost() {
       <h2>Before the party</h2>
       <p className="muted">Three tips that make the swap go well, best done a few days ahead. The last one is optional.</p>
       <TipList />
+      <RemindMe />
     </section>
   );
 }

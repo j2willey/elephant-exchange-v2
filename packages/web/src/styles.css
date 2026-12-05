@@ -3736,6 +3736,22 @@ kbd {
   margin-top: 6px;
 }
 
+/* "Remind me" under the three tips (RemindMe.tsx): the party's date and a calendar file. */
+.remind-me {
+  margin: 12px 0 8px;
+}
+.remind-me label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.remind-me input[type="date"] {
+  width: auto;
+}
+.remind-me .hint {
+  margin: 4px 0 0;
+}
+
 /*
  * How it works sketch (HowItWorksSketch.tsx): hand-drawn, in Kalam (SIL Open Font License, assets/fonts/Kalam-OFL.txt,
  * cut down to Latin). Wide layout side by side; on a phone, the stacked one.

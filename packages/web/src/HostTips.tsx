@@ -7,6 +7,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Link } from "react-router";
 import type { GameView } from "./api.js";
 import { useApi } from "./ApiContext.js";
+import { RemindMe } from "./RemindMe.js";
 import { CopyInvitation } from "./Welcome.js";
 
 export const TIPS = [
@@ -82,7 +83,12 @@ export function BeforeTheParty({ game, onInvite }: { game: GameView; onInvite?: 
           ),
         }}
       />
-      {game.later && <OnTheDay />}
+      {game.later && (
+        <>
+          <OnTheDay />
+          <RemindMe game={game} />
+        </>
+      )}
       <button
         type="button"
         className="link"
@@ -184,6 +190,7 @@ export function HostYourOwn({ tipsOpen = false, demo = false }: { tipsOpen?: boo
       <details className="host-your-own-tips" open={tipsOpen}>
         <summary>Three tips for before the party</summary>
         <TipList />
+        <RemindMe />
       </details>
     </section>
   );
