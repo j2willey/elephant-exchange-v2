@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { placeBubble } from "../src/Guided.js";
+import { placeBubble, stepTitle } from "../src/Guided.js";
 
 const stage = { width: 1000, height: 800 };
 const size = { w: 300, h: 60 };
@@ -33,5 +33,14 @@ describe("A guided tour's bubble", () => {
   it("goes where it would have anyway when nowhere is clear", () => {
     const everything = { left: 0, top: 0, width: 1000, height: 800 };
     expect(placeBubble(giftRow, size, stage, "left", [everything]).side).toBe("left");
+  });
+});
+
+describe("A step's name in the tour's step list", () => {
+  it("is its title, else its bubble's first sentence, never cut mid-word", () => {
+    expect(stepTitle({ title: "Cat steals the blanket", bubble: { text: "Anything." } })).toBe("Cat steals the blanket");
+    expect(stepTitle({ bubble: { text: "Ann is up first. Nothing's been opened yet." } })).toBe("Ann is up first.");
+    const long = stepTitle({ bubble: { text: "This is the Host's console for a swap with 8 players, everyone's here and ready to play." } }, 40);
+    expect(long).toBe("This is the Host's console for a swap…");
   });
 });

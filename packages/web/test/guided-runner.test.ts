@@ -59,4 +59,24 @@ describe("The guided tour's runner", () => {
 
     await runner.dispose();
   });
+
+  it("jumps forward in the Game already shown, saying how far it's got, and goes back by building a fresh one", async () => {
+    const { signedIn } = await startServer();
+    const api = await signedIn("host@example.com");
+    const progress: [number, number][] = [];
+    const runner = createRunner(api, script, { onProgress: (done, total) => progress.push([done, total]) });
+
+    await runner.show(2);
+    const first = runner.gameId();
+    progress.length = 0;
+    await runner.show(6);
+    expect(runner.gameId()).toBe(first);
+    expect(runner.step()).toBe(6);
+    expect(progress).toEqual([[0, 4], [1, 4], [2, 4], [3, 4]]);
+
+    await runner.show(4);
+    expect(runner.gameId()).not.toBe(first);
+    expect(runner.step()).toBe(4);
+    await runner.dispose();
+  });
 });

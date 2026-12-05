@@ -3493,6 +3493,19 @@ kbd {
   animation: guided-pop 0.2s ease-out;
 }
 
+/* On the Live scoreboard tab: the same bubble, said above the scoreboard rather than over it. */
+.guided-caption {
+  position: static;
+  max-width: none;
+  margin: 0 0 8px;
+  box-shadow: none;
+}
+
+.guided-count progress {
+  width: 120px;
+  vertical-align: middle;
+}
+
 /* The arrow: a small square turned on its corner, on the edge facing the target, at --arrow along that edge. A
    bubble in the middle (pointing at nothing) has none. */
 .guided-bubble-below::before,
