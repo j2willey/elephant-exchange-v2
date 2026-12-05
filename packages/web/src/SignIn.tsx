@@ -65,9 +65,14 @@ export function SignInForm({ next, heading = "Sign in" }: { next?: string; headi
         autoComplete="email"
         inputMode="email"
         required
+        aria-describedby="why-email"
         value={email}
         onChange={(e) => setEmail(e.target.value)}
       />
+      <p id="why-email" className="muted hint why-email">
+        Your email is just your ID here: we send a link so we know it's you, and only you can run your Games or play as
+        you. No password, no account, no newsletters. We won't email you about anything else unless you tick this box:
+      </p>
       <label className="check">
         <input type="checkbox" checked={feedbackOk} onChange={(e) => setFeedbackOk(e.target.checked)} />
         OK to contact me later to ask how it went
@@ -80,7 +85,7 @@ export function SignInForm({ next, heading = "Sign in" }: { next?: string; headi
       <button type="submit" disabled={status === "sending"}>
         Send me a sign-in link
       </button>
-      <p className="muted hint">No password: we email you a link. If it's slow to arrive, look in your spam folder.</p>
+      <p className="muted hint">If the link is slow to arrive, look in your spam folder.</p>
     </form>
   );
 }

@@ -167,9 +167,16 @@ export function WelcomeForm({ game, signedIn, accept, onWatch }: { game: GameVie
             autoComplete="email"
             inputMode="email"
             required
+            aria-describedby={`${ids}-why-email`}
             value={email}
             onChange={(e) => setEmail(e.target.value)}
           />
+          {/* Almost nobody filled this in: say why it's asked, right where it's asked (Jim, 2026-12-05). */}
+          <p id={`${ids}-why-email`} className="muted hint why-email">
+            Your email is just your ID for this Game: we send one link so we know it's you. No password, no account, no
+            newsletters, and it isn't used beyond the Game.
+            {onWatch ? " Only watching? No email needed: Just watch is below." : ""}
+          </p>
         </>
       )}
       <label className="check">
@@ -206,8 +213,7 @@ export function WelcomeForm({ game, signedIn, accept, onWatch }: { game: GameVie
       </button>
       {!signedIn && (
         <p className="muted hint">
-          No password: we email you a link, so only you can post or play as you. Hosting this Game? Sign in here too, to run
-          it from this device.
+          Hosting this Game? Sign in here too, to run it from this device.
         </p>
       )}
     </form>
