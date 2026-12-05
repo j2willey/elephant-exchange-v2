@@ -239,6 +239,13 @@
       "when": 1796480061754,
       "tag": "0033_visitor_signals",
       "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "6",
+      "when": 1796503405896,
+      "tag": "0034_front_page_switches",
+      "breakpoints": true
     }
   ]
 }

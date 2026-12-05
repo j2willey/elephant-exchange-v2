@@ -10,6 +10,7 @@ import type { GameOptions, Phase } from "@elephant/rules";
 import type { JSONParsed } from "hono/utils/types";
 import type { Role } from "./access.js";
 import type { VisitorKind } from "./signals.js";
+import type { FrontPage as FrontPageRow, FrontPageAdmin as FrontPageAdminRow, SwapCounter as SwapCounterRow } from "./front-page.js";
 import type { FeedbackSummary as FeedbackSummaryRow, Testimonial as TestimonialRow } from "./feedback.js";
 import type { Feed } from "./feed.js";
 import type { LoadedGame } from "./game-store.js";
@@ -236,3 +237,9 @@ export type { RecordKind };
 export type FeedbackSummary = Json<FeedbackSummaryRow>;
 /** Someone's own words on the front page, published by Jim with their OK. */
 export type Testimonial = Json<TestimonialRow>;
+/** The front page's counter strip and testimonials, as anyone sees them: only what Jim has switched on. */
+export type FrontPage = Json<FrontPageRow>;
+/** The front page's switches on the admin page, with what each would show. */
+export type FrontPageAdmin = Json<FrontPageAdminRow>;
+/** How many real swaps have been played to the end, their steals and their Players. */
+export type SwapCounter = Json<SwapCounterRow>;

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { FRONT_PAGE_SWITCHES } from "./front-page.js";
 import type { Command, GameOptions, GameSettings } from "@elephant/rules";
 
 /** What comes over the wire is checked here, so the rules module only ever sees well-formed input. */
@@ -177,6 +178,8 @@ export const answerBody = z.object({
   quoteName: z.string().trim().max(80).optional(),
 });
 export const publishBody = z.object({ published: z.boolean() });
+/** Jim switches something on the front page on or off. */
+export const frontPageSwitchBody = z.object({ name: z.enum(FRONT_PAGE_SWITCHES), on: z.boolean() });
 export const suggestionBody = z.object({ comment: z.string().trim().min(1).max(2000) });
 /**
  * A message from the contact form, from anyone: the words, an optional address for a reply, and `website`, a field

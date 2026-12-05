@@ -525,6 +525,16 @@ export const feedbackEmails = sqliteTable("feedback_emails", {
   sentAt: integer("sent_at", { mode: "timestamp_ms" }).notNull(),
 });
 
+/**
+ * What the front page shows besides its own words, each switched on by Jim on the admin page: "counter" (how many
+ * real swaps have been played) and "testimonials". No row means off, so nothing shows until he says so.
+ */
+export const frontPageSwitches = sqliteTable("front_page_switches", {
+  name: text("name").primaryKey(),
+  on: integer("on", { mode: "boolean" }).notNull().default(false),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 /** Opens the database, bringing its tables up to date with any migrations it hasn't had yet. */
 export function openDb(path: string) {
   const sqlite = new Database(path);

@@ -39,6 +39,8 @@ async function setup() {
     return { id, ann, gus };
   }
   const publish = async (id: string, published: boolean) => app.request(`/api/admin/feedback/${id}/published`, post({ published }, await bossCookie()));
+  // The front page shows testimonials only once Jim switches them on (front-page.test.ts): on here.
+  await app.request("/api/admin/front-page", post({ name: "testimonials", on: true }, await bossCookie()));
   const shown = async () => (await (await app.request("/api/testimonials")).json()) as { quote: string; name: string | null; kind: string; rating: number | null }[];
   return { app, server, as, hours, send, mine, answer, admin, asked, party, publish, shown };
 }
