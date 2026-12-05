@@ -3645,7 +3645,7 @@ kbd {
   color: #1d6b35;
 }
 
-/* Jim's three things to do before the party (HostTips.tsx): the front page, the Host's Guide and a new Game's console. */
+/* Jim's three tips for before the party (HostTips.tsx): the front page, the Host's Guide and a new Game's console. */
 .host-tips {
   display: grid;
   gap: 12px;

@@ -432,7 +432,7 @@ function BeforeYouHost() {
   return (
     <section className="card before-you-host" aria-label="Before the party">
       <h2>Before the party</h2>
-      <p className="muted">Three things that make the swap go well, best done a few days ahead:</p>
+      <p className="muted">Three tips that make the swap go well, best done a few days ahead. The last one is optional.</p>
       <TipList />
     </section>
   );

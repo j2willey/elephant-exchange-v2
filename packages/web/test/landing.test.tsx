@@ -37,7 +37,7 @@ describe("The landing page", () => {
     expect(screen.getByRole("region", { name: /sound familiar/i })).toHaveTextContent(/nothing to install/i);
     expect(screen.getByRole("region", { name: /how it works/i })).toHaveTextContent(/create a game.*scoreboard on the big screen.*call names.*guests follow along on their phones/i);
     expect(screen.getByRole("link", { name: /read the host's guide/i })).toHaveAttribute("href", "/guide");
-    expect(screen.getByRole("link", { name: /three things to do before the party/i })).toHaveAttribute("href", "/guide#before-the-party");
+    expect(screen.getByRole("link", { name: /three tips for before the party/i })).toHaveAttribute("href", "/guide#before-the-party");
   });
 
   it("opens How it works with a sketch of the laptop, the big screen and the phones, before the steps", async () => {
