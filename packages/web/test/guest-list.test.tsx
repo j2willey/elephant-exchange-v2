@@ -39,7 +39,7 @@ describe("The guest list on the Host's console", () => {
     await user.type(screen.getByLabelText(/names, one per line/i), "Ann Lee, ann@corp.example\nBob");
     await user.click(screen.getByRole("button", { name: /add 2 players/i }));
     expect(await screen.findByText("not yet")).toHaveAttribute("title", "ann@corp.example");
-    expect(screen.getByLabelText(/what the marks mean/i)).toHaveTextContent(/✓ in: they've opened the game.*not yet/i);
+    expect(screen.getByLabelText(/what the marks mean/i)).toHaveTextContent(/✓ in: they've opened the game.*not yet.*optional; the shared link works just as well/i);
     cleanup();
 
     // Ann follows the shared link on her own phone and signs in with that email: she's Ann, though it's a

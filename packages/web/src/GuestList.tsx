@@ -38,8 +38,8 @@ export const notInvited = (list: GuestListEntry[]) => list.filter((e) => !e.join
 export function GuestMarksLegend() {
   return (
     <p className="muted hint guest-legend" aria-label="What the marks mean">
-      ✓ in: they've opened the Game · ✉ invited: emailed, not opened yet · not yet: neither · ✉ beside a name: add or
-      change their email
+      ✓ in: they've opened the Game · ✉ invited: emailed, not opened yet · not yet: neither · ✉ beside a name: email
+      them an invitation (optional; the shared link works just as well)
     </p>
   );
 }
@@ -206,7 +206,7 @@ export function SendInvitations({ game, list }: { game: GameView; list: GuestLis
           <p>
             Email {waiting.length === 1 ? "1 person" : `${waiting.length} people`} their own invitation? Each link signs its
             person in as their Player, so they're in without typing anything. It comes from Elephant Exchange's address,
-            so it may land in spam.
+            so it may land in spam. The shared link works just as well.
           </p>
           {!game.later && game.phase === "setup" && !game.checkIn.open && (
             <p className="muted hint">

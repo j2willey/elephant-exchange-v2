@@ -179,7 +179,7 @@ export function HowItWorks() {
           <strong>Create a Game</strong> and paste in your guest list, or let guests sign themselves up on their phones.
         </li>
         <li>
-          <strong>Put the scoreboard on the big screen</strong> (a TV or projector). Guests who'd like to can scan its QR code to follow along and post from their phones.
+          <strong>Put the scoreboard on the big screen</strong> (a TV or projector). Guests who'd like to can scan its QR code to follow along and post from their phones. Guests' phones can't change the game: only you and your Co-hosts can.
         </li>
         <li>
           <strong>Call names, open gifts and make steals</strong> from the Host console on your laptop. The scoreboard keeps up, so nobody loses track.
@@ -262,6 +262,10 @@ export function AboutPage() {
           <p className="muted">
             A big screen, and phones for whoever would like one, for a party's own White Elephant gift swap. Free, and
             nothing to install.
+          </p>
+          <p className="muted">
+            Running it for work? Make a practice Game the day before, and keep the <Link to="/guide">Host's Guide</Link>{" "}
+            open on the day.
           </p>
         </div>
       </header>

@@ -952,6 +952,13 @@ img.board-photo {
   overflow-wrap: anywhere;
 }
 
+/* Reassurance under the guest link: guests follow along, only the Hosts run the Game. */
+.join .join-note {
+  margin: 4px 0 0;
+  font-size: 0.8em;
+  color: var(--muted);
+}
+
 button.danger {
   color: var(--danger);
 }
@@ -1693,6 +1700,18 @@ label.check input {
   min-height: 56px;
   padding: 0;
   font-size: 1.6rem;
+}
+
+/* A word beside the emoji on the wide console, so a first-time Host needn't learn the icons. */
+.lc-act:has(.lc-act-text) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+}
+
+.lc-act-text {
+  font-size: 0.95rem;
 }
 
 .lc-act.lc-wide {
