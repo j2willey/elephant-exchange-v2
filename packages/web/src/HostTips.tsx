@@ -1,6 +1,6 @@
 /**
  * Jim's three things that make a gift swap go well, done before the party: set the Game up ahead of time, send the
- * link, and bring a few extra gifts. In the Host's Guide (linked from the front page) for Hosts to come, and on a new
+ * link, and, if they like, bring a few extra gifts (optional). In the Host's Guide (linked from the front page) for Hosts to come, and on a new
  * Game's console (BeforeTheParty) where a Host can act on them. Wording: the app adds to the party; phones are optional.
  */
 import { useEffect, useState, type ReactNode } from "react";
@@ -22,8 +22,8 @@ export const TIPS = [
   },
   {
     icon: "🎁",
-    title: "Bring 2 to 5 extra gifts",
-    body: "Someone who chose with care (and maybe spent $40 against a $20 budget) can end up with the last-minute air freshener. After the Worst Gift Vote, let the holders of the worst gifts pick from the extras. And if someone forgot a gift, an extra one lets them play instead of watching from the sidelines.",
+    title: "Optional: bring 2 to 5 extra gifts",
+    body: "Not required, but a nice touch for a fun finish. Someone who chose with care (and maybe spent $40 against a $20 budget) can end up with the last-minute air freshener. After the Worst Gift Vote, let the holders of the worst gifts pick from the extras. And if someone forgot a gift, an extra one lets them play instead of watching from the sidelines.",
   },
 ] as const;
 
@@ -182,7 +182,7 @@ export function HostYourOwn({ tipsOpen = false, demo = false }: { tipsOpen?: boo
         </Link>
       </p>
       <details className="host-your-own-tips" open={tipsOpen}>
-        <summary>Three things to do before the party</summary>
+        <summary>Three tips for before the party</summary>
         <TipList />
       </details>
     </section>

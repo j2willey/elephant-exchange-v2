@@ -192,7 +192,7 @@ export function HowItWorks() {
         Small group in one room? <Link to={`${HOST_SIGN_IN}&small`}>Start a living-room swap</Link>: you type in the
         names, and there's no turn timer.{" "}
         <Link to="/guide">Read the Host's Guide</Link> for running a smooth one, starting with the{" "}
-        <Link to="/guide#before-the-party">three things to do before the party</Link>.
+        <Link to="/guide#before-the-party">three tips for before the party</Link>.
       </p>
     </section>
   );
@@ -441,7 +441,7 @@ export function Playbook() {
 
       <section className="card" id="before-the-party">
         <h3>📋 Before the party</h3>
-        <p>Three things make the biggest difference, and they all happen before anyone arrives:</p>
+        <p>Three tips make the biggest difference, and they all happen before anyone arrives. The extra gifts are optional, but they make for a fun finish:</p>
         <TipList />
         <p>
           <strong>Setting up.</strong> Start a Game and name it after your party. Use the recommended settings, or customize them: each one has an ⓘ
@@ -666,8 +666,8 @@ export function Playbook() {
           through, play as a slideshow, and share with a link, for the people who couldn't make it.
         </p>
         <div className="tip">
-          <strong>Tip: the extra gifts.</strong> This is where the 2 to 5 extra gifts from <em>Before the party</em> come
-          in. Keep them aside, and genuinely good ones if you can, like chocolate or a gift card. The holders of the worst
+          <strong>Tip: the extra gifts.</strong> If you brought some of the optional extra gifts from{" "}
+          <em>Before the party</em>, this is where they come in. Keep them aside, and genuinely good ones if you can, like chocolate or a gift card. The holders of the worst
           Gifts pick from them, so a loss becomes a win and the night ends on a laugh. Any left over can go to someone who
           forgot a gift, so they get to play too.
         </div>
