@@ -1,7 +1,7 @@
 import { RECOMMENDED_OPTIONS, type GameOptions } from "@elephant/rules";
 import { OPTION_HELP } from "./GameOptionFields.js";
 import { useEffect, useState, type FormEvent } from "react";
-import type { Testimonial } from "./api.js";
+import type { FrontPage, SwapCounter, Testimonial } from "./api.js";
 import { useApi } from "./ApiContext.js";
 import { Link, useLocation, useNavigate } from "react-router";
 import medallion from "./assets/medallion.webp";
@@ -52,6 +52,7 @@ const PAIRS = [
  * much): the three things before the party live in the Host's Guide, and Jim's note on the About page.
  */
 export function Landing() {
+  const shown = useFrontPage();
   return (
     <div className="stack landing">
       {/* The party itself, softened, behind the whole page: what the app is for, before a word is read. */}
@@ -119,6 +120,8 @@ export function Landing() {
         </p>
       </section>
 
+      {shown.counter && <CounterStrip counter={shown.counter} />}
+
       <section className="card landing-problem" aria-label="Sound familiar?">
         <p>
           White Elephant swaps are a great tradition. With fifty people, a pile of wrapped gifts and a rule everyone
@@ -152,7 +155,7 @@ export function Landing() {
 
       <GuestIntro />
 
-      <Testimonials />
+      <Testimonials said={shown.testimonials} />
 
       <p className="muted hint landing-privacy">
         We count how the app is used (how many Games, how long they run) to keep it working well. We never sell or share
@@ -363,33 +366,93 @@ function OpenGame() {
   );
 }
 
-/** What Hosts and guests said, in their own words: only those Jim published, with their OK. Hidden until there's one. */
-function Testimonials() {
+/** The counter strip and testimonials, as far as the admin has switched them on: nothing until then. */
+function useFrontPage(): FrontPage {
   const api = useApi();
-  const [said, setSaid] = useState<Testimonial[]>([]);
+  const [shown, setShown] = useState<FrontPage>({ counter: null, testimonials: [] });
   useEffect(() => {
     let current = true;
-    api.testimonials().then((t) => current && setSaid(t));
+    api.frontPage().then((f) => current && setShown(f));
     return () => {
       current = false;
     };
   }, [api]);
-  if (said.length === 0) return null;
+  return shown;
+}
+
+/** How many real swaps have been played to the end, the steals and the Players: shown once the admin switches it on. */
+function CounterStrip({ counter }: { counter: SwapCounter }) {
+  const figures = [
+    [counter.games, "gift swap played", "gift swaps played"],
+    [counter.steals, "steal", "steals"],
+    [counter.players, "player", "players"],
+  ] as const;
   return (
-    <section aria-label="What people say">
-      <h2 className="landing-section-title">What people say</h2>
-      <div className="landing-points testimonials">
-        {said.slice(0, 6).map((t, i) => (
-          <figure key={i} className="card testimonial">
-            {t.rating !== null && <p className="testimonial-stars" aria-label={`${t.rating} stars`}>{"★".repeat(t.rating)}</p>}
-            <blockquote>“{t.quote}”</blockquote>
-            <figcaption className="muted">
-              — {t.name ?? (t.kind === "host" ? "A Host" : "A guest")}
-              {t.name && <>, {t.kind === "host" ? "Host" : "guest"}</>}
-            </figcaption>
-          </figure>
+    <section className="landing-counter" aria-label="Swaps played so far">
+      <ul>
+        {figures.map(([n, one, many]) => (
+          <li key={many}>
+            <strong>{n.toLocaleString()}</strong> <span>{n === 1 ? one : many}</span>
+          </li>
         ))}
-      </div>
+      </ul>
+    </section>
+  );
+}
+
+/** How long each quote stays before the next one fades in. */
+export const QUOTE_MS = 8000;
+/** At most this many quotes take turns. */
+const QUOTES = 5;
+
+/**
+ * What Hosts and guests said, in their own words: only those Jim published, with their OK, once he's switched them
+ * on. One at a time, taking turns gently (never a ticker); paused while a pointer or focus is on it, and not moving
+ * by itself at all for anyone who asked for reduced motion. Hidden until there's one.
+ */
+function Testimonials({ said }: { said: Testimonial[] }) {
+  const quotes = said.slice(0, QUOTES);
+  const [at, setAt] = useState(0);
+  const [paused, setPaused] = useState(false);
+  const still = typeof window !== "undefined" && window.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  useEffect(() => {
+    if (quotes.length < 2 || paused || still) return;
+    const timer = setInterval(() => setAt((i) => (i + 1) % quotes.length), QUOTE_MS);
+    return () => clearInterval(timer);
+  }, [quotes.length, paused, still]);
+  if (quotes.length === 0) return null;
+  const t = quotes[at % quotes.length]!;
+  return (
+    <section
+      aria-label="What people say"
+      className="landing-testimonials"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
+      <h2 className="landing-section-title">What people say</h2>
+      <figure key={at % quotes.length} className="card testimonial" aria-live="polite">
+        {t.rating !== null && <p className="testimonial-stars" aria-label={`${t.rating} stars`}>{"★".repeat(t.rating)}</p>}
+        <blockquote>“{t.quote}”</blockquote>
+        <figcaption className="muted">
+          — {t.name ?? (t.kind === "host" ? "A Host" : "A guest")}
+          {t.name && <>, {t.kind === "host" ? "Host" : "guest"}</>}
+        </figcaption>
+      </figure>
+      {quotes.length > 1 && (
+        <div className="testimonial-dots" role="group" aria-label="Choose a quote">
+          {quotes.map((_, i) => (
+            <button
+              key={i}
+              type="button"
+              aria-label={`Quote ${i + 1} of ${quotes.length}`}
+              aria-current={i === at % quotes.length ? "true" : undefined}
+              onClick={() => setAt(i)}
+            />
+          ))}
+        </div>
+      )}
     </section>
   );
 }

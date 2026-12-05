@@ -280,9 +280,15 @@ const KIND = { host: "Host", guest: "Guest", suggestion: "Message" } as const;
 export function FeedbackPage() {
   const api = useApi();
   const [said, setSaid] = useState<FeedbackSummary | "loading" | "notFound" | "failed">("loading");
+  /** Whether the front page shows testimonials at all; undefined until known. */
+  const [showing, setShowing] = useState<boolean | undefined>(undefined);
 
   useEffect(() => {
     api.adminFeedback().then(setSaid, () => setSaid("failed"));
+    api.adminFrontPage().then(
+      (f) => f !== "notFound" && setShowing(f.testimonials.on),
+      () => {},
+    );
   }, [api]);
 
   async function publish(id: string, published: boolean) {
@@ -321,6 +327,12 @@ export function FeedbackPage() {
       </section>
       <section className="card">
         <h2>What people said</h2>
+        {showing === false && (
+          <p className="muted hint">
+            Testimonials are switched off, so the front page shows none yet. Switch them on under Front page on the{" "}
+            <Link to="/admin">Admin</Link> page.
+          </p>
+        )}
         {said.items.length === 0 ? (
           <p className="muted">Nothing yet. Hosts are asked after End Game, guests after the vote.</p>
         ) : (

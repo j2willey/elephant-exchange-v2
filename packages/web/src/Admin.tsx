@@ -1,7 +1,7 @@
 import { STATS_TIME_ZONE } from "./days.js";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import type { AdminGame, AdminPerson, AdminVisitors } from "./api.js";
+import type { AdminGame, AdminPerson, AdminVisitors, FrontPageAdmin } from "./api.js";
 import { useApi } from "./ApiContext.js";
 import { CommitLink } from "./System.js";
 
@@ -136,6 +136,8 @@ export function AdminPage() {
           </p>
         )}
       </section>
+
+      <FrontPageSwitches />
 
       {deleting && (
         <section className="card" aria-label="Confirm">
@@ -319,5 +321,54 @@ export function AdminPage() {
         </div>
       </section>
     </div>
+  );
+}
+
+/**
+ * The front page's counter strip and testimonials: each stays hidden until switched on here, and goes again when
+ * switched off. Shows what each would put up, so it's clear before anyone sees it.
+ */
+export function FrontPageSwitches() {
+  const api = useApi();
+  const [state, setState] = useState<FrontPageAdmin | null>(null);
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    api.adminFrontPage().then(
+      (f) => setState(f === "notFound" ? null : f),
+      () => setFailed(true),
+    );
+  }, [api]);
+
+  async function turn(name: "counter" | "testimonials", on: boolean) {
+    const next = await api.adminSetFrontPage(name, on);
+    if (next) setState(next);
+    else setFailed(true);
+  }
+
+  if (failed) return <p className="error">The front page switches couldn't be loaded. Please reload the page.</p>;
+  if (!state) return null;
+  const { games, steals, players } = state.counter.figures;
+  return (
+    <section className="card" aria-label="Front page">
+      <h2>Front page</h2>
+      <p className="muted">Both stay hidden until you switch them on.</p>
+      <label className="check">
+        <input type="checkbox" checked={state.counter.on} onChange={(e) => void turn("counter", e.target.checked)} />
+        Show the swap counter
+      </label>
+      <p className="muted hint">
+        It would show: {plural(games, "gift swap")} played · {plural(steals, "steal")} · {plural(players, "player")}. Real
+        parties played to the end only: no demos, test accounts, try-outs with fewer than 4 players, or games you left out of the
+        stats.
+      </p>
+      <label className="check">
+        <input type="checkbox" checked={state.testimonials.on} onChange={(e) => void turn("testimonials", e.target.checked)} />
+        Show testimonials
+      </label>
+      <p className="muted hint">
+        {plural(state.testimonials.published, "quote")} approved. Choose which on the <Link to="/admin/feedback">Feedback</Link>{" "}
+        page; up to 5 take turns on the front page.
+      </p>
+    </section>
   );
 }

@@ -1,7 +1,7 @@
 import { reportSignals } from "./signals.js";
 import type { Command, GameOptions, GameSettings, Phase, RuleErrorCode } from "@elephant/rules";
 import { io } from "socket.io-client";
-import type { AdminGame, AdminPerson, AdminVisitors, Emoji, FeedbackAsk, FeedbackSummary, StatsSummary, SystemReport, Testimonial, GameView, Moderation, MyGame, MyOrg, PendingName, Person, Post, RosterMode, ScreenMode, Session, SharedGame, StaffMember, GuestListEntry, Watcher, AskingToPlay, Theme, VoteDisplay } from "./wire";
+import type { AdminGame, AdminPerson, AdminVisitors, Emoji, FeedbackAsk, FeedbackSummary, FrontPage, FrontPageAdmin, StatsSummary, SystemReport, Testimonial, GameView, Moderation, MyGame, MyOrg, PendingName, Person, Post, RosterMode, ScreenMode, Session, SharedGame, StaffMember, GuestListEntry, Watcher, AskingToPlay, Theme, VoteDisplay } from "./wire";
 
 export type {
   AdminGame,
@@ -11,7 +11,10 @@ export type {
   AdminPerson,
   FeedbackAsk,
   FeedbackSummary,
+  FrontPage,
+  FrontPageAdmin,
   GameRecord,
+  SwapCounter,
   RecordKind,
   ServerHealth,
   StatsInsights,
@@ -399,6 +402,31 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       } catch {
         return [];
       }
+    },
+
+    /** The front page's counter strip and testimonials: only what the admin switched on. Nothing if they can't be loaded. */
+    async frontPage(): Promise<FrontPage> {
+      try {
+        const res = await fetchFn("/api/front-page");
+        if (res.ok) return (await res.json()) as FrontPage;
+      } catch {
+        // the page simply goes without
+      }
+      return { counter: null, testimonials: [] };
+    },
+
+    /** The front page's switches, with what each would show. */
+    async adminFrontPage(): Promise<FrontPageAdmin | "notFound"> {
+      const res = await fetchFn("/api/admin/front-page");
+      if (res.status === 404) return "notFound";
+      if (!res.ok) throw new Error(`loading the front page switches failed: ${res.status}`);
+      return (await res.json()) as FrontPageAdmin;
+    },
+
+    /** The admin switches the counter strip or the testimonials on the front page on or off. */
+    async adminSetFrontPage(name: "counter" | "testimonials", on: boolean): Promise<FrontPageAdmin | undefined> {
+      const res = await postJson("/api/admin/front-page", { name, on });
+      return res.ok ? ((await res.json()) as FrontPageAdmin) : undefined;
     },
 
     /** The admin puts a testimonial on the front page, or takes it down. */

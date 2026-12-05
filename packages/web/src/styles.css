@@ -3951,3 +3951,74 @@ kbd {
     order: -1;
   }
 }
+
+/* The front page's counter strip: real swaps played so far, once the admin switches it on. */
+.landing-counter ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 32px;
+  margin: 0;
+  padding: 12px 20px;
+  list-style: none;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+.landing-counter li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.landing-counter strong {
+  font-size: 1.6rem;
+  color: var(--brand);
+}
+
+/* One quote at a time, fading in as the next takes its turn. */
+.landing-testimonials {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+.landing-testimonials .testimonial {
+  width: 100%;
+  max-width: 40rem;
+  animation: quote-in 0.8s ease;
+}
+
+@keyframes quote-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-testimonials .testimonial {
+    animation: none;
+  }
+}
+
+.testimonial-dots {
+  display: flex;
+  gap: 10px;
+}
+
+.testimonial-dots button {
+  width: 12px;
+  height: 12px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.testimonial-dots button[aria-current="true"] {
+  background: var(--brand);
+}

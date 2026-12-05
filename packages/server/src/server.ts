@@ -40,6 +40,7 @@ import { createGameStore, type LoadedGame, type OrgTheme } from "./game-store.js
 import { createAuth, DEFAULT_LIMITS, logMailer, SESSION_LIFETIME_MS, type LinkLimits, type Mailer } from "./auth.js";
 import { cleanRef, createStats, isVisitor, VISITOR_DAYS, VISITOR_DOMAIN } from "./stats.js";
 import { createFeedback } from "./feedback.js";
+import { createFrontPage } from "./front-page.js";
 import { DEFAULT_QUOTA, watchQuota, type EmailQuota, type PushAlert } from "./email-quota.js";
 import {
   isThemeImage,
@@ -310,6 +311,7 @@ export function createServer({
   const mailer = quota.mailer;
   const stats = createStats(db, now);
   const said = createFeedback(db, now, stats.keyOf);
+  const frontPage = createFrontPage(db, now, stats, said);
 
   function clientIp(c: Context): string {
     if (trustProxy) {
@@ -526,8 +528,10 @@ export function createServer({
     return c.body(null, 204);
   });
 
-  /** Testimonials Jim chose for the front page: anyone may see them. */
-  app.get("/api/testimonials", (c) => c.json(said.testimonials()));
+  /** Testimonials Jim chose for the front page: anyone may see them, once he's switched them on. */
+  app.get("/api/testimonials", (c) => c.json(frontPage.shown().testimonials));
+  /** The front page's counter strip and testimonials: only what Jim has switched on. */
+  app.get("/api/front-page", (c) => c.json(frontPage.shown() satisfies Wire.FrontPage));
 
   /** An idea from anyone signed in, from the home screen. */
   app.post("/api/feedback/suggestions", async (c) => {
@@ -1144,7 +1148,7 @@ export function createServer({
   }
 
   // The admin pages' routes (admin-routes.ts); only for ADMIN_EMAILS, checked just above.
-  app.route("/", adminRoutes({ db, now, load: (id) => load(id)!, stats, said, health, signInEmailCap: linkLimits.perDay, photoBytes: () => photos.bytes(), deleteGame, visitorDays: visitors.lastDays, signals, baseUrl, store, themeImages, demoData: { preview: previewDemoData, remove: removeDemoData } }));
+  app.route("/", adminRoutes({ db, now, load: (id) => load(id)!, stats, said, frontPage, health, signInEmailCap: linkLimits.perDay, photoBytes: () => photos.bytes(), deleteGame, visitorDays: visitors.lastDays, signals, baseUrl, store, themeImages, demoData: { preview: previewDemoData, remove: removeDemoData } }));
 
   // Anything else under /api is a mistake, never a page of the app.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));

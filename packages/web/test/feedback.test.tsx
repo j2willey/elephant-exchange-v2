@@ -142,11 +142,40 @@ describe("Testimonials", () => {
     expect(item).toHaveTextContent(/may be quoted as “ann r\.”/i);
     await user.click(within(item).getByRole("button", { name: /put it on the website/i }));
     await within(item).findByRole("button", { name: /take it off the website/i });
+    expect(await admin.testimonials()).toEqual([]); // published, but testimonials aren't switched on yet
+    expect(item.closest("section")).toHaveTextContent(/testimonials are switched off/i);
+
+    openApp(admin, "/admin");
+    const switches = await screen.findByRole("region", { name: /front page/i });
+    expect(switches).toHaveTextContent(/1 quote approved/i);
+    await user.click(within(switches).getByRole("checkbox", { name: /show testimonials/i }));
+    await waitFor(() => expect(within(switches).getByRole("checkbox", { name: /show testimonials/i })).toBeChecked());
     expect(await admin.testimonials()).toEqual([{ quote: "Best party in years", name: "Ann R.", kind: "host", rating: 5 }]);
 
     openApp(browser(origin));
     const shown = await screen.findByRole("region", { name: /what people say/i });
     expect(shown).toHaveTextContent(/“best party in years”.*ann r\., host/i);
+  });
+
+  it("take turns on the front page, one at a time, with a dot to pick each", async () => {
+    const { host, guest, id, user, signedIn, origin } = await finishedParty();
+    await host.command(id, { type: "EndGame" });
+    await host.giveFeedback(id, { rating: 5, comment: "Best party in years", quoteOk: true, quoteName: "Ann R." });
+    await guest.giveFeedback(id, { thumbs: "up", comment: "So much fun", quoteOk: true, quoteName: "Gus" });
+    const admin = await signedIn("boss@example.org");
+    const said = await admin.adminFeedback();
+    for (const item of said === "notFound" ? [] : said.items) await admin.publishFeedback(item.id, true);
+    await admin.adminSetFrontPage("testimonials", true);
+
+    openApp(browser(origin));
+    const shown = await screen.findByRole("region", { name: /what people say/i });
+    expect(within(shown).getAllByRole("figure")).toHaveLength(1);
+    const first = within(shown).getByRole("figure").textContent;
+    expect(within(shown).getByRole("button", { name: /quote 1 of 2/i })).toHaveAttribute("aria-current", "true");
+    await user.click(within(shown).getByRole("button", { name: /quote 2 of 2/i }));
+    const second = within(shown).getByRole("figure").textContent;
+    expect(second).not.toBe(first);
+    expect([first, second].join(" ")).toMatch(/best party in years.*so much fun|so much fun.*best party in years/i);
   });
 
   it("aren't on the front page until one is published", async () => {

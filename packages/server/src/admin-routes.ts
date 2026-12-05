@@ -3,10 +3,11 @@ import { Hono } from "hono";
 import { phase, roster } from "@elephant/rules";
 import { gameHosts, games, organizations, sessions, signInLinks, users, type Db } from "./db.js";
 import type { createFeedback } from "./feedback.js";
+import type { createFrontPage } from "./front-page.js";
 import type { GameStore, LoadedGame } from "./game-store.js";
 import { parseBody } from "./http.js";
 import type { themeStore } from "./photos.js";
-import { excludeBody, publishBody } from "./schemas.js";
+import { excludeBody, frontPageSwitchBody, publishBody } from "./schemas.js";
 import { classify, OURS_HEADER, type SignalStore } from "./signals.js";
 import { isTestEmail, isVisitor, VISITOR_DOMAIN, type createStats } from "./stats.js";
 import { healthWarnings, type ServerHealth } from "./system.js";
@@ -24,6 +25,8 @@ export function adminRoutes(deps: {
   load: (id: string) => LoadedGame;
   stats: ReturnType<typeof createStats>;
   said: ReturnType<typeof createFeedback>;
+  /** The front page's counter strip and testimonials, and their on/off switches. */
+  frontPage: ReturnType<typeof createFrontPage>;
   /** This server's health, as the System page shows it. */
   health: () => ServerHealth;
   /** The day's cap on sign-in emails, and the bytes the Photos take, for the Stats page. */
@@ -45,7 +48,7 @@ export function adminRoutes(deps: {
     remove: () => Promise<{ games: number; visitors: number; photos: number; backup: string | null }>;
   };
 }) {
-  const { db, now, load, stats, said, health, signInEmailCap, photoBytes, deleteGame, visitorDays, signals, baseUrl, store, themeImages, demoData } = deps;
+  const { db, now, load, stats, said, frontPage, health, signInEmailCap, photoBytes, deleteGame, visitorDays, signals, baseUrl, store, themeImages, demoData } = deps;
   const routes = new Hono();
 
   /** Everyone who has signed in, newest first: when, whether a feedback email is OK, and what they've made. */
@@ -178,6 +181,20 @@ export function adminRoutes(deps: {
     if (!body.ok) return body.res;
     if (!said.setPublished(c.req.param("id"), body.data.published)) return c.json({ error: "Not something that may be quoted" }, 409);
     return c.body(null, 204);
+  });
+
+  /** The front page's switches, and what each would show. */
+  routes.get("/api/admin/front-page", (c) => {
+    c.header("Cache-Control", "no-store");
+    return c.json(frontPage.admin() satisfies Wire.FrontPageAdmin);
+  });
+
+  /** Switches the counter strip or the testimonials on the front page on or off. */
+  routes.post("/api/admin/front-page", async (c) => {
+    const body = await parseBody(c, frontPageSwitchBody);
+    if (!body.ok) return body.res;
+    frontPage.setOn(body.data.name, body.data.on);
+    return c.json(frontPage.admin() satisfies Wire.FrontPageAdmin);
   });
 
   /** Leaves a Game out of the statistics (Jim's trial runs), or puts it back. */
