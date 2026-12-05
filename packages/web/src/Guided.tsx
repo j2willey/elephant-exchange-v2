@@ -112,6 +112,24 @@ function Guided({ script }: { script: DemoScript }) {
 
   const next = useCallback(() => void go((r) => r.next()), [go]);
   const show = useCallback((k: number) => void go((r) => r.show(k)), [go]);
+  // Someone stepping by hand has taken over: autoplay stops, or it would carry on past where they meant to be.
+  const stepNext = useCallback(() => {
+    setAutoplay(false);
+    next();
+  }, [next]);
+  const stepTo = useCallback(
+    (k: number) => {
+      setAutoplay(false);
+      show(k);
+    },
+    [show],
+  );
+
+  // The frames load blank: "Setting up the swap…" stays over them until a Game's first step is ready to show.
+  const [shownFor, setShownFor] = useState<string | null>(null);
+  useEffect(() => {
+    if (ready && gameId) setShownFor(gameId);
+  }, [ready, gameId]);
 
   // Autoplay: each bubble stays its holdMs (about 60 ms a character, at least 3 s), then Next.
   useEffect(() => {
@@ -133,15 +151,15 @@ function Guided({ script }: { script: DemoScript }) {
       if (el?.tagName === "BUTTON" && e.key === " ") return;
       if (e.key === "ArrowRight" || e.key === " ") {
         e.preventDefault();
-        if (!last) next();
+        if (!last) stepNext();
       } else if (e.key === "ArrowLeft") {
         e.preventDefault();
-        if (step > 0) show(step - 1);
+        if (step > 0) stepTo(step - 1);
       }
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [next, show, step, last]);
+  }, [stepNext, stepTo, step, last]);
 
   // At the end of the swap, where to go from here.
   useEffect(() => {
@@ -162,16 +180,16 @@ function Guided({ script }: { script: DemoScript }) {
       </header>
 
       <nav className="guided-controls card" aria-label="Guided tour">
-        <button className="secondary" onClick={() => show(step - 1)} disabled={busy || step === 0}>
+        <button className="secondary" onClick={() => stepTo(step - 1)} disabled={busy || step === 0}>
           ◀ Back
         </button>
-        <button onClick={next} disabled={busy || last || broken !== null} aria-busy={busy}>
+        <button onClick={stepNext} disabled={busy || last || broken !== null} aria-busy={busy}>
           {busy ? <span className="guided-spinner" aria-label="Working" /> : null} Next ▶
         </button>
         <button className="secondary" onClick={() => setAutoplay((a) => !a)} disabled={last || broken !== null} aria-pressed={autoplay}>
           {autoplay ? "⏸ Pause" : "⏯ Autoplay"}
         </button>
-        <button className="secondary" onClick={() => show(0)} disabled={busy}>
+        <button className="secondary" onClick={() => stepTo(0)} disabled={busy}>
           ↺ Restart
         </button>
         <span className="guided-count" aria-live="polite">
@@ -188,7 +206,7 @@ function Guided({ script }: { script: DemoScript }) {
           )}
         </span>
         <label className="guided-jump">
-          <select aria-label="Go to step" value={step} disabled={busy} onChange={(e) => show(Number(e.target.value))}>
+          <select aria-label="Go to step" value={step} disabled={busy} onChange={(e) => stepTo(Number(e.target.value))}>
             {script.steps.map((s, i) => (
               <option key={s.id} value={i}>
                 {i + 1}. {s.chapter ? `${s.chapter}: ` : ""}
@@ -242,6 +260,11 @@ function Guided({ script }: { script: DemoScript }) {
               <>
                 <ScaledFrame key={`c-${gameId}`} width={LAPTOP_WIDTH} id={CONSOLE_FRAME} role="tabpanel" aria-labelledby="guided-tab-console" title="Host console" src={`/games/${gameId}`} hidden={tab !== "console"} />
                 <ScaledFrame key={`s-${gameId}`} width={TV_WIDTH} id="guided-screen" role="tabpanel" aria-labelledby="guided-tab-screen" title="Live scoreboard" src={`/games/${gameId}/screen`} hidden={tab !== "screen"} />
+                {shownFor !== gameId && !broken && (
+                  <div className="guided-loading guided-loading-over">
+                    <p className="muted">Setting up the swap…</p>
+                  </div>
+                )}
               </>
             ) : (
               <div className="scaled-frame guided-loading">
@@ -354,7 +377,7 @@ function BubbleLayer({ bubble, onConsole, names }: { bubble: Bubble; onConsole: 
 
     function place() {
       const stage = layer.current?.getBoundingClientRect();
-      const size = card.current ? { w: card.current.offsetWidth, h: card.current.offsetHeight } : { w: 320, h: 80 };
+      const measured = card.current ? { w: card.current.offsetWidth, h: card.current.offsetHeight } : { w: 320, h: 80 };
       if (!stage) return;
       const iframe = document.getElementById(CONSOLE_FRAME) as HTMLIFrameElement | null;
       const doc = onConsole ? iframe?.contentDocument : null;
@@ -369,7 +392,7 @@ function BubbleLayer({ bubble, onConsole, names }: { bubble: Bubble; onConsole: 
       if (!iframe || !el || el.getClientRects().length === 0) {
         if (bubble.target !== "center" && import.meta.env.DEV && doc?.readyState === "complete") console.warn(`Guided tour: ${bubble.target} isn't on the console`);
         setRing(null);
-        setSpot({ left: (stage.width - size.w) / 2, top: Math.max(16, (stage.height - size.h) / 2), side: null, arrow: 0 });
+        setSpot({ left: (stage.width - measured.w) / 2, top: Math.max(16, (stage.height - measured.h) / 2), side: null, arrow: 0 });
         return;
       }
       // Into view inside the frame, once per step, without scrolling the page around it.
@@ -386,6 +409,19 @@ function BubbleLayer({ bubble, onConsole, names }: { bubble: Bubble; onConsole: 
       const scale = iframe.offsetWidth > 0 ? frame.width / iframe.offsetWidth : 1;
       const toStage = (b: DOMRect): Box => ({ left: frame.left - stage.left + b.left * scale, top: frame.top - stage.top + b.top * scale, width: b.width * scale, height: b.height * scale });
       const box = toStage(r);
+      // A bubble asked for beside a wide target (a player's row) on a narrow screen: narrower, so it still fits beside
+      // it rather than dropping below and covering the rows under it. Never narrower than MIN_BUBBLE.
+      let size = measured;
+      const c = card.current;
+      if (c && (bubble.placement === "right" || bubble.placement === "left")) {
+        c.style.maxWidth = "";
+        size = { w: c.offsetWidth, h: c.offsetHeight };
+        const room = bubble.placement === "right" ? stage.width - (box.left + box.width) - GAP - MARGIN : box.left - GAP - MARGIN;
+        if (room < size.w && room >= MIN_BUBBLE) {
+          c.style.maxWidth = `${Math.floor(room)}px`;
+          size = { w: c.offsetWidth, h: c.offsetHeight };
+        }
+      }
       // The player who's up: their row and its 🎁 😈 buttons are what the viewer watches next, so the bubble keeps off it.
       const up = doc?.querySelector(".lc-players li.lc-up");
       const avoid = up && up.getClientRects().length > 0 ? [toStage(up.getBoundingClientRect())] : [];
@@ -425,6 +461,8 @@ function BubbleLayer({ bubble, onConsole, names }: { bubble: Bubble; onConsole: 
 
 const GAP = 14;
 const MARGIN = 8;
+/** The narrowest a bubble gets to fit beside its target, before it goes on another side. */
+const MIN_BUBBLE = 220;
 
 const overlaps = (a: Box, b: Box) => a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height;
 

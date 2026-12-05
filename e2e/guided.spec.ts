@@ -39,3 +39,33 @@ test("?autoplay starts the tour playing by itself, and Pause stops it", async ({
   await pause.click();
   await expect(page.getByRole("button", { name: /autoplay/i })).toBeVisible();
 });
+
+test("pressing Next while it plays itself pauses it, so it stops where they pressed", async ({ page }) => {
+  await page.goto("/guided/host-quick?autoplay");
+  const count = page.locator(".guided-count");
+  await expect(page.getByRole("button", { name: /pause/i })).toBeVisible({ timeout: 15_000 });
+  const next = page.getByRole("button", { name: /next/i });
+  await expect(next).toBeEnabled({ timeout: 15_000 });
+  await next.click();
+  await expect(page.getByRole("button", { name: /autoplay/i })).toHaveAttribute("aria-pressed", "false");
+  await expect(count).toContainText("2 / 10");
+  await page.waitForTimeout(6000); // longer than a bubble's hold: autoplay would have moved on by now
+  await expect(count).toContainText("2 / 10");
+});
+
+test.describe("on a smaller laptop", () => {
+  test.use({ viewport: { width: 1024, height: 768 } });
+
+  test("the quick tour says it's setting up rather than showing a blank console, and keeps a row's bubble beside it", async ({ page }) => {
+    await page.goto("/guided/host-quick");
+    await expect(page.getByText("Setting up the swap…")).toBeVisible();
+    await expect(page.locator(".guided-bubble")).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText("Setting up the swap…")).toBeHidden();
+
+    // Step 7 points at Ann's row: the bubble goes beside it, not below it over the other players.
+    await page.getByLabel("Go to step").selectOption("6");
+    const bubble = page.locator(".guided-bubble");
+    await expect(bubble).toContainText(/goes again/i, { timeout: 30_000 });
+    await expect(bubble).toHaveClass(/guided-bubble-right/, { timeout: 5_000 });
+  });
+});
