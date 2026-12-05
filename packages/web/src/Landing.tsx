@@ -500,6 +500,12 @@ export function Playbook() {
           play from their phone. They show up under <em>Asking to play</em> on your console, and one tap on{" "}
           <em>Add as Player</em> puts them in.
         </p>
+        <p id="from-home">
+          <strong>Someone joining from home?</strong> Send them the Game's link: they can follow along from wherever they
+          are, with every Gift, who holds it and the 💬 Chat. If they'd like to play too, have them send their gift ahead
+          and ask someone in the room to play for them: on their turn, that friend opens or steals for them, and you record
+          it as usual. Add "(from home)" to their name, with ✏️ beside it, so everyone knows who's playing from afar.
+        </p>
         <p>
           <strong>Recruit a Co-host or two.</strong> In a big group, a Co-host at your side can type in what each Gift is
           while you call the next name, and keep an eye on the Chat. Open 🛡 Co-hosts from your console, find them by name
