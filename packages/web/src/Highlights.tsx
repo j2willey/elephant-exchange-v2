@@ -76,6 +76,7 @@ function usePortrait() {
     if (!query) return;
     const follow = () => setPortrait(query.matches);
     query.addEventListener("change", follow);
+    follow(); // in case it turned between the first render and here
     return () => query.removeEventListener("change", follow);
   }, []);
   return portrait;
