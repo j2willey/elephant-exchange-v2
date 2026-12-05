@@ -12,6 +12,9 @@ services:
       BASE_URL: ${BASE_URL:-http://localhost:3000}
       # Who may use the admin page (/admin): comma-separated emails. Unset, nobody can.
       ADMIN_EMAILS: ${ADMIN_EMAILS:-}
+      # The marker our own tests and reviewers carry, so they're labelled Ours, not visitors. Unset, the server makes
+      # one and keeps it; the admin page shows it either way.
+      OURS_KEY: ${OURS_KEY:-}
     volumes:
       - data:/data
     # Time to finish requests and close the database before being killed.

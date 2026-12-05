@@ -143,8 +143,8 @@ describe("Visitors on the Stats page", () => {
     expect(within(section).getByText("Today", { selector: "dt" }).nextElementSibling).toHaveTextContent(/^2$/);
     const rows = within(within(section).getByRole("table")).getAllByRole("row");
     // The latest day: visitors, landed on the front page, the demo, a Game, elsewhere; opened the demo page, watched
-    // the tour, ran a demo game, from links, previews.
-    expect(rows[1]).toHaveTextContent(/2\s*1\s*1\s*0\s*0\s*1\s*0\s*0\s*1\s*1$/);
+    // the tour, ran a demo game, from links, previews, our own testing.
+    expect(rows[1]).toHaveTextContent(/2\s*1\s*1\s*0\s*0\s*1\s*0\s*0\s*1\s*1\s*0$/);
   });
 
   it("counts a visitor who taps through to the demo page from the front page as opening it, not as running a demo", async () => {

@@ -30,6 +30,8 @@ export interface VisitorDay {
   fromLinks: number;
   /** Link previews and crawlers (LinkedIn, Facebook, Slack, search engines, uptime checks): not visitors. */
   previews: number;
+  /** Page loads by our own tests and reviewers (signals.ts): not visitors either. */
+  ours: number;
 }
 
 /**
@@ -132,6 +134,11 @@ export function createVisitors(deps: { db: Db; now: () => Date }) {
     note(day, fingerprintOf(day, visit.ip, visit.userAgent), visit);
   }
 
+  /** A page load by our own tests or reviewers: counted apart, like link previews. */
+  function ours() {
+    add(dayOf(now()), "ours");
+  }
+
   /** The last `n` days, oldest first, one row a day (zeros on a day nobody came). */
   function lastDays(n: number): VisitorDay[] {
     const today = dayOf(now());
@@ -139,7 +146,7 @@ export function createVisitors(deps: { db: Db; now: () => Date }) {
     const rows = db
       .select({ day: dailyCounts.day, name: dailyCounts.name, count: dailyCounts.count })
       .from(dailyCounts)
-      .where(and(gte(dailyCounts.day, days[0]!), sql`(${dailyCounts.name} = 'previews' or ${dailyCounts.name} like 'visitors%')`))
+      .where(and(gte(dailyCounts.day, days[0]!), sql`(${dailyCounts.name} in ('previews', 'ours') or ${dailyCounts.name} like 'visitors%')`))
       .all();
     const count = (day: string, name: string) => rows.find((r) => r.day === day && r.name === name)?.count ?? 0;
     return days.map((day) => ({
@@ -154,6 +161,7 @@ export function createVisitors(deps: { db: Db; now: () => Date }) {
       ranDemo: count(day, "visitors:ranDemo"),
       fromLinks: count(day, "visitors:fromLinks"),
       previews: count(day, "previews"),
+      ours: count(day, "ours"),
     }));
   }
 
@@ -164,7 +172,7 @@ export function createVisitors(deps: { db: Db; now: () => Date }) {
     return db.delete(visitorDays).where(lt(visitorDays.day, today)).run().changes;
   }
 
-  return { arrived, told, lastDays, sweep };
+  return { arrived, told, ours, lastDays, sweep };
 }
 
 export type Visitors = ReturnType<typeof createVisitors>;

@@ -151,6 +151,18 @@ const email = z.string().trim().toLowerCase().pipe(z.email().max(254));
 export const linkRequest = z.object({ email, next: returnPath.optional(), feedbackOk: z.boolean().default(false), ref: z.string().max(64).optional() });
 /** What the browser says happened where the server sees no page load: it arrived with ?ref=, or moved to the demo. */
 export const visitBody = z.object({ ref: z.string().max(64).optional(), demo: z.boolean().optional() });
+/** A demo visitor's page, on what it saw since its last report (signals.ts): counts only. */
+const tally = z.number().int().min(0).max(100_000);
+export const signalsBody = z.object({
+  webdriver: z.boolean().optional(),
+  taps: tally,
+  mouseTaps: tally,
+  moves: tally,
+  keys: tally,
+  scrolls: tally,
+  quickTaps: tally,
+  seconds: tally,
+});
 export const excludeBody = z.object({ excluded: z.boolean() });
 /** The features the browser reports itself (the server sees the rest); anything else sent is refused. */
 export const featureBody = z.object({ feature: z.enum(["rosterPaste", "share"]) });

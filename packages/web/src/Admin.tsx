@@ -1,7 +1,7 @@
 import { STATS_TIME_ZONE } from "./days.js";
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router";
-import type { AdminGame, AdminPerson } from "./api.js";
+import type { AdminGame, AdminPerson, AdminVisitors } from "./api.js";
 import { useApi } from "./ApiContext.js";
 import { CommitLink } from "./System.js";
 
@@ -11,6 +11,14 @@ const isTestAccount = (email: string) => email.toLowerCase().endsWith("@example.
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { timeZone: STATS_TIME_ZONE, month: "short", day: "numeric", year: "numeric" }) : "—");
 const phaseWords = { setup: "Not started", playing: "In progress", finalRound: "Final Round", ended: "Finished" } as const;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+
+/** Who made a Game, in words: someone signed in, the smoke test, or a demo visitor as the server reads them. */
+const whoWords = { person: "Signed in", test: "Test", human: "Human", automated: "Automated", ours: "Ours", unsure: "Not sure" } as const;
+type Who = AdminGame["who"];
+/** Demo visitors' labels, in the order they're counted. */
+const visitorKinds = ["human", "automated", "ours", "unsure"] as const;
+const shortVisitor = (email: string) => email.replace(/@visitors\.invalid$/, "");
+const onPage = (seconds: number) => (seconds < 90 ? `${seconds} s` : `${Math.round(seconds / 60)} min`);
 
 /**
  * For the app's admins (ADMIN_EMAILS) only: who has signed in and what they've made, every Game, and deleting a
@@ -25,15 +33,24 @@ export function AdminPage() {
   const [people, setPeople] = useState<AdminPerson[] | "loading" | "notFound">("loading");
   const [games, setGames] = useState<AdminGame[]>([]);
   const [showTests, setShowTests] = useState(false);
+  /** Only the Games (and demo visitors) of this kind; "all" for every one. */
+  const [only, setOnly] = useState<Who | "all">("all");
+  const [visitors, setVisitors] = useState<AdminVisitors | null>(null);
   const [deleting, setDeleting] = useState<AdminGame | "test data" | DemoData | null>(null);
   const [done, setDone] = useState<string | null>(null);
 
   /** The commit the server is running; undefined until known. */
   const [commit, setCommit] = useState<string | null | undefined>(undefined);
   const reload = useCallback(async () => {
-    const [p, g, system] = await Promise.all([api.adminPeople(), api.adminGames(), api.adminSystem().catch(() => "notFound" as const)]);
+    const [p, g, v, system] = await Promise.all([
+      api.adminPeople(),
+      api.adminGames(),
+      api.adminVisitors().catch(() => "notFound" as const),
+      api.adminSystem().catch(() => "notFound" as const),
+    ]);
     setPeople(p);
     setGames(g === "notFound" ? [] : g);
+    setVisitors(v === "notFound" ? null : v);
     setCommit(system === "notFound" ? undefined : (system.servers[0]?.commit ?? null));
   }, [api]);
 
@@ -52,7 +69,8 @@ export function AdminPage() {
   }
 
   const shownPeople = showTests ? people : people.filter((p) => !isTestAccount(p.email));
-  const shownGames = showTests ? games : games.filter((g) => !isTestAccount(g.host));
+  const shownGames = (showTests ? games : games.filter((g) => !isTestAccount(g.host))).filter((g) => only === "all" || g.who === only);
+  const shownVisitors = (visitors?.visitors ?? []).filter((v) => only === "all" || v.kind === only);
   const okToAsk = people.filter((p) => p.feedbackOk && !isTestAccount(p.email));
 
   async function confirmDelete() {
@@ -99,6 +117,18 @@ export function AdminPage() {
         <label className="check">
           <input type="checkbox" checked={showTests} onChange={(e) => setShowTests(e.target.checked)} />
           Show test accounts (@example.com)
+        </label>
+        <label className="inline">
+          Show{" "}
+          <select aria-label="Show games by" value={only} onChange={(e) => setOnly(e.target.value as Who | "all")}>
+            <option value="all">Everyone's games</option>
+            <option value="person">People who signed in</option>
+            <option value="human">Demo visitors: human</option>
+            <option value="automated">Demo visitors: automated</option>
+            <option value="ours">Demo visitors: ours</option>
+            <option value="unsure">Demo visitors: not sure</option>
+            {showTests && <option value="test">Test accounts</option>}
+          </select>
         </label>
         {done && (
           <p role="status" className="muted">
@@ -165,6 +195,69 @@ export function AdminPage() {
         </div>
       </section>
 
+      {visitors && (
+        <section className="card" aria-label="Demo visitors">
+          <h2>Demo visitors</h2>
+          <p className="muted hint">
+            People trying the demo without signing in, each counted once however many demo games they make, over the
+            last 7 days (their stand-in accounts go after that). Each is labelled by how
+            their browser behaved: <strong>Human</strong> taps, scrolls and pauses like a person; <strong>Automated</strong>{" "}
+            names itself as a headless or WebDriver browser, clicks without moving the mouse, or taps faster than anyone
+            can read; <strong>Ours</strong> came with our marker (below); <strong>Not sure</strong> did too little to
+            tell, or came before these labels. A rough guide, not proof: hover a label for why.
+          </p>
+          <p>
+            {plural(visitors.visitors.length, "demo visitor")}:{" "}
+            {visitorKinds.map((k) => `${visitors.visitors.filter((v) => v.kind === k).length} ${whoWords[k].toLowerCase()}`).join(" · ")}
+          </p>
+          {shownVisitors.length > 0 && (
+            <div className="table-scroll">
+              <table aria-label="Demo visitors">
+                <thead>
+                  <tr>
+                    <th>Visitor</th>
+                    <th>Who</th>
+                    <th>Why</th>
+                    <th>First seen</th>
+                    <th>Demo games</th>
+                    <th>Taps</th>
+                    <th>On the page</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {shownVisitors.map((v) => (
+                    <tr key={v.email}>
+                      <td>{shortVisitor(v.email)}</td>
+                      <td>
+                        <span className={`who who-${v.kind}`}>{whoWords[v.kind]}</span>
+                      </td>
+                      <td>{v.why}</td>
+                      <td>{day(v.firstSeen)}</td>
+                      <td>{v.games}</td>
+                      <td>{v.taps}</td>
+                      <td>{onPage(v.seconds)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          <details>
+            <summary>Mark our own testing as ours</summary>
+            <p className="muted hint">
+              Open this link once in any browser we test or review with (a phone, a laptop, a reviewer's browser): for a
+              year, its visits don't count as visitors and its demo games show as Ours. Adding <code>?ours=off</code> to
+              any address undoes it. Keep it to ourselves: anyone with it would be counted as us.
+            </p>
+            <p className="select-all">{visitors.oursLink}</p>
+            <p className="muted hint">
+              Test scripts send a header instead: <code className="select-all">{`${visitors.oursHeader}: ${visitors.oursKey}`}</code> (the smoke
+              test does when SMOKE_OURS_KEY is set to the key).
+            </p>
+          </details>
+        </section>
+      )}
+
       <section className="card">
         <h2>Games</h2>
         <div className="table-scroll">
@@ -173,6 +266,7 @@ export function AdminPage() {
               <tr>
                 <th>Game</th>
                 <th>Host</th>
+                <th>Who</th>
                 <th>Created</th>
                 <th>Players</th>
                 <th>State</th>
@@ -189,6 +283,11 @@ export function AdminPage() {
                     {g.demo && <span className="badge">Demo</span>}
                   </td>
                   <td>{g.host}</td>
+                  <td>
+                    <span className={`who who-${g.who}`} title={g.why || undefined}>
+                      {whoWords[g.who]}
+                    </span>
+                  </td>
                   <td>{day(g.createdAt)}</td>
                   <td>{g.players}</td>
                   <td>{phaseWords[g.phase]}</td>

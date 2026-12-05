@@ -57,7 +57,8 @@ export function Visitors({ days }: { days: VisitorDay[] }) {
       <p className="muted hint">
         Different visitors a day, each counted once however many pages they open, without a cookie or anything that
         identifies them (so someone who comes back tomorrow counts again). Your own visits as admin don't count. Link
-        previews (LinkedIn, Facebook, Slack…) and search engines are counted apart. Days run midnight to midnight
+        previews (LinkedIn, Facebook, Slack…), search engines and headless test browsers are counted apart, and so are
+        our own tests and reviewers carrying our marker (see Demo visitors on the admin page). Days run midnight to midnight
         Pacific time. Where each visitor first landed, then what they did that day on any page: opened the demo page
         (Try a demo, which makes nothing until they choose), watched the guided tour, ran a demo game of their own, came
         from one of your ?ref= links. The tour and demo games each make a Demo Game on the admin page; a visitor who
@@ -91,6 +92,10 @@ export function Visitors({ days }: { days: VisitorDay[] }) {
         <div>
           <dt>Link previews</dt>
           <dd>{days.reduce((n, d) => n + d.previews, 0)}</dd>
+        </div>
+        <div>
+          <dt>Our own testing</dt>
+          <dd>{days.reduce((n, d) => n + d.ours, 0)}</dd>
         </div>
       </dl>
 
@@ -167,6 +172,7 @@ export function Visitors({ days }: { days: VisitorDay[] }) {
               <th>Ran a demo game</th>
               <th>From your links</th>
               <th>Link previews</th>
+              <th>Our own testing (page loads)</th>
             </tr>
           </thead>
           <tbody>
@@ -183,6 +189,7 @@ export function Visitors({ days }: { days: VisitorDay[] }) {
                 <td>{d.ranDemo}</td>
                 <td>{d.fromLinks}</td>
                 <td>{d.previews}</td>
+                <td>{d.ours}</td>
               </tr>
             ))}
           </tbody>

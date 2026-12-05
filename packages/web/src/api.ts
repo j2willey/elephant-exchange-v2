@@ -1,9 +1,13 @@
+import { reportSignals } from "./signals.js";
 import type { Command, GameOptions, GameSettings, Phase, RuleErrorCode } from "@elephant/rules";
 import { io } from "socket.io-client";
-import type { AdminGame, AdminPerson, Emoji, FeedbackAsk, FeedbackSummary, StatsSummary, SystemReport, Testimonial, GameView, Moderation, MyGame, MyOrg, PendingName, Person, Post, RosterMode, ScreenMode, Session, SharedGame, StaffMember, GuestListEntry, Watcher, AskingToPlay, Theme, VoteDisplay } from "./wire";
+import type { AdminGame, AdminPerson, AdminVisitors, Emoji, FeedbackAsk, FeedbackSummary, StatsSummary, SystemReport, Testimonial, GameView, Moderation, MyGame, MyOrg, PendingName, Person, Post, RosterMode, ScreenMode, Session, SharedGame, StaffMember, GuestListEntry, Watcher, AskingToPlay, Theme, VoteDisplay } from "./wire";
 
 export type {
   AdminGame,
+  AdminVisitor,
+  AdminVisitors,
+  VisitorKind,
   AdminPerson,
   FeedbackAsk,
   FeedbackSummary,
@@ -227,6 +231,12 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }),
     });
 
+  /** A demo visitor: from now on, the page reports how it's being used (signals.ts). */
+  const reportVisitorSignals = () =>
+    reportSignals((report) => {
+      void fetchFn("/api/stats/signals", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(report) }).catch(() => {});
+    });
+
   const sendJson = (method: string, path: string, body: unknown) =>
     fetchFn(path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
 
@@ -267,7 +277,9 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       const res = await fetchFn("/api/session");
       if (res.status === 401) return undefined;
       if (!res.ok) throw new Error(`session check failed: ${res.status}`);
-      return (await res.json()) as Session;
+      const session = (await res.json()) as Session;
+      if (session.visitor) reportVisitorSignals();
+      return session;
     },
 
     /** The signed-in person has read and considered Jim's tip note: New Game stops showing it, on every device. */
@@ -366,6 +378,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       const res = await postJson("/api/demo/visitor");
       if (res.status === 503) throw new ServerBusy();
       if (!res.ok) throw new Error(`starting the demo failed: ${res.status}`);
+      reportVisitorSignals();
     },
 
     /** A message to Jim from the contact form; `website` is the field only bots fill in. */
@@ -426,6 +439,14 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       if (res.status === 404) return "notFound";
       if (!res.ok) throw new Error(`listing games failed: ${res.status}`);
       return (await res.json()) as AdminGame[];
+    },
+
+    /** The demo visitors, each labelled human, automated, ours or not sure, and our own marker. */
+    async adminVisitors(): Promise<AdminVisitors | "notFound"> {
+      const res = await fetchFn("/api/admin/visitors");
+      if (res.status === 404) return "notFound";
+      if (!res.ok) throw new Error(`listing visitors failed: ${res.status}`);
+      return (await res.json()) as AdminVisitors;
     },
 
     async adminDeleteGame(id: string): Promise<boolean> {

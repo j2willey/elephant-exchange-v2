@@ -9,6 +9,7 @@
 import type { GameOptions, Phase } from "@elephant/rules";
 import type { JSONParsed } from "hono/utils/types";
 import type { Role } from "./access.js";
+import type { VisitorKind } from "./signals.js";
 import type { FeedbackSummary as FeedbackSummaryRow, Testimonial as TestimonialRow } from "./feedback.js";
 import type { Feed } from "./feed.js";
 import type { LoadedGame } from "./game-store.js";
@@ -179,9 +180,42 @@ export interface AdminGame {
   name: string;
   demo: boolean;
   host: string;
+  /**
+   * Who made it: someone signed in, the smoke test (@example.com), or a demo visitor as signals.ts sees them
+   * (a person, automated, our own tests and reviewers, or not sure).
+   */
+  who: "person" | "test" | VisitorKind;
+  /** Why a demo visitor got their label, in a few words; "" for anyone else. */
+  why: string;
   phase: Phase;
   players: number;
   createdAt: string;
+}
+
+/** One demo visitor (a stand-in account, kept VISITOR_DAYS), labelled by signals.ts. */
+export type { VisitorKind };
+
+export interface AdminVisitor {
+  email: string;
+  kind: VisitorKind;
+  why: string;
+  firstSeen: string;
+  /** Demo Games they have now (each expires DEMO_GAME_HOURS after its last move). */
+  games: number;
+  taps: number;
+  scrolls: number;
+  /** Seconds their page was on screen. */
+  seconds: number;
+}
+
+/** The demo visitors, and how our own tests and reviewers mark themselves as ours. */
+export interface AdminVisitors {
+  visitors: AdminVisitor[];
+  /** Open once in a browser to mark it as ours for a year (?ours=off undoes it). */
+  oursLink: string;
+  /** Or send this header with the key on every request (Playwright: extraHTTPHeaders). */
+  oursHeader: string;
+  oursKey: string;
 }
 
 /** How one server is doing, with what's wrong in words; for the admin's System page. */

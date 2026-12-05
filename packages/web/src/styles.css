@@ -1539,6 +1539,33 @@ label.check input {
 
 .select-all {
   user-select: all;
+  overflow-wrap: anywhere;
+}
+
+/* Who made a Game, on the admin page: a demo visitor's label stands out by its color and its word. */
+.who {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  white-space: nowrap;
+  border: 1px solid currentColor;
+}
+.who-human {
+  color: #1e7a3c;
+}
+.who-automated {
+  color: #b3261e;
+}
+.who-ours {
+  color: #3b5bb5;
+}
+.who-unsure,
+.who-test,
+.who-person {
+  color: inherit;
+  opacity: 0.75;
 }
 
 /* "Host console", above the Game's name. */
