@@ -5,6 +5,9 @@
 export type {
   AdminGame,
   AdminPerson,
+  AdminVisitor,
+  AdminVisitors,
+  VisitorKind,
   Emoji,
   FeedbackAsk,
   FeedbackSummary,

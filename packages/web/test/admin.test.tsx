@@ -81,6 +81,34 @@ describe("The admin page", () => {
   });
 });
 
+describe("Telling demo visitors apart", () => {
+  it("labels who made each Game, lists the demo visitors once each, filters by label, and shows our marker", async () => {
+    const { me, origin, user } = await withPeople();
+    const visitor = browser(origin);
+    await visitor.startVisitor();
+    const demo = { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3, rosterMode: "self" as const, turnSeconds: 60 };
+    await visitor.createGame({ name: "Visitor's demo", demo: true, options: demo });
+    await visitor.createGame({ name: "Visitor's second demo", demo: true, options: demo });
+    openApp(me, "/admin");
+    await screen.findByRole("table", { name: /games/i });
+
+    const row = (name: string) => gameRows().find((r) => within(r).getAllByRole("cell")[0]!.textContent!.startsWith(name));
+    expect(row("Ann's party")).toHaveTextContent(/signed in/i);
+    expect(row("Visitor's demo")).toHaveTextContent(/not sure|automated|human/i);
+
+    const section = await screen.findByRole("region", { name: /demo visitors/i });
+    expect(section).toHaveTextContent(/1 demo visitor:/);
+    expect(within(section).getAllByRole("row")).toHaveLength(2); // the header and one visitor, for two demo Games
+    expect(within(section).getByText(/^http:\/\/app\.test\/\?ours=/)).toBeInTheDocument();
+
+    await user.selectOptions(screen.getByRole("combobox", { name: /show games by/i }), "person");
+    expect(row("Ann's party")).toBeDefined();
+    expect(row("Visitor's demo")).toBeUndefined();
+    await user.selectOptions(screen.getByRole("combobox", { name: /show games by/i }), "ours");
+    expect(gameRows()).toHaveLength(0);
+  });
+});
+
 describe("Deleting demo data", () => {
   it("says how much first, then deletes the visitors' demos and keeps the real Games", async () => {
     const { me, origin, user } = await withPeople();

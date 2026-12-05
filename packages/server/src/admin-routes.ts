@@ -7,7 +7,8 @@ import type { GameStore, LoadedGame } from "./game-store.js";
 import { parseBody } from "./http.js";
 import type { themeStore } from "./photos.js";
 import { excludeBody, publishBody } from "./schemas.js";
-import { isVisitor, type createStats } from "./stats.js";
+import { classify, OURS_HEADER, type SignalStore } from "./signals.js";
+import { isTestEmail, isVisitor, VISITOR_DOMAIN, type createStats } from "./stats.js";
 import { healthWarnings, type ServerHealth } from "./system.js";
 import type { VisitorDay } from "./visitors.js";
 import type * as Wire from "./wire.js";
@@ -32,6 +33,10 @@ export function adminRoutes(deps: {
   deleteGame: (id: string) => void;
   /** The last `n` days' unique visitors (visitors.ts). */
   visitorDays: (n: number) => VisitorDay[];
+  /** Demo visitors' signals, and our own marker (signals.ts). */
+  signals: SignalStore;
+  /** Where people open the app, for the marker link. */
+  baseUrl: string;
   store: Pick<GameStore, "clear">;
   themeImages: ReturnType<typeof themeStore>;
   /** Demo visitors' accounts and demo Games (server.ts): what Delete demo data would delete, and deleting it after a backup. */
@@ -40,7 +45,7 @@ export function adminRoutes(deps: {
     remove: () => Promise<{ games: number; visitors: number; photos: number; backup: string | null }>;
   };
 }) {
-  const { db, now, load, stats, said, health, signInEmailCap, photoBytes, deleteGame, visitorDays, store, themeImages, demoData } = deps;
+  const { db, now, load, stats, said, health, signInEmailCap, photoBytes, deleteGame, visitorDays, signals, baseUrl, store, themeImages, demoData } = deps;
   const routes = new Hono();
 
   /** Everyone who has signed in, newest first: when, whether a feedback email is OK, and what they've made. */
@@ -69,7 +74,19 @@ export function adminRoutes(deps: {
     );
   });
 
-  /** Every Game, newest first, with its Host and how far along it is. */
+  /** Each demo visitor's demo Games, by email. */
+  function demoGamesOf(): Map<string, number> {
+    const rows = db
+      .select({ email: gameHosts.email, n: count() })
+      .from(gameHosts)
+      .innerJoin(games, eq(games.id, gameHosts.gameId))
+      .where(and(eq(gameHosts.role, "host"), eq(games.demo, true), like(gameHosts.email, `%@${VISITOR_DOMAIN}`)))
+      .groupBy(gameHosts.email)
+      .all();
+    return new Map(rows.map((r) => [r.email, r.n]));
+  }
+
+  /** Every Game, newest first, with its Host, who they seem to be, and how far along it is. */
   routes.get("/api/admin/games", (c) => {
     const rows = db
       .select({ id: games.id, demo: games.demo, createdAt: games.createdAt, host: gameHosts.email })
@@ -77,6 +94,17 @@ export function adminRoutes(deps: {
       .leftJoin(gameHosts, and(eq(gameHosts.gameId, games.id), eq(gameHosts.role, "host")))
       .orderBy(desc(games.createdAt), desc(sql`${games}.rowid`))
       .all();
+    const visitorEmails = [...new Set(rows.flatMap((r) => (r.host && isVisitor(r.host) ? [r.host] : [])))];
+    const signalsOf = signals.of(visitorEmails);
+    const demoGames = demoGamesOf();
+    const at = now();
+    const whoOf = (host: string): { who: Wire.AdminGame["who"]; why: string } => {
+      if (isVisitor(host)) {
+        const { kind, why } = classify(signalsOf.get(host), demoGames.get(host) ?? 0, at);
+        return { who: kind, why };
+      }
+      return { who: !host || isTestEmail(host) ? "test" : "person", why: "" };
+    };
     return c.json(
       rows.map((r) => {
         const game = load(r.id)!;
@@ -85,12 +113,42 @@ export function adminRoutes(deps: {
           name: game.name,
           demo: r.demo,
           host: r.host ?? "",
+          ...whoOf(r.host ?? ""),
           phase: phase(game.state),
           players: roster(game.state).length,
           createdAt: r.createdAt.toISOString(),
         } satisfies Wire.AdminGame;
       }),
     );
+  });
+
+  /**
+   * Every demo visitor (stand-in accounts, kept VISITOR_DAYS), newest first, each labelled a person, automated, ours
+   * or not sure (signals.ts); and the marker that makes a browser or a test ours.
+   */
+  routes.get("/api/admin/visitors", (c) => {
+    const rows = db.select({ email: users.email, createdAt: users.createdAt }).from(users).where(like(users.email, `%@${VISITOR_DOMAIN}`)).orderBy(desc(users.createdAt), desc(sql`${users}.rowid`)).all();
+    const signalsOf = signals.of(rows.map((r) => r.email));
+    const demoGames = demoGamesOf();
+    const at = now();
+    return c.json({
+      visitors: rows.map((r) => {
+        const s = signalsOf.get(r.email);
+        const games = demoGames.get(r.email) ?? 0;
+        return {
+          email: r.email,
+          ...(({ kind, why }) => ({ kind, why }))(classify(s, games, at)),
+          firstSeen: r.createdAt.toISOString(),
+          games,
+          taps: s?.taps ?? 0,
+          scrolls: s?.scrolls ?? 0,
+          seconds: s?.seconds ?? 0,
+        };
+      }),
+      oursLink: `${baseUrl}/?ours=${encodeURIComponent(signals.oursKey)}`,
+      oursHeader: OURS_HEADER,
+      oursKey: signals.oursKey,
+    } satisfies Wire.AdminVisitors);
   });
 
   /** The usage statistics (ADR-0005), brought up to date first. */

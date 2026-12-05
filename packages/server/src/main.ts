@@ -47,6 +47,8 @@ const server = createServer({
     ...(env["EMAIL_ALERT_MONTHLY"] ? { alertMonthly: parseThreshold(env["EMAIL_ALERT_MONTHLY"]) } : {}),
   },
   // Those alerts also go to a phone through ntfy, if a topic address is set (such as https://ntfy.sh/<a name nobody would guess>).
+  // The marker our own tests and reviewers carry (signals.ts). Unset, the server makes one; the admin page shows it.
+  ...(env["OURS_KEY"] ? { oursKey: env["OURS_KEY"] } : {}),
   ...(env["ALERT_NTFY_URL"] ? { alertPush: ntfyPush(env["ALERT_NTFY_URL"]) } : {}),
 });
 const { port, close } = await server.listen(Number(env["PORT"] ?? 3001));

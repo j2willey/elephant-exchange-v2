@@ -421,6 +421,33 @@ export const visitorsSeen = sqliteTable(
   (t) => [primaryKey({ columns: [t.day, t.fingerprint] })],
 );
 
+/**
+ * What a demo visitor's browser did, so the admin page can tell a person trying the demo from a test script, a bot
+ * or our own reviewers (signals.ts). Counts only, nothing about what they typed. Kept as long as the stand-in
+ * account (VISITOR_DAYS) and deleted with it.
+ */
+export const visitorSignals = sqliteTable("visitor_signals", {
+  email: text("email").primaryKey(),
+  /** Came with our own marker (signals.ts, OURS): our tests and reviewers, not a visitor. */
+  ours: integer("ours", { mode: "boolean" }).notNull().default(false),
+  /** Why the browser looks automated by its own say-so (a headless browser, the WebDriver flag), or null. */
+  automation: text("automation"),
+  /** Taps or clicks; of those, clicks with a mouse; mouse movements (sampled); key presses; scrolls. */
+  taps: integer("taps").notNull().default(0),
+  mouseTaps: integer("mouse_taps").notNull().default(0),
+  moves: integer("moves").notNull().default(0),
+  keys: integer("keys").notNull().default(0),
+  scrolls: integer("scrolls").notNull().default(0),
+  /** Taps that came less than QUICK_TAP_MS after the one before: a script's pace, not a person's. */
+  quickTaps: integer("quick_taps").notNull().default(0),
+  /** Seconds the page was on screen. */
+  seconds: integer("seconds").notNull().default(0),
+  /** How many reports the browser sent: none means it never ran the app's script (or left at once). */
+  reports: integer("reports").notNull().default(0),
+  createdAt: integer("created_at", { mode: "timestamp_ms" }).notNull(),
+  updatedAt: integer("updated_at", { mode: "timestamp_ms" }).notNull(),
+});
+
 /** One row per person who ever signed in, as a keyed hash of their email; never their address. */
 export const peopleStats = sqliteTable("people_stats", {
   personKey: text("person_key").primaryKey(),

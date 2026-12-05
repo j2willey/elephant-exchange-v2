@@ -17,6 +17,10 @@ if (!local && process.env["SMOKE_ALLOW_EMAIL"] !== "1") {
   );
 }
 
+// Our own marker (the admin page's Demo visitors section shows the key): with it, every request says it's our test,
+// so the live site's statistics leave it out and its demo games show as Ours. Set SMOKE_OURS_KEY to use it.
+const oursKey = process.env["SMOKE_OURS_KEY"];
+
 export default defineConfig({
   testDir: "e2e",
   timeout: 60_000,
@@ -25,6 +29,7 @@ export default defineConfig({
   use: {
     baseURL,
     trace: "retain-on-failure",
+    ...(oursKey ? { extraHTTPHeaders: { "x-elephant-ours": oursKey } } : {}),
   },
   // Phone-sized: it's a phone-first app. Guests bring both kinds of phone, so every test runs in Chrome on Android
   // and in Safari on an iPhone (Playwright's WebKit, the engine every iPhone browser uses).

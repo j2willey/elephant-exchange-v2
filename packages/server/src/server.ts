@@ -28,6 +28,7 @@ import { createAccess, DEMO_ACTOR, DEMO_DRAWS_HEADER, SESSION_COOKIE } from "./a
 import { createFeed } from "./feed.js";
 import { createGameLifecycle } from "./games.js";
 import { createVisitors } from "./visitors.js";
+import { createSignals, OURS_COOKIE, OURS_HEADER } from "./signals.js";
 import { adminRoutes } from "./admin-routes.js";
 import { createPeople } from "./people.js";
 import { peopleRoutes } from "./people-routes.js";
@@ -60,6 +61,7 @@ import {
   linkRedemption,
   linkRequest,
   visitBody,
+  signalsBody,
   featureBody,
   answerBody,
   suggestionBody,
@@ -143,6 +145,11 @@ export interface ServerOptions {
   emailQuota?: Partial<EmailQuota>;
   /** Also sends those alerts somewhere else, such as a phone (ntfyPush). */
   alertPush?: PushAlert;
+  /**
+   * The marker our own tests and reviewers carry, so their visits are labelled Ours (signals.ts). Left out, one is
+   * made and kept in the database; the admin page shows it either way.
+   */
+  oursKey?: string;
 }
 
 /** The header every API answer carries naming the web app's current build. */
@@ -282,6 +289,7 @@ export function createServer({
   overload = {},
   emailQuota = {},
   alertPush,
+  oursKey,
 }: ServerOptions) {
   if (!/^[a-z0-9]{1,8}$/.test(serverTag)) throw new Error(`serverTag must be 1–8 lowercase letters or digits, not "${serverTag}"`);
   const db = openDb(dbPath);
@@ -379,6 +387,10 @@ export function createServer({
   const deleteGame = (id: string) => lifecycle.remove(id);
   /** Unique visitors to the site, counted without tracking anyone (visitors.ts). */
   const visitors = createVisitors({ db, now });
+  /** Telling people trying the demo from scripts, bots and our own testing (signals.ts). */
+  const signals = createSignals({ db, now, oursKey });
+  /** Whether this request comes from our own tests or reviewers. */
+  const isOurs = (c: Context) => signals.isOurs({ header: c.req.header(OURS_HEADER), cookie: getCookie(c, OURS_COOKIE) });
   /** After any change to a Game's Posts or Reactions: every screen watching asks for the Feed again. */
   const postsChanged = (id: string) => feed.changed(id);
 
@@ -541,7 +553,11 @@ export function createServer({
   const visitorsFrom = new Map<string, number[]>();
   app.post("/api/demo/visitor", (c) => {
     const email = signedInAs(c);
-    if (email) return c.json({ email, visitor: isVisitor(email) });
+    const ours = isOurs(c);
+    if (email) {
+      if (ours && isVisitor(email)) signals.markOurs(email);
+      return c.json({ email, visitor: isVisitor(email) });
+    }
     if (tooBusy()) return c.json({ error: "busy" }, 503);
     const ip = clientIp(c);
     const hourAgo = now().getTime() - 60 * 60_000;
@@ -556,7 +572,9 @@ export function createServer({
       path: "/",
       maxAge: VISITOR_DAYS * 24 * 60 * 60,
     });
-    stats.countToday("demoVisitors");
+    signals.started(visitor.email, { ours, userAgent: c.req.header("user-agent") ?? "" });
+    // Our own tests and reviewers aren't demo visitors.
+    if (!ours) stats.countToday("demoVisitors");
     return c.json({ email: visitor.email, visitor: true });
   });
 
@@ -593,8 +611,20 @@ export function createServer({
   app.post("/api/stats/visit", async (c) => {
     const body = await parseBody(c, visitBody);
     if (!body.ok) return body.res;
-    if (!isAdmin(signedInAs(c)))
+    if (!isAdmin(signedInAs(c)) && !isOurs(c))
       visitors.told({ ip: clientIp(c), userAgent: c.req.header("user-agent") ?? "", demo: body.data.demo, ref: cleanRef(body.data.ref) ?? undefined });
+    return c.body(null, 204);
+  });
+
+  /**
+   * A demo visitor's page, on how it's being used (signals.ts): taps, mouse movement, scrolls and their pace, and
+   * whether the browser is driven by WebDriver. Counts only; anyone else's page has nothing to report.
+   */
+  app.post("/api/stats/signals", async (c) => {
+    const body = await parseBody(c, signalsBody);
+    if (!body.ok) return body.res;
+    const email = signedInAs(c);
+    if (isVisitor(email)) signals.report(email!, body.data, { ours: isOurs(c), userAgent: c.req.header("user-agent") ?? "" });
     return c.body(null, 204);
   });
 
@@ -704,7 +734,9 @@ export function createServer({
     stats.gameCreated(id, { choice: start ?? null, looked, options });
     if (body.data.later) stats.noteFeature(id, "later");
     // A durable count, so deleting demo Games never changes it (ADR-0005).
-    if (body.data.demo && body.data.demoStart) {
+    const ours = isOurs(c);
+    if (ours && isVisitor(email)) signals.markOurs(email);
+    if (body.data.demo && body.data.demoStart && !ours) {
       stats.countToday(`demosStarted:${body.data.demoStart}`);
       // And who: the visitors who watched the guided tour or ran a demo Game today, beside those who opened the demo page.
       if (!isAdmin(email)) visitors.told({ ip: clientIp(c), userAgent: c.req.header("user-agent") ?? "", started: body.data.demoStart });
@@ -1112,7 +1144,7 @@ export function createServer({
   }
 
   // The admin pages' routes (admin-routes.ts); only for ADMIN_EMAILS, checked just above.
-  app.route("/", adminRoutes({ db, now, load: (id) => load(id)!, stats, said, health, signInEmailCap: linkLimits.perDay, photoBytes: () => photos.bytes(), deleteGame, visitorDays: visitors.lastDays, store, themeImages, demoData: { preview: previewDemoData, remove: removeDemoData } }));
+  app.route("/", adminRoutes({ db, now, load: (id) => load(id)!, stats, said, health, signInEmailCap: linkLimits.perDay, photoBytes: () => photos.bytes(), deleteGame, visitorDays: visitors.lastDays, signals, baseUrl, store, themeImages, demoData: { preview: previewDemoData, remove: removeDemoData } }));
 
   // Anything else under /api is a mistake, never a page of the app.
   app.all("/api/*", (c) => c.json({ error: "Not found" }, 404));
@@ -1132,8 +1164,19 @@ export function createServer({
     const page = readFileSync(join(webRoot, "index.html"), "utf8");
     app.get("*", (c) => {
       c.header("Cache-Control", "no-cache");
-      // A visitor, for the statistics; not Jim (or another admin) checking them.
-      if (!isAdmin(signedInAs(c)))
+      // Our marker link (?ours=<key>, from the admin page) marks this browser as ours for a year; ?ours=off unmarks it.
+      const marker = c.req.query("ours");
+      let ours = isOurs(c);
+      if (marker !== undefined && signals.isOurs({ header: marker })) {
+        setCookie(c, OURS_COOKIE, marker, { httpOnly: true, sameSite: "Lax", secure: baseUrl.startsWith("https:"), path: "/", maxAge: 365 * 24 * 60 * 60 });
+        ours = true;
+      } else if (marker === "off") {
+        deleteCookie(c, OURS_COOKIE, { path: "/" });
+        ours = false;
+      }
+      // A visitor, for the statistics; not Jim (or another admin) checking them, nor our own tests and reviewers.
+      if (ours) visitors.ours();
+      else if (!isAdmin(signedInAs(c)))
         visitors.arrived({ ip: clientIp(c), userAgent: c.req.header("user-agent") ?? "", path: c.req.path, ref: cleanRef(c.req.query("ref")) ?? undefined });
       return c.html(page);
     });
@@ -1208,6 +1251,7 @@ export function createServer({
   /** Deletes what visitorDemoData found: the Games (with their Players, Gifts, Posts, Photos, votes), then the visitors. */
   function removeVisitorDemoData({ visitorRows, gameIds }: ReturnType<typeof visitorDemoData>) {
     for (const id of gameIds) deleteGame(id);
+    signals.forget(visitorRows.map((v) => v.email));
     for (const visitor of visitorRows) {
       db.delete(sessions).where(eq(sessions.userId, visitor.id)).run();
       db.delete(users).where(eq(users.id, visitor.id)).run();
