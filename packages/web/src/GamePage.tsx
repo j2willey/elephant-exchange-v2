@@ -193,7 +193,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
           const next = await api.resetTimer(game.id, playerId);
           if (next) accept(next);
         }}
-        joinPanel={game.me ? <p className="you">You're playing as {nameOf(game.me.playerId)}</p> : joinOffered && <JoinPanel gameId={game.id} onJoined={accept} />}
+        joinPanel={game.me ? <p className="you">You're playing as {nameOf(game.me.playerId)}</p> : joinOffered && <JoinPanel gameId={game.id} onJoined={accept} host />}
         finalRoundPanel={game.phase === "playing" && game.active.length === 0 && game.gifts.length > 0 && <FinalRoundPanel game={game} send={send} />}
       />
       </>
@@ -231,7 +231,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
       {game.me ? (
         <p className="card you">You're playing as {nameOf(game.me.playerId)}</p>
       ) : (
-        joinOffered && <JoinPanel gameId={game.id} onJoined={accept} />
+        joinOffered && <JoinPanel gameId={game.id} onJoined={accept} host />
       )}
       <NamesToApprove game={game} changes={staffChanges} />
       <AskingToPlayPanel game={game} changes={staffChanges} />
@@ -566,8 +566,9 @@ function StatusBar({ game, mine }: { game: GameView; mine: boolean }) {
 /**
  * In a Self sign-up Game: sign in if need be (the emailed link comes back here), then join as a Player by name.
  * Joining after the start is fine: they're a Late Arrival, waiting to be called like anyone not yet called.
+ * On the Host console (`host`) it's worded as optional: running the Game doesn't make the Host a Player.
  */
-function JoinPanel({ gameId, onJoined }: { gameId: string; onJoined: (game: SharedGame, viewer: Partial<Viewer>) => void }) {
+function JoinPanel({ gameId, onJoined, host = false }: { gameId: string; onJoined: (game: SharedGame, viewer: Partial<Viewer>) => void; host?: boolean }) {
   const api = useApi();
   const { pathname } = useLocation();
   const signedIn = useSignedIn();
@@ -596,7 +597,7 @@ function JoinPanel({ gameId, onJoined }: { gameId: string; onJoined: (game: Shar
         <SignInForm next={pathname} heading="Playing? Sign in first" />
       ) : (
         <form className="stack" onSubmit={join}>
-          <h2>Playing in this Game?</h2>
+          <h2>{host ? "Bringing a gift too? Add yourself as a Player" : "Playing in this Game?"}</h2>
           <label htmlFor="my-name">Your name, as everyone will see it</label>
           <input id="my-name" autoComplete="given-name" autoCapitalize="words" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
           {error && (
@@ -605,7 +606,7 @@ function JoinPanel({ gameId, onJoined }: { gameId: string; onJoined: (game: Shar
             </p>
           )}
           <button type="submit" disabled={!name.trim()}>
-            Join as a Player
+            {host ? "Add me as a Player" : "Join as a Player"}
           </button>
         </form>
       )}

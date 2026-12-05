@@ -498,6 +498,7 @@ function Join({ gameId, big = false, waiting }: { gameId: string; big?: boolean;
       <div>
         <p className="label">Follow along on your phone</p>
         <p className="url">{url}</p>
+        <p className="join-note">Phones can't change the game: only the Hosts can.</p>
         {waiting !== undefined && (
           <p className="join-waiting" aria-live="polite">
             {waiting}

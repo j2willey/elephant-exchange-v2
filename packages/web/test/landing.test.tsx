@@ -41,6 +41,7 @@ describe("The landing page", () => {
     ]);
     expect(screen.getByRole("region", { name: /sound familiar/i })).toHaveTextContent(/nothing to install/i);
     expect(screen.getByRole("region", { name: /how it works/i })).toHaveTextContent(/create a game.*scoreboard on the big screen.*call names.*guests follow along on their phones/i);
+    expect(screen.getByRole("region", { name: /how it works/i })).toHaveTextContent(/guests' phones can't change the game: only you and your co-hosts can/i);
     expect(screen.getByRole("link", { name: /read the host's guide/i })).toHaveAttribute("href", "/guide");
     expect(screen.getByRole("link", { name: /three tips for before the party/i })).toHaveAttribute("href", "/guide#before-the-party");
   });
@@ -221,6 +222,7 @@ describe("The tip jar", () => {
     await screen.findByRole("heading", { name: /about elephant exchange/i });
     expect(screen.getByRole("region", { name: /a note from jim/i })).toHaveTextContent(/a small tip helps cover the cost.*no strings/i);
     expect(screen.getByRole("main")).not.toHaveTextContent(/email plan|sign-in emails a day/i);
+    expect(screen.getByRole("main")).toHaveTextContent(/running it for work\? make a practice game the day before/i);
     expect(tipLink()).toHaveAttribute("href", "https://ko-fi.com/jimwilley");
     expect(tipLink()).toHaveAttribute("target", "_blank");
     expect(tipLink()).toHaveAttribute("rel", expect.stringContaining("noopener"));

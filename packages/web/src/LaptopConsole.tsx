@@ -373,15 +373,15 @@ function ParticipantRow({
               )}
               {(!final || game.leftoverGifts > 0) && (
                 <button className="lc-act" aria-label={`Open a gift for ${player.name}`} title="Open" onClick={onOpen}>
-                  🎁
+                  🎁 <span className="lc-act-text">Open</span>
                 </button>
               )}
               <button className="lc-act" aria-label={`Steal for ${player.name}`} title="Steal" onClick={onSteal}>
-                😈
+                😈 <span className="lc-act-text">Steal</span>
               </button>
               {!final && (
                 <button className="lc-act" aria-label={`Skip ${player.name}`} title="Skip" onClick={() => void send({ type: "Skip", playerId: player.id })}>
-                  ⤵
+                  ⤵ <span className="lc-act-text">Skip</span>
                 </button>
               )}
               {game.clock.turnSeconds > 0 && (

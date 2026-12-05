@@ -101,6 +101,7 @@ describe("The watch screen", () => {
 
     const join = await screen.findByRole("region", { name: /join/i });
     expect(within(join).getByRole("img", { name: /qr code to join/i })).toBeInTheDocument();
+    expect(join).toHaveTextContent(/phones can't change the game: only the hosts can/i);
     expect(join).toHaveTextContent(new RegExp(`/games/${id}`));
   });
 

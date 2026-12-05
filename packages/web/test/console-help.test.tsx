@@ -44,4 +44,22 @@ describe("Help on the Host console", () => {
     await screen.findByRole("region", { name: /participants/i });
     expect(screen.queryByRole("note", { name: /about the turn timer/i })).not.toBeInTheDocument();
   });
+
+  it("says Open, Steal and Skip in words beside their emoji, so a first-time Host needn't learn the icons", async () => {
+    const { host, id } = await started(0);
+    openApp(host, `/games/${id}`);
+    expect(await screen.findByRole("button", { name: /open a gift for ann/i })).toHaveTextContent(/🎁\s*open/i);
+    expect(screen.getByRole("button", { name: /steal for ann/i })).toHaveTextContent(/😈\s*steal/i);
+    expect(screen.getByRole("button", { name: /skip ann/i })).toHaveTextContent(/⤵\s*skip/i);
+  });
+
+  it("offers the Host a place in the Game as optional: bringing a gift too?", async () => {
+    const server = await startServer();
+    const host = await server.signedIn("host@example.com");
+    const id = await host.createGame({ name: "Swap", options: { ...RECOMMENDED_OPTIONS, rosterMode: "self" } });
+    openApp(host, `/games/${id}`);
+    expect(await screen.findByRole("heading", { name: /bringing a gift too\? add yourself as a player/i })).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /add me as a player/i })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /join as a player/i })).not.toBeInTheDocument();
+  });
 });
