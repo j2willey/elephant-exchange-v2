@@ -32,6 +32,22 @@ describe("Starting a new Game", () => {
     });
   });
 
+  it("points a Host making the Game ahead of time to Later, and creates it for later when chosen", async () => {
+    const { signedIn } = await startServer();
+    const host = await signedIn("host@example.com");
+    openApp(host);
+    const user = await newGame();
+
+    // "Right now" is the default; the nudge sits under it until Later is chosen.
+    expect(screen.getByText(/is the party on another day\?/i)).toHaveTextContent(/who brought a gift.*play.*watch/i);
+    await user.click(screen.getByRole("radio", { name: /later: i'll send the link ahead/i }));
+    expect(screen.queryByText(/is the party on another day\?/i)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /use recommended settings/i }));
+
+    await screen.findByRole("heading", { name: /players/i });
+    expect(await newest(host)).toMatchObject({ later: true });
+  });
+
   it("offers simpler settings for a small group: the Host types in the names, no turn timer", async () => {
     const { signedIn } = await startServer();
     const host = await signedIn("host@example.com");
