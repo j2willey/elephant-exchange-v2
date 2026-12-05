@@ -3,6 +3,7 @@
   "id": "guest-quick",
   "title": "A swap from a guest's side",
   "summary": "Five steps, under a minute: what a guest sees if they follow along on their phone. Phones are optional; the big screen shows everything.",
+  "audience": "guest",
   "game": {
     "name": "Holiday Swap",
     "tagline": "Ugly sweaters encouraged",
@@ -51,9 +52,9 @@
           "do": "startGame"
         }
       ],
-      "title": "Ann's phone, on the right",
+      "title": "A guest's phone",
       "bubble": {
-        "text": "On the right is Ann's phone. Guests who'd like to follow along scan the QR code on the big screen: nothing to install.",
+        "text": "This is Ann's phone. Guests who'd like to follow along scan the QR code on the big screen: nothing to install.",
         "target": "center"
       },
       "expect": {
@@ -132,7 +133,7 @@
       "id": "g05-done",
       "title": "That's a guest's part",
       "bubble": {
-        "text": "That's all a guest needs: bring a wrapped gift, and follow along if you'd like. No phone? The big screen shows everyone everything.",
+        "text": "That's all a guest needs: bring a wrapped gift, and follow along if you'd like. No phone? The big screen shows everyone everything. See you at the party!",
         "target": "center"
       }
     }

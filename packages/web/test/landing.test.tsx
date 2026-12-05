@@ -16,7 +16,9 @@ describe("The landing page", () => {
     expect(hero).toHaveTextContent(/decide from their seats and turns move faster/i);
     expect(within(hero).getByRole("link", { name: /^try a demo$/i })).toHaveAttribute("href", "/try");
     expect(within(hero).getByRole("link", { name: /^create a new game$/i })).toHaveAttribute("href", "/login?host");
-    expect(within(hero).getByRole("link", { name: /got a link from your host/i })).toHaveAttribute("href", "/join");
+    expect(within(hero).getByRole("link", { name: /have your game's link/i })).toHaveAttribute("href", "/join");
+    expect(hero).toHaveTextContent(/invited to a swap\? bring one wrapped gift; there's nothing else to do/i);
+    expect(within(hero).getByRole("link", { name: /more for guests/i })).toHaveAttribute("href", "#invited");
 
     // Big rooms first: small groups aren't turned away (New Game has simpler settings), but the front page doesn't pitch them.
     expect(screen.queryByRole("link", { name: /living-room|small group/i })).not.toBeInTheDocument();
@@ -148,7 +150,7 @@ describe("The landing page", () => {
       const user = userEvent.setup();
       openApp(browser(origin));
 
-      await user.click(await screen.findByRole("link", { name: /got a link from your host/i }));
+      await user.click(await screen.findByRole("link", { name: /have your game's link/i }));
       const join = await screen.findByRole("form", { name: /open a game/i });
       await user.type(within(join).getByLabelText(/game link/i), typed("http://localhost:3000", id));
       await user.click(within(join).getByRole("button", { name: /open/i }));
@@ -162,10 +164,29 @@ describe("The landing page", () => {
     for (const path of ["/", "/join"]) {
       openApp(browser(origin), path);
       const guest = await screen.findByRole("region", { name: /invited to a swap/i });
-      expect(guest).toHaveTextContent(/bring one wrapped gift.*scan the qr code.*phones are optional.*play, or just watch/i);
+      expect(guest).toHaveTextContent(/nothing to do before the party.*bring one wrapped gift.*scan the qr code.*phones are optional.*play, or just watch/i);
       expect(within(guest).getByRole("link", { name: /see a swap from a guest's side/i })).toHaveAttribute("href", "/guided/guest-quick?autoplay");
       cleanup();
     }
+  });
+
+  it("says why a pasted address won't open a Game, the homepage's own above all", async () => {
+    const { origin } = await startServer();
+    const user = userEvent.setup();
+    openApp(browser(origin), "/join");
+    const join = await screen.findByRole("form", { name: /open a game/i });
+    const field = within(join).getByLabelText(/game link/i);
+
+    await user.type(field, "https://elephantexchange.app/");
+    expect(within(join).getByRole("status")).toHaveTextContent(/that's the elephant exchange homepage/i);
+    expect(within(join).getByRole("button", { name: /open/i })).toBeDisabled();
+
+    await user.clear(field);
+    await user.type(field, "see you there!");
+    expect(within(join).getByRole("status")).toHaveTextContent(/doesn't look like a game link/i);
+
+    await user.clear(field);
+    expect(within(join).queryByRole("status")).not.toBeInTheDocument();
   });
 
   it("links a signed-in Host to the Guide too", async () => {

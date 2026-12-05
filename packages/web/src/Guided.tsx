@@ -150,9 +150,12 @@ function Guided({ script }: { script: DemoScript }) {
 
   const chapter = script.steps.slice(0, step + 1).reverse().find((s) => s.chapter)?.chapter;
   const phonePlayer = live?.players[0];
+  // A guest's tour: the phone is what they'll have, so the words sit over it and the tour ends with the party, not hosting.
+  const guest = script.audience === "guest";
+  const showing = gameId !== null && ready && !broken;
 
   return (
-    <div className="guided">
+    <div className={guest ? "guided guided-for-guests" : "guided"}>
       <header className="guided-head">
         <h1>▶ {script.title}</h1>
         <p className="muted">{script.summary}</p>
@@ -229,7 +232,7 @@ function Guided({ script }: { script: DemoScript }) {
             ))}
           </div>
           {/* On the scoreboard there's nothing to point at, and a bubble over it hid the gifts: say it above instead. */}
-          {gameId && ready && !broken && tab === "screen" && (
+          {!guest && showing && tab === "screen" && (
             <p className="guided-bubble guided-caption" role="status" aria-live="polite">
               {current.bubble.text}
             </p>
@@ -245,7 +248,7 @@ function Guided({ script }: { script: DemoScript }) {
                 <p className="muted">Setting up the swap…</p>
               </div>
             )}
-            {gameId && ready && !broken && tab === "console" && (
+            {!guest && showing && tab === "console" && (
               <BubbleLayer
                 key={`${gameId}-${step}`}
                 bubble={current.bubble}
@@ -266,13 +269,28 @@ function Guided({ script }: { script: DemoScript }) {
           {phonePlayer && gameId ? (
             <>
               <p className="muted">{phonePlayer.name}'s phone (guests can follow along if they like)</p>
+              {guest && showing && (
+                <p className="guided-bubble guided-caption" role="status" aria-live="polite">
+                  {current.bubble.text}
+                </p>
+              )}
               <iframe key={gameId} title={`${phonePlayer.name}'s phone`} src={`/games/${gameId}?demoPlayer=${encodeURIComponent(phonePlayer.id)}`} />
             </>
           ) : null}
         </section>
       </div>
 
-      <HostYourOwn tipsOpen={last} />
+      {guest ? (
+        <section className="card see-you" aria-label="See you at the party">
+          <h2>See you at the party</h2>
+          <p>
+            Bring one wrapped gift. On the day, scan the QR code on the big screen if you'd like to follow along on your
+            phone. <Link to="/#invited">What guests need to know</Link>
+          </p>
+        </section>
+      ) : (
+        <HostYourOwn tipsOpen={last} />
+      )}
     </div>
   );
 }
