@@ -443,7 +443,7 @@ function SignInPage() {
   const signedIn = useSignedIn();
   const [params] = useSearchParams();
   const hosting = params.has("host");
-  // From the front page's "Small group?": back on the Host's home, New Game opens with the living-room settings.
+  // From an older "?small" link: back on the Host's home, New Game opens with the small-group settings.
   const home = params.has("small") ? "/?small" : "/";
   const navigate = useNavigate();
   useEffect(() => {

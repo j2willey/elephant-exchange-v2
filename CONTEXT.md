@@ -7,7 +7,7 @@ A live companion for White Elephant (Yankee Swap) gift exchanges. It exists to k
 ### Tenancy
 
 **Organization**:
-A group (a company, a club, a family) whose look and feel its exchanges use. Anyone signed in can create one.
+A group (a company, a club, a school) whose look and feel its exchanges use. Anyone signed in can create one.
 _Avoid_: Tenant, account, company
 
 **Organizer**:

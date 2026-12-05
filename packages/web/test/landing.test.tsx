@@ -18,7 +18,10 @@ describe("The landing page", () => {
     expect(within(hero).getByRole("link", { name: /^create a new game$/i })).toHaveAttribute("href", "/login?host");
     expect(within(hero).getByRole("link", { name: /got a link from your host/i })).toHaveAttribute("href", "/join");
 
-    expect(screen.getByRole("link", { name: /start a living-room swap/i })).toHaveAttribute("href", "/login?host&small");
+    // Big rooms first: small groups aren't turned away (New Game has simpler settings), but the front page doesn't pitch them.
+    expect(screen.queryByRole("link", { name: /living-room|small group/i })).not.toBeInTheDocument();
+    expect(screen.getByRole("region", { name: /how it works/i })).toHaveTextContent(/made for big rooms/i);
+    expect(screen.getByRole("main")).not.toHaveTextContent(/family|living room/i);
     expect(screen.getByRole("link", { name: /one-minute version/i })).toHaveAttribute("href", "/guided/host-quick?autoplay");
 
     // Who signs in, and who doesn't.
@@ -30,7 +33,7 @@ describe("The landing page", () => {
     const rows = within(screen.getByRole("region", { name: /sound familiar/i })).getAllByRole("listitem");
     expect(rows.map((r) => r.textContent)).toEqual([
       expect.stringMatching(/wanders the room.*turns move faster/i),
-      expect.stringMatching(/from the back.*photos and chatter/i),
+      expect.stringMatching(/from the back.*back row sees what the front row sees/i),
       expect.stringMatching(/stolen twice.*keeps track of the rules/i),
       expect.stringMatching(/drifted off.*whole room stays in it/i),
     ]);

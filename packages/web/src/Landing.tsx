@@ -24,10 +24,10 @@ const PAIRS = [
   },
   {
     problem: "From the back, nobody can see what that gift card was for, or what was in the box that just got opened.",
-    icon: "📸",
-    title: "Photos and chatter, not just a scoreboard",
+    icon: "📺",
+    title: "The back row sees what the front row sees",
     answer:
-      "Guests can post photos and comments from their phones, and a photo attaches to the gift it shows: anyone can tap a gift and see what it is, and who's grinning about it. Friendly emoji too (yes, there's a leg lamp).",
+      "Every gift goes up on the big screen the moment it's opened. On top of that, guests can post photos and comments from their phones, and a photo attaches to the gift it shows: anyone can tap a gift and see what it is, and who's grinning about it. Friendly emoji too (yes, there's a leg lamp).",
   },
   {
     problem: "Was that one stolen twice or three times? Cue the argument.",
@@ -66,7 +66,8 @@ export function Landing() {
         <img className="landing-medallion" src={medallion} width={640} height={640} alt="" />
         <p className="landing-tagline">Keep the whole room in your White Elephant gift swap.</p>
         <p className="landing-lede">
-          Your party already has the gifts and the tradition. Elephant Exchange adds a big screen: from a laptop plugged
+          In a big room, half the party can't see what was just opened or who has it. Your party already has the gifts
+          and the tradition; Elephant Exchange adds a big screen: from a laptop plugged
           into a TV or projector, every opened gift, who has it and how many times it's been stolen goes up for the whole
           room. Everyone can see what's been opened and who's holding it, on the big screen or on their own phone, so
           people decide from their seats and turns move faster. Guests are welcome to follow along on their own phones
@@ -188,9 +189,8 @@ export function HowItWorks() {
         </li>
       </ol>
       <p className="muted">
-        Shines at big parties of 25 or more (office parties, reunions, clubs), and works for a family gathering too.
-        Small group in one room? <Link to={`${HOST_SIGN_IN}&small`}>Start a living-room swap</Link>: you type in the
-        names, and there's no turn timer.{" "}
+        Made for big rooms: office parties, conference rooms, banquet halls and clubs, anywhere people sit in rows or a
+        wide circle and can't see what was just opened.{" "}
         <Link to="/guide">Read the Host's Guide</Link> for running a smooth one, starting with the{" "}
         <Link to="/guide#before-the-party">three tips for before the party</Link>.
       </p>
