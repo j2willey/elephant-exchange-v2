@@ -9,6 +9,7 @@
 import type { Api, SharedGame } from "../api.js";
 import type { Action, DemoScript, Step } from "./format.js";
 import { checkExpect, commandFor, validate, type Ids } from "./play.js";
+import { forgetTourGame, rememberTourGame } from "./leftovers.js";
 import { photoBlob } from "./photos.js";
 
 /** A step the server refused, or a call that failed: the script stops here. */
@@ -67,6 +68,7 @@ export function createRunner(api: Api, script: DemoScript, { onDrift, onProgress
     await api.startVisitor();
     const id = await api.createGame({ name: script.game.name, options: script.game.options, demo: true, ...(started ? {} : { demoStart: "guided" as const }) });
     started = true;
+    rememberTourGame(id);
     await api.setGameOptions(id, {
       ...(script.game.tagline ? { tagline: script.game.tagline } : {}),
       postsPerMinute: script.game.postsPerMinute ?? 0,
@@ -160,7 +162,7 @@ export function createRunner(api: Api, script: DemoScript, { onDrift, onProgress
   async function discard(game: Game) {
     const phase = game.last?.phase;
     if (phase === "playing" || phase === "finalRound") await api.command(game.id, { type: "EndGame" }).catch(() => undefined);
-    await api.deleteGame(game.id).catch(() => false);
+    if (await api.deleteGame(game.id).catch(() => false)) forgetTourGame(game.id);
   }
 
   const runsOnEnter = (k: number) => (script.steps[k]?.run ?? "enter") === "enter";
@@ -168,6 +170,7 @@ export function createRunner(api: Api, script: DemoScript, { onDrift, onProgress
   async function next() {
     const game = current;
     if (!game || at >= script.steps.length - 1) return;
+    rememberTourGame(game.id);
     if (!runsOnEnter(at)) await runStep(game, at);
     at += 1;
     if (runsOnEnter(at)) await runStep(game, at);

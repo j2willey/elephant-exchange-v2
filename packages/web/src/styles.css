@@ -85,6 +85,13 @@ body {
   white-space: nowrap;
 }
 
+.top-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 12px;
+}
+
 .top-bar .sign-out {
   font-size: 0.95rem;
   white-space: nowrap;
@@ -3486,6 +3493,13 @@ kbd {
 .guided-loading {
   display: grid;
   place-items: center;
+}
+
+/* Over the frames while they load, so the first thing seen isn't a blank console. */
+.guided-loading-over {
+  position: absolute;
+  inset: 0;
+  background: var(--surface);
 }
 
 /* Over the frame, but clicks go through to the console underneath. */

@@ -290,6 +290,13 @@ describe("Trying the demo from the front page", () => {
     expect(within(how).getByRole("link", { name: /watch a swap play out/i })).toHaveAttribute("href", "/guided/happy-path?autoplay");
     expect(await screen.findByRole("button", { name: /^end demo$/i })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^sign out$/i })).not.toBeInTheDocument();
+    // On the demo's home there's nowhere to go back to; on any other page, the way back sits beside End demo.
+    expect(screen.queryByRole("link", { name: /back to the demo/i })).not.toBeInTheDocument();
+    cleanup();
+
+    openApp(visitor, "/about");
+    expect(await screen.findByRole("link", { name: /back to the demo/i })).toHaveAttribute("href", "/");
+    expect(screen.getByRole("button", { name: /^end demo$/i })).toBeInTheDocument();
   });
 
   it("goes straight to the demo's one question for someone signed in", async () => {

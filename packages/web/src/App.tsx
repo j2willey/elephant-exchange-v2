@@ -1,7 +1,7 @@
 import { CohostsPage } from "./Cohosts.js";
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
 import { Link, Route, Routes, useLocation, useNavigate, useNavigationType, useSearchParams } from "react-router";
-import { isReturnPath, type MyGame, type Session } from "./api.js";
+import { isReturnPath, type Api, type MyGame, type Session } from "./api.js";
 import { useApi } from "./ApiContext.js";
 import { AdminPage } from "./Admin.js";
 import { DemoGame, DemoPage } from "./Demo.js";
@@ -24,6 +24,7 @@ import { Backdrop } from "./Backdrop.js";
 import { HighlightsPage } from "./HighlightsPage.js";
 import { WatchScreen } from "./WatchScreen.js";
 import { rememberHost, TipList } from "./HostTips.js";
+import { forgetTourGame, isTourGame, staleTourGames } from "./demo-scripts/leftovers.js";
 
 /** The demo's pages, as the statistics count them (landingOf in the server's visitors.ts). */
 export const isDemoPath = (path: string) => path === "/try" || path === "/sample" || path.startsWith("/guided/") || /^\/games\/[^/]+\/demo$/.test(path);
@@ -163,8 +164,20 @@ function TopBar() {
         </Link>
       </h1>
       {inGame ? null : signedIn ? (
-        // Trying the demo isn't signing in, so a visitor ends the demo rather than signing out.
-        <SignOutButton label={session.visitor ? "End demo" : "Sign out"} />
+        // Trying the demo isn't signing in, so a visitor ends the demo rather than signing out; away from the demo's
+        // home, the way back to it sits beside End demo, which says why End demo is there at all.
+        session.visitor ? (
+          <span className="top-bar-actions">
+            {pathname !== "/" && (
+              <Link to="/" className="sign-out">
+                Back to the demo
+              </Link>
+            )}
+            <SignOutButton label="End demo" />
+          </span>
+        ) : (
+          <SignOutButton />
+        )
       ) : (
         // Signed out: the way back in, from any page (the front page's Create a New Game leads to the same place).
         pathname !== "/sign-in" &&
@@ -344,6 +357,12 @@ function Home() {
   );
 }
 
+/** Ends a left-behind tour Game if it's mid-swap (a Game under way can't be deleted), then deletes it. Best effort. */
+async function discardTourGame(api: Api, id: string, phase: MyGame["phase"]) {
+  if (phase === "playing" || phase === "finalRound") await api.command(id, { type: "EndGame" }).catch(() => undefined);
+  if (await api.deleteGame(id).catch(() => false)) forgetTourGame(id);
+}
+
 const phaseWords = { setup: "Not started", playing: "In progress", finalRound: "In progress", ended: "Finished" } as const;
 
 /** The Games this person runs, as Host or Co-host, newest first; `children` go at the foot of the box. */
@@ -355,7 +374,15 @@ function MyGames({ children }: { children?: ReactNode }) {
   useEffect(() => {
     let current = true;
     api.myGames().then(
-      (games) => current && setMine(games),
+      (games) => {
+        // The guided tour's Games aren't theirs to keep: hidden here, and deleted once left behind (leftovers.ts).
+        const listed = new Set(games.map((g) => g.id));
+        for (const id of staleTourGames()) {
+          if (!listed.has(id)) forgetTourGame(id);
+          else void discardTourGame(api, id, games.find((g) => g.id === id)!.phase);
+        }
+        if (current) setMine(games.filter((g) => !isTourGame(g.id)));
+      },
       () => current && setMine("failed"),
     );
     return () => {
