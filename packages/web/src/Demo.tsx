@@ -1,6 +1,6 @@
 import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { LAPTOP_WIDE } from "./screen-size.js";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { BUSY_MESSAGE, ServerBusy, type Api, type Emoji, type GameView } from "./api.js";
 import { useApi } from "./ApiContext.js";
@@ -260,9 +260,14 @@ export const TV_WIDTH = 1280;
 export function ScaledFrame({ width, hidden, ...frame }: { width: number; hidden: boolean; id: string; role: string; title: string; src: string; "aria-labelledby": string }) {
   const box = useRef<HTMLDivElement>(null);
   const [room, setRoom] = useState<{ w: number; h: number } | null>(null);
-  useEffect(() => {
+  // Measured before the first paint, so the console inside starts at its laptop width rather than loading at the
+  // column's width (the phone console) and having to notice it was widened.
+  useLayoutEffect(() => {
     const el = box.current;
-    if (!el || typeof ResizeObserver === "undefined") return;
+    if (!el) return;
+    const first = el.getBoundingClientRect();
+    if (first.width > 0 && first.height > 0) setRoom({ w: first.width, h: first.height });
+    if (typeof ResizeObserver === "undefined") return;
     const watcher = new ResizeObserver(([entry]) => {
       const { width: w, height: h } = entry!.contentRect;
       if (w > 0 && h > 0) setRoom({ w, h }); // a hidden tab measures nothing; keep its last size
