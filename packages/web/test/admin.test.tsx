@@ -1,7 +1,7 @@
 import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { browser, clock, openApp, startServer } from "./harness.js";
 
 const admin = "boss@willey.test";
@@ -73,8 +73,15 @@ describe("The admin page", () => {
     await user.click(screen.getByRole("checkbox", { name: /show test accounts/i }));
     expect(gameRows().some((r) => r.textContent!.includes("Smoke test game"))).toBe(true);
 
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled; // jsdom has none
     await user.click(screen.getByRole("button", { name: /delete test data/i }));
-    await user.click(await screen.findByRole("button", { name: /yes, delete test data/i }));
+    const yes = await screen.findByRole("button", { name: /yes, delete test data/i });
+    // The confirm is at the top and the button under a long list: it's brought into view, or the click looks dead.
+    await waitFor(() => expect(yes).toHaveFocus());
+    expect(scrolled).toHaveBeenCalled();
+    await user.click(yes);
+    delete (Element.prototype as { scrollIntoView?: unknown }).scrollIntoView;
 
     expect(await screen.findByText(/deleted 1 person, 1 game and 0 organizations/i)).toBeInTheDocument();
     await waitFor(() => expect(gameRows().some((r) => r.textContent!.includes("Smoke test game"))).toBe(false));
