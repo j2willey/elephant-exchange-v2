@@ -1360,6 +1360,12 @@ button.look[aria-pressed="true"] {
   margin: 0;
 }
 
+/* "(up next)" after On deck: quieter than the names, but on the bar's own color, not the page's muted gray. */
+.statusbar .muted {
+  color: inherit;
+  opacity: 0.8;
+}
+
 .statusbar.mine {
   color: var(--brand-ink);
   background: var(--brand);

@@ -169,7 +169,8 @@ export function HowItWorks() {
         <Link to={TOUR}>
           <span aria-hidden="true">▶ </span>Watch a swap play out
         </Link>
-        , eight friends from the first gift to the last.
+        , eight friends from the first gift to the last. Short on time?{" "}
+        <Link to="/guided/host-quick?autoplay">The one-minute version</Link>.
       </p>
       <ol className="landing-steps">
         <li>
@@ -187,7 +188,9 @@ export function HowItWorks() {
         </li>
       </ol>
       <p className="muted">
-        Shines at big parties of 25 or more (office parties, reunions, clubs), and works for a family gathering too.{" "}
+        Shines at big parties of 25 or more (office parties, reunions, clubs), and works for a family gathering too.
+        Small group in one room? <Link to={`${HOST_SIGN_IN}&small`}>Start a living-room swap</Link>: you type in the
+        names, and there's no turn timer.{" "}
         <Link to="/guide">Read the Host's Guide</Link> for running a smooth one, starting with the{" "}
         <Link to="/guide#before-the-party">three things to do before the party</Link>.
       </p>
@@ -226,6 +229,12 @@ function GuestIntro() {
           you'd like.
         </li>
       </ul>
+      <p className="landing-watch">
+        <Link to="/guided/guest-quick?autoplay">
+          <span aria-hidden="true">▶ </span>See a swap from a guest's side
+        </Link>{" "}
+        <span className="muted">(under a minute)</span>
+      </p>
     </section>
   );
 }

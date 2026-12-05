@@ -79,4 +79,21 @@ describe("The guided tour's runner", () => {
     expect(runner.step()).toBe(4);
     await runner.dispose();
   });
+
+  for (const id of ["host-quick", "guest-quick"]) {
+    it(`plays the short ${id} tour from start to finish on the server, every step's expect holding`, async () => {
+      const { signedIn } = await startServer();
+      const api = await signedIn("host@example.com");
+      const drift: string[] = [];
+      const short = SCRIPTS[id]!;
+      const runner = createRunner(api, short, { onDrift: (step, d) => drift.push(`${step}: ${d.join("; ")}`) });
+
+      await runner.show(0);
+      while (runner.step() < short.steps.length - 1) await runner.next();
+
+      expect(drift).toEqual([]);
+      expect(short.steps.length).toBeLessThanOrEqual(id === "host-quick" ? 10 : 5);
+      await runner.dispose();
+    });
+  }
 });

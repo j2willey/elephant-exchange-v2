@@ -18,6 +18,9 @@ describe("The landing page", () => {
     expect(within(hero).getByRole("link", { name: /^create a new game$/i })).toHaveAttribute("href", "/login?host");
     expect(within(hero).getByRole("link", { name: /got a link from your host/i })).toHaveAttribute("href", "/join");
 
+    expect(screen.getByRole("link", { name: /start a living-room swap/i })).toHaveAttribute("href", "/login?host&small");
+    expect(screen.getByRole("link", { name: /one-minute version/i })).toHaveAttribute("href", "/guided/host-quick?autoplay");
+
     // Who signs in, and who doesn't.
     expect(screen.getByRole("region", { name: /sound familiar/i })).toHaveTextContent(
       /watch from the QR code with no sign-in.*only the host, and guests who'd like to post or vote, sign in/i,
@@ -157,6 +160,7 @@ describe("The landing page", () => {
       openApp(browser(origin), path);
       const guest = await screen.findByRole("region", { name: /invited to a swap/i });
       expect(guest).toHaveTextContent(/bring one wrapped gift.*scan the qr code.*phones are optional.*play, or just watch/i);
+      expect(within(guest).getByRole("link", { name: /see a swap from a guest's side/i })).toHaveAttribute("href", "/guided/guest-quick?autoplay");
       cleanup();
     }
   });
