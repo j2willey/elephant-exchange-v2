@@ -43,7 +43,10 @@ describe("The welcome screen on a Game's link", () => {
     expect(await screen.findByRole("heading", { name: "Office swap" })).toBeInTheDocument();
     expect(screen.getByText(/fri dec 12, 10 am · room b/i)).toBeInTheDocument();
     const form = await welcomeForm();
-    expect(within(form).getByLabelText(/email/i)).toBeInTheDocument();
+    // Why it's asked, right at the box: almost nobody filled it in without being told.
+    expect(within(form).getByLabelText(/email/i)).toHaveAccessibleDescription(
+      /just your id for this game.*so we know it's you.*no password, no account, no newsletters.*isn't used beyond the game.*only watching\? no email needed/i,
+    );
     expect(within(form).getByRole("checkbox", { name: /i brought a gift/i })).not.toBeChecked();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 
