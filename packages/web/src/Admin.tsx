@@ -1,5 +1,5 @@
 import { STATS_TIME_ZONE } from "./days.js";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import type { AdminGame, AdminPerson, AdminVisitors } from "./api.js";
 import { useApi } from "./ApiContext.js";
@@ -38,6 +38,21 @@ export function AdminPage() {
   const [visitors, setVisitors] = useState<AdminVisitors | null>(null);
   const [deleting, setDeleting] = useState<AdminGame | "test data" | DemoData | null>(null);
   const [done, setDone] = useState<string | null>(null);
+  /**
+   * The confirm and the result show at the top of the page, but the buttons that ask for them sit under a long
+   * Games list: bring each into view, or a click looks like it did nothing.
+   */
+  const confirmRef = useRef<HTMLElement>(null);
+  const yesRef = useRef<HTMLButtonElement>(null);
+  const doneRef = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (!deleting) return;
+    confirmRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+    yesRef.current?.focus({ preventScroll: true });
+  }, [deleting]);
+  useEffect(() => {
+    if (done) doneRef.current?.scrollIntoView?.({ behavior: "smooth", block: "center" });
+  }, [done]);
 
   /** The commit the server is running; undefined until known. */
   const [commit, setCommit] = useState<string | null | undefined>(undefined);
@@ -83,13 +98,13 @@ export function AdminPage() {
       );
     } else if (deleting === "test data") {
       const result = await api.adminDeleteTestData();
-      if (result) {
-        setDone(
-          `Deleted ${plural(result.people, "person", "people")}, ${plural(result.games, "game")} and ${plural(result.organizations, "organization")}.`,
-        );
-      }
+      setDone(
+        result
+          ? `Deleted ${plural(result.people, "person", "people")}, ${plural(result.games, "game")} and ${plural(result.organizations, "organization")}.`
+          : "Deleting test data failed, so nothing was deleted.",
+      );
     } else if (deleting) {
-      if (await api.adminDeleteGame(deleting.id)) setDone(`Deleted ${deleting.name}.`);
+      setDone((await api.adminDeleteGame(deleting.id)) ? `Deleted ${deleting.name}.` : `Deleting ${deleting.name} failed.`);
     }
     setDeleting(null);
     await reload();
@@ -131,14 +146,14 @@ export function AdminPage() {
           </select>
         </label>
         {done && (
-          <p role="status" className="muted">
+          <p role="status" className="muted" ref={doneRef}>
             {done}
           </p>
         )}
       </section>
 
       {deleting && (
-        <section className="card" aria-label="Confirm">
+        <section className="card" aria-label="Confirm" ref={confirmRef}>
           <p>
             {isDemoData(deleting)
               ? `${plural(deleting.games, "demo game")}, ${plural(deleting.visitors, "visitor account")}, ${plural(deleting.photos, "photo")}. Delete them? Real Games, and anyone's demo started in the last hour, stay. A backup is taken first.`
@@ -148,7 +163,7 @@ export function AdminPage() {
             This can't be undone, except from a backup.
           </p>
           <div className="inline">
-            <button className="danger-solid" onClick={() => void confirmDelete()}>
+            <button className="danger-solid" ref={yesRef} onClick={() => void confirmDelete()}>
               {isDemoData(deleting) ? "Yes, delete demo data" : deleting === "test data" ? "Yes, delete test data" : `Yes, delete ${deleting.name}`}
             </button>
             <button className="secondary" onClick={() => setDeleting(null)}>
@@ -311,6 +326,7 @@ export function AdminPage() {
             onClick={() =>
               void api.adminDemoData().then((counts) => {
                 if (counts) setDeleting(counts);
+                else setDone("Couldn't count the demo data, so there's nothing to confirm. Try again in a moment.");
               })
             }
           >
