@@ -62,7 +62,7 @@ describe("Running the Game from the Host's phone", () => {
     await steal(user, "Bob", "Socks");
     await upNowIs("Ann");
 
-    expect(giftRow("Socks")).toHaveTextContent(/frozen/i);
+    expect(giftRow("Socks")).toHaveTextContent(/frozen \(can't be stolen again\)/i);
     expect(within(await turnOf("Ann")).queryByRole("button", { name: /steal socks/i })).not.toBeInTheDocument();
   });
 

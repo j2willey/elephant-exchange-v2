@@ -112,7 +112,8 @@ export function Landing() {
           </>
         )}
         <p className="landing-party-link">
-          Going to a party? <Link to="/join">Got a link from your host?</Link>
+          <strong>Invited to a swap?</strong> Bring one wrapped gift; there's nothing else to do.{" "}
+          <a href="#invited">More for guests</a> · <Link to="/join">Have your game's link?</Link>
         </p>
       </section>
 
@@ -212,8 +213,12 @@ export function JoinPage() {
 /** A guest's side of it, on the front page and on /join: what to bring, how to get in, and that a phone is optional. */
 function GuestIntro() {
   return (
-    <section className="card guest-intro" aria-label="Invited to a swap?">
+    <section className="card guest-intro" id="invited" aria-label="Invited to a swap?">
       <h2>Invited to a swap?</h2>
+      <p>
+        Nothing to do before the party, unless your host asks you to sign up ahead. On the day, scan the QR code on the
+        big screen if you'd like to follow along.
+      </p>
       <ul className="landing-steps">
         <li>
           <strong>Bring one wrapped gift.</strong> Your host sets the price.
@@ -318,6 +323,7 @@ function OpenGame() {
   const navigate = useNavigate();
   const [text, setText] = useState("");
   const id = gameIdFrom(text);
+  const hint = text.trim() && !id ? notAGameLink(text) : null;
 
   function open(e: FormEvent) {
     e.preventDefault();
@@ -329,7 +335,20 @@ function OpenGame() {
       <h2>Got a link from your host?</h2>
       <p className="muted">Scan the QR code on the big screen, or paste the link your Host sent.</p>
       <label htmlFor="game-link">Game link</label>
-      <input id="game-link" autoComplete="off" autoCapitalize="off" spellCheck={false} value={text} onChange={(e) => setText(e.target.value)} />
+      <input
+        id="game-link"
+        autoComplete="off"
+        autoCapitalize="off"
+        spellCheck={false}
+        aria-describedby={hint ? "game-link-hint" : undefined}
+        value={text}
+        onChange={(e) => setText(e.target.value)}
+      />
+      {hint && (
+        <p id="game-link-hint" className="muted hint" role="status">
+          {hint}
+        </p>
+      )}
       <button type="submit" disabled={!id}>
         Open the Game
       </button>
@@ -369,6 +388,14 @@ function Testimonials() {
 }
 
 /** A Game's id from its link (any page of it: the Game, its scoreboard) or from the id on its own. */
+/** Why pasted text isn't a Game's link: the homepage's own address is the usual mix-up. */
+function notAGameLink(text: string): string {
+  const homepage = /^(https?:\/\/)?(www\.)?elephantexchange\.app\/?([?#].*)?$/i.test(text.trim()) || text.trim() === window.location.origin || text.trim() === `${window.location.origin}/`;
+  return homepage
+    ? "That's the Elephant Exchange homepage. Ask your host for your game's link, or scan the QR code at the party."
+    : "That doesn't look like a game link. It has /games/ in it.";
+}
+
 function gameIdFrom(text: string): string | null {
   const trimmed = text.trim();
   const fromLink = trimmed.match(/\/games\/([A-Za-z0-9._-]+)/);

@@ -932,7 +932,11 @@ export function Gifts({
             </span>
             <span className="muted">
               {g.steals > 0 && `${g.steals} ${g.steals === 1 ? "steal" : "steals"}`}
-              {g.frozen && <span className="badge">Frozen</span>}
+              {g.frozen && (
+                <span className="badge" title="Stolen as many times as the rules allow: it stays put">
+                  Frozen <span className="badge-gloss">(can't be stolen again)</span>
+                </span>
+              )}
             </span>
           </li>
         ))}

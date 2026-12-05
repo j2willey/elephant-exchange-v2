@@ -18,6 +18,11 @@ export interface DemoScript {
   title: string;
   /** One or two sentences for whoever picks a script: what it shows. */
   summary: string;
+  /**
+   * Who it's for. "guest": the phone comes first and the bubbles sit above it rather than over the Host console, and it
+   * ends with "See you at the party" rather than "Ready to host your own?". Default "host".
+   */
+  audience?: "host" | "guest";
 
   game: {
     /** The Game's name, as the Host would type it. */

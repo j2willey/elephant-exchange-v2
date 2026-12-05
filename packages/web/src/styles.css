@@ -1487,6 +1487,13 @@ label.check input {
   }
 }
 
+/* A guest's tour on a narrow screen: the phone first, since it's what a guest will have. */
+@media (max-width: 1000px) {
+  .guided-for-guests .demo-phone {
+    order: -1;
+  }
+}
+
 /* The admin page is for a laptop: wide enough for its tables. */
 .page:has(.admin) {
   max-width: 72rem;
@@ -3849,4 +3856,22 @@ kbd {
 .watching-list summary {
   font-size: 1rem;
   margin: 8px 0 4px;
+}
+
+/* "(can't be stolen again)" after Frozen on a guest's Gifts list: the word stays the badge, the gloss quieter. */
+.badge-gloss {
+  font-weight: normal;
+}
+
+/* On a phone, where guests land: their one line comes right after the lede, above the hosting buttons. */
+@media (max-width: 700px) {
+  .landing-hero > .landing-party,
+  .landing-hero > .landing-medallion,
+  .landing-hero > .landing-tagline,
+  .landing-hero > .landing-lede {
+    order: -2;
+  }
+  .landing-hero > .landing-party-link {
+    order: -1;
+  }
 }
