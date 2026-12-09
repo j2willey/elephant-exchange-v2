@@ -152,3 +152,32 @@ describe("A guest's phone", () => {
     expect(await screen.findByRole("list", { name: /vote for the worst gift/i })).toBeInTheDocument();
   });
 });
+
+describe("The Invite tab on a guest's phone", () => {
+  it("shows the Game's QR code and link, for someone else in the room to scan", async () => {
+    const { origin, id, user } = await underway();
+    openApp(browser(origin), `/games/${id}`);
+
+    await user.click(await tab(/invite/i));
+
+    const invite = await screen.findByRole("region", { name: /invite/i });
+    expect(within(invite).getByText(/inviting people to/i)).toBeInTheDocument();
+    expect(within(invite).getByRole("heading", { name: "Troop swap" })).toBeInTheDocument();
+    expect(await within(invite).findByRole("img", { name: /qr code to join this game/i })).toHaveAttribute("src", expect.stringMatching(/^data:image\/svg\+xml/));
+    expect(within(invite).getByText(`${window.location.origin}/games/${id}`)).toBeInTheDocument();
+    expect(within(invite).getByRole("button", { name: /share link/i })).toBeInTheDocument();
+  });
+
+  it("is gone once the Game is over", async () => {
+    const { signedIn, host, id, user } = await underway();
+    openApp(await signedIn("gus@example.com"), `/games/${id}`);
+    await user.click(await tab(/invite/i));
+    await screen.findByRole("region", { name: /invite/i });
+
+    await host.command(id, { type: "EndGame" });
+
+    await waitFor(() => expect(screen.queryByRole("tab", { name: /invite/i })).not.toBeInTheDocument());
+    expect(screen.queryByRole("region", { name: /invite/i })).not.toBeInTheDocument();
+    expect(await tab(/gifts/i)).toHaveAttribute("aria-selected", "true");
+  });
+});

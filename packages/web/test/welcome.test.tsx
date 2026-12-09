@@ -41,6 +41,8 @@ describe("The welcome screen on a Game's link", () => {
     const first = openApp(phone, `/games/${id}`, { welcome: true });
 
     expect(await screen.findByRole("heading", { name: "Office swap" })).toBeInTheDocument();
+    // Which party, before anything else: the phone they scanned may still have been showing another party's Game.
+    expect(screen.getByText(/you're joining/i)).toBeInTheDocument();
     expect(screen.getByText(/fri dec 12, 10 am · room b/i)).toBeInTheDocument();
     const form = await welcomeForm();
     // Why it's asked, right at the box: almost nobody filled it in without being told.

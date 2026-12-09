@@ -25,6 +25,7 @@ import { BeforeTheParty } from "./HostTips.js";
 import { AskingToPlayPanel, AskToPlay, CopyInvitation, knownIn, useWatching, useWelcomeReturn, Welcome, WelcomeForm, WhenWhere } from "./Welcome.js";
 import { GiftPostsViewer, showGift } from "./GiftPosts.js";
 import { DemoHint } from "./Demo.js";
+import { InviteQr } from "./InviteQr.js";
 
 /** `gameId`: the Game to show, when it isn't the one in the address (the front page's sample phone). */
 export function GamePage({ gameId }: { gameId?: string } = {}) {
@@ -37,6 +38,8 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   const watchers = useWatchers(game, staffChanges);
   const guestOf = (playerId: string) => guestList.find((e) => e.playerId === playerId);
   const [error, setError] = useState<string | null>(null);
+  // The Game's QR code over a Host's phone console, for someone in the room to scan.
+  const [showingQr, setShowingQr] = useState(false);
   const stars = useStars(id);
   const [posts, reloadFeed] = useFeed(id, feedChanges);
   const wide = useWideScreen();
@@ -202,6 +205,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
 
   return (
     <div className="stack">
+      {showingQr && game.phase !== "ended" && <InviteQr game={game} accept={accept} onClose={() => setShowingQr(false)} />}
       <DemoHint game={game} />
       <section className="card">
         <ThemeLogo theme={game.theme} />
@@ -221,6 +225,11 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
             <CopyLink path={`/games/${game.id}`} />
             <CopyInvitation game={game} className="link" />
           </span>
+          {game.phase !== "ended" && (
+            <button className="link" onClick={() => setShowingQr(true)}>
+              🔳 Show QR code
+            </button>
+          )}
           <Link to={`/games/${game.id}/settings`}>⚙ Settings</Link>
           {game.role === "host" && <Link to={`/games/${game.id}/cohosts`}>🛡 Co-hosts</Link>}
           {/* Not inside the demo view itself, which shows this console in a frame. */}
@@ -289,12 +298,14 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   );
 }
 
-type GuestTab = "gifts" | "you" | "feed" | "post";
+type GuestTab = "gifts" | "you" | "feed" | "post" | "invite";
 const guestTabs: { id: GuestTab; icon: string; label: string }[] = [
   { id: "gifts", icon: "🎁", label: "Gifts" },
   { id: "you", icon: "👤", label: "You" },
   { id: "feed", icon: "💬", label: "Chat" },
   { id: "post", icon: "📷", label: "Post" },
+  // The Game's QR code, for someone else in the room to scan from this phone. Gone once the Game is over.
+  { id: "invite", icon: "🔳", label: "Invite" },
 ];
 
 /**
@@ -437,6 +448,7 @@ function GuestView({
             />
           </>
         )}
+        {tab === "invite" && game.phase !== "ended" && <InviteQr game={game} accept={accept} />}
         {tab === "post" && (
           <section className="card">
             <h2>Post</h2>
@@ -457,7 +469,7 @@ function GuestView({
       </div>
 
       <nav className="tabbar" role="tablist" aria-label="Game">
-        {guestTabs.map((t) => (
+        {guestTabs.filter((t) => t.id !== "invite" || game.phase !== "ended").map((t) => (
           <button
             key={t.id}
             id={`tab-${t.id}`}
