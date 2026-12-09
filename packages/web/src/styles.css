@@ -649,7 +649,8 @@ select {
 /* The Game's tagline, on a line of its own under the name (and the logo beside it). */
 .screen-banner:has(.screen-tagline),
 .guest-head:has(.game-tagline),
-.guest-head:has(.when-where) {
+.guest-head:has(.when-where),
+.guest-head:has(.joining) {
   flex-wrap: wrap;
 }
 
@@ -1299,7 +1300,8 @@ button.look[aria-pressed="true"] {
   left: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -4074,4 +4076,53 @@ label.check.gift-promise-box input {
 .leave-players {
   border-left: 4px solid var(--line);
   padding-left: 12px;
+}
+
+/*
+ * The Game's QR code on a phone, for someone else to scan from it: as big as the phone allows, on white so a
+ * camera reads it under any Game Look.
+ */
+.invite-qr {
+  justify-items: center;
+  text-align: center;
+}
+
+.invite-qr h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  color: var(--brand-text);
+}
+
+.invite-qr .eyebrow,
+.invite-qr .when-where {
+  margin: 0;
+}
+
+.invite-qr img {
+  width: min(80vw, 60vh, 420px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 8px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.invite-qr .url {
+  margin: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.invite-qr-overlay > [role="dialog"] {
+  width: min(32rem, 100%);
+}
+
+/* "You're joining" over the party's name on the welcome, so a scan from the wrong party's phone is plain to see. */
+.guest-head .joining {
+  flex-basis: 100%;
+  margin: 0 0 -8px;
+}
+
+.welcome .guest-head h2 {
+  font-size: 1.6rem;
 }
