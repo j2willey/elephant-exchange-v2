@@ -51,6 +51,11 @@ export function createPeople<G, Result = unknown>(deps: {
   latest: (gameId: string) => G;
   /** Whether the Host has switched on Approve names. */
   approveNames: (game: G) => boolean;
+  /**
+   * Whether someone added to the Roster now must still confirm, on their own phone, that they brought their gift:
+   * in a Game made for right now, or once check-in has opened. Before then, check-in asks them on the day.
+   */
+  confirmsNow: (game: G) => boolean;
   /** Logs a command for the Game, with `alsoWrite` in the same transaction (the Game store). */
   command: (gameId: string, cmd: Command, alsoWrite: (tx: Tx) => void) => Result;
   /** Puts a new name on everything this person posted (the Feed). */
@@ -425,14 +430,18 @@ export function createPeople<G, Result = unknown>(deps: {
   /**
    * The Host or a Co-host adds a Player with their email (a guest list), so whoever signs in with it is that Player,
    * by any route: the shared link, the QR code or a personal invitation (ADR 0007). The same AddPlayer as ever.
+   * Good intentions aren't a gift on the table, so they confirm on their own phone that they brought it before they
+   * can be drawn (Jim, 2026-12-09), unless `confirmed`: they said so already (asking to play), or they're Staff.
    */
-  function addWithEmail(gameId: string, name: string, email: string): PeopleRefusal | { playerId: string; result: Result } {
+  function addWithEmail(gameId: string, name: string, email: string, confirmed = false): PeopleRefusal | { playerId: string; result: Result } {
     const game = latest(gameId);
     const already = playerOf(gameId, email, game);
     if (already) return refuse("AlreadyJoined", `That email is already ${playerName(game, already) ?? "on the Roster"}'s`);
     const playerId = randomBytes(12).toString("base64url");
+    const mustConfirm = !confirmed && !roleIn(gameId, email) && deps.confirmsNow(game);
     try {
-      const result = command(gameId, { type: "AddPlayer", playerId, name }, (tx) => linkPlayer(tx, gameId, playerId, email));
+      const add: Command = { type: "AddPlayer", playerId, name, ...(mustConfirm ? { confirmed: false } : {}) };
+      const result = command(gameId, add, (tx) => linkPlayer(tx, gameId, playerId, email));
       return { playerId, result };
     } finally {
       changed(gameId); // in case the AddPlayer was refused after the link was written
@@ -450,15 +459,25 @@ export function createPeople<G, Result = unknown>(deps: {
       const other = playerOf(gameId, email, game);
       if (other && other !== playerId) return refuse("Invalid", `That email is already ${playerName(game, other) ?? "another Player"}'s`);
     }
-    writing(gameId, () =>
-      db.transaction((tx) => {
-        tx.delete(gamePlayers).where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.playerId, playerId))).run();
-        if (email) {
-          tx.delete(gamePlayers).where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.email, email))).run();
-          tx.insert(gamePlayers).values({ gameId, playerId, email }).run();
-        }
-      }),
-    );
+    // Newly on the guest list: like a Player added with an email, they confirm their gift on their own phone before
+    // they can be drawn (Jim, 2026-12-09). Refused by the rules, harmlessly, once they've been called.
+    const mustConfirm = Boolean(email) && !emailOfPlayer(gameId, playerId) && !roleIn(gameId, email!) && deps.confirmsNow(game);
+    const write = (tx: Tx) => {
+      tx.delete(gamePlayers).where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.playerId, playerId))).run();
+      if (email) {
+        tx.delete(gamePlayers).where(and(eq(gamePlayers.gameId, gameId), eq(gamePlayers.email, email))).run();
+        tx.insert(gamePlayers).values({ gameId, playerId, email }).run();
+      }
+    };
+    if (mustConfirm) {
+      try {
+        command(gameId, { type: "UnconfirmPlayer", playerId }, write);
+      } finally {
+        changed(gameId);
+      }
+      // Refused (already called)? Then the email still goes on, as before.
+      if (emailOfPlayer(gameId, playerId) !== email) writing(gameId, () => db.transaction(write));
+    } else writing(gameId, () => db.transaction(write));
     return null;
   }
 
@@ -526,7 +545,7 @@ export function createPeople<G, Result = unknown>(deps: {
     if (!row) return refuse("NotFound", "Nobody is asking to play by that name");
     stopAsking(gameId, row.email);
     if (!add) return { added: null };
-    const added = addWithEmail(gameId, row.asksToPlay!, row.email);
+    const added = addWithEmail(gameId, row.asksToPlay!, row.email, true); // they said they brought a gift when asking
     return "refused" in added ? { added: null } : { added };
   }
 

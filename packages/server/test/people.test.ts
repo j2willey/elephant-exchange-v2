@@ -27,6 +27,7 @@ function setup() {
       rosterOf: (game) => roster(game.state),
       latest: (id) => store.get(id)!,
       approveNames: (game) => game.approveNames,
+      confirmsNow: () => false,
       command: (id, cmd, alsoWrite) => store.command(id, cmd, alsoWrite),
       renameAuthor: feed.renameAuthor,
       postsChanged: (id) => (feed.changed(id), signals.push("posts")),

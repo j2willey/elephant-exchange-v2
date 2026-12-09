@@ -1,4 +1,4 @@
-import { roster } from "@elephant/rules";
+import { activePlayers, roster } from "@elephant/rules";
 import { Hono } from "hono";
 import type { Access } from "./access.js";
 import type { Feed } from "./feed.js";
@@ -27,6 +27,11 @@ export function peopleRoutes<Result extends object>(deps: {
 }) {
   const { access, people, feed, load, staffChanged, noteFeature } = deps;
   const routes = new Hono();
+  /**
+   * Who took themselves off the Players (forgot their gift, or not playing after all), for a note on the Staff's
+   * consoles until one of them says OK. Kept in memory: a restart only forgets the notes.
+   */
+  const leavers = new Map<string, { key: string; name: string; at: number }[]>();
 
   /** Everyone the Game knows, for the Host's Co-hosts panel: by name where there is one, never by email. */
   routes.get("/api/games/:id/people", access.need("host", "Only the Host can appoint Co-hosts"), (c) => {
@@ -134,13 +139,37 @@ export function peopleRoutes<Result extends object>(deps: {
     const email = c.var.access.email!;
     const body = await parseBody(c, checkInBody);
     if (!body.ok) return body.res;
+    const before = load(id);
+    const playerId = people.playerOf(id, email, before);
+    const leaving = !body.data.playing;
+    // Their own Turn is under way: the Host or a Co-host sorts that out (Skip, or Remove).
+    if (leaving && playerId && activePlayers(before.state).includes(playerId))
+      return c.json({ code: "YourTurn", message: "It's your turn now. Ask the Host to take you off the Players" }, 409);
+    const name = roster(before.state).find((p) => p.id === playerId)?.name;
     const done = body.data.playing ? people.checkInMe(id, email) : people.forgotGift(id, email);
     if ("refused" in done) return c.json({ code: done.refused, message: done.message }, 404);
-    if (!body.data.playing && !("code" in done.result)) {
+    if (leaving && !("code" in done.result)) {
       noteFeature(id, "forgotGift");
+      const list = leavers.get(id) ?? [];
+      list.push({ key: crypto.randomUUID(), name: name ?? "A Player", at: Date.now() });
+      leavers.set(id, list.slice(-20));
       staffChanged(id);
     }
     return "code" in done.result ? c.json(done.result, 409) : c.json(done.result);
+  });
+
+  /** For the Staff: who took themselves off the Players lately, until one of them says OK. */
+  routes.get("/api/games/:id/left", access.need("staff", "Only the Host and Co-hosts"), (c) => {
+    const { id } = c.var.access;
+    return c.json({ left: (leavers.get(id) ?? []) satisfies Wire.LeftPlayer[] });
+  });
+
+  routes.delete("/api/games/:id/left/:key", access.need("staff", "Only the Host and Co-hosts"), (c) => {
+    const { id } = c.var.access;
+    const key = c.req.param("key");
+    leavers.set(id, (leavers.get(id) ?? []).filter((l) => l.key !== key));
+    staffChanged(id);
+    return c.body(null, 204);
   });
 
   // In a Host-entered Game, a Guest who brought a gift asks to be added as a Player; the Staff add them with a tap.

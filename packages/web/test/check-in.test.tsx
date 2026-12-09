@@ -2,7 +2,7 @@ import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { browser, drawInOrder, onTab, openApp, startServer } from "./harness.js";
+import { drawInOrder, onTab, openApp, startServer } from "./harness.js";
 
 /** Laptop or phone: the test browser has no screen size of its own. */
 function screenWidth(wide: boolean) {
@@ -121,16 +121,18 @@ describe("Check-in, on a Player's phone", () => {
   });
 
   it("asks someone joining once check-in is open to say they brought it", async () => {
-    const { host, id, origin } = await lunchSwap();
+    const { host, id, signedIn, user } = await lunchSwap();
     await host.openCheckIn(id);
-    openApp(browser(origin), `/games/${id}`, { welcome: true });
-    expect(await screen.findByRole("checkbox", { name: /i brought my gift, and i'm playing/i })).toBeInTheDocument();
+    openApp(await signedIn("dot@example.com"), `/games/${id}`, { welcome: true });
+    await user.click(await screen.findByRole("radio", { name: /playing/i }));
+    expect(await screen.findByRole("checkbox", { name: /i brought a wrapped gift, and it's here/i })).toBeInTheDocument();
   });
 
   it("calls signing up ahead a plan, before check-in opens", async () => {
-    const { id, origin } = await lunchSwap();
-    openApp(browser(origin), `/games/${id}`, { welcome: true });
-    expect(await screen.findByRole("checkbox", { name: /i'm planning to bring a gift/i })).toBeInTheDocument();
+    const { id, signedIn, user } = await lunchSwap();
+    openApp(await signedIn("dot@example.com"), `/games/${id}`, { welcome: true });
+    await user.click(await screen.findByRole("radio", { name: /playing/i }));
+    expect(await screen.findByRole("checkbox", { name: /i'm bringing a wrapped gift/i })).toBeInTheDocument();
   });
 });
 

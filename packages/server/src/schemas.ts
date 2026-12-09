@@ -218,6 +218,8 @@ export const command = z.discriminatedUnion("type", [
     settings: z.strictObject({ activeSlots: activeSlots.exactOptional(), maxSteals: maxSteals.exactOptional() }),
   }),
   z.strictObject({ type: z.literal("Skip"), playerId: id }),
+  // A Player who has to leave early goes next, ahead of the random Draw.
+  z.strictObject({ type: z.literal("CallNext"), playerId: id }),
   z.strictObject({ type: z.literal("RemovePlayer"), playerId: id }),
   z.strictObject({ type: z.literal("Undo") }),
   z.strictObject({ type: z.literal("StartFinalRound"), finalists: z.int().min(0).max(200), leftoverGifts: z.int().min(0).max(200) }),

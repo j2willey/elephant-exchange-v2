@@ -81,9 +81,10 @@ describe("A guest's phone", () => {
 
     await user.click(await tab(/^you$/i));
 
-    const join = await screen.findByRole("form", { name: /join this game/i });
+    const join = await screen.findByRole("form", { name: /playing or watching/i });
     await user.type(await within(join).findByLabelText(/your name/i), "Gus");
-    await user.click(within(join).getByRole("checkbox", { name: /i brought a gift/i }));
+    await user.click(within(join).getByRole("radio", { name: /playing/i }));
+    await user.click(within(join).getByRole("checkbox", { name: /i brought a wrapped gift/i }));
     await user.click(within(join).getByRole("button", { name: /join as a player/i }));
     expect(await screen.findByText(/you're playing as gus/i)).toBeInTheDocument();
     expect(within(screen.getByRole("list", { name: /players/i })).getByText("Cat")).toBeInTheDocument();

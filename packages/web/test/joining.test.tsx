@@ -12,10 +12,11 @@ const rosterNames = () =>
 async function joinAs(name: string) {
   const user = userEvent.setup();
   await onTab(/^you$/i);
-  const panel = await screen.findByRole("form", { name: /join this game/i });
+  const panel = await screen.findByRole("form", { name: /playing or watching/i });
   await user.clear(await within(panel).findByLabelText(/your name/i));
   await user.type(within(panel).getByLabelText(/your name/i), name);
-  await user.click(within(panel).getByRole("checkbox", { name: /i brought a gift/i }));
+  await user.click(within(panel).getByRole("radio", { name: /playing/i }));
+  await user.click(within(panel).getByRole("checkbox", { name: /i brought a wrapped gift/i }));
   await user.click(within(panel).getByRole("button", { name: /join as a player/i }));
   return user;
 }
@@ -84,17 +85,21 @@ describe("Joining a Game from a phone", () => {
 
     await user.type(await within(panel).findByLabelText(/your name/i), "Eve");
     await user.type(within(panel).getByLabelText(/email/i), "eve@example.com");
-    await user.click(within(panel).getByRole("checkbox", { name: /i brought a gift/i }));
     await user.click(within(panel).getByRole("button", { name: /email me a link/i }));
     expect(await screen.findByText(/check your email/i)).toBeInTheDocument();
     first.unmount();
 
-    // The link brings them back to the Game, and they're in as a Player without asking again.
+    // The link brings them back to the Game, where they say they're playing and tick that they brought a gift.
     openApp(phone, linkFor("eve@example.com"));
     expect(await screen.findByRole("heading", { name: "Troop swap" })).toBeInTheDocument();
     await onTab(/^you$/i);
+    const choose = await screen.findByRole("form", { name: /playing or watching/i });
+    expect(within(choose).getByLabelText(/your name/i)).toHaveValue("Eve");
+    await user.click(within(choose).getByRole("radio", { name: /playing/i }));
+    await user.click(within(choose).getByRole("checkbox", { name: /i brought a wrapped gift/i }));
+    await user.click(within(choose).getByRole("button", { name: /join as a player/i }));
     expect(await screen.findByText(/you're playing as eve/i)).toBeInTheDocument();
-    expect(screen.queryByRole("form", { name: /join this game/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("form", { name: /join this game|playing or watching/i })).not.toBeInTheDocument();
   });
 
   it("lets someone join after the Game has started, as a Late Arrival", async () => {
@@ -121,10 +126,11 @@ describe("Joining a Game from a phone", () => {
     const user = userEvent.setup();
     await onTab(/^you$/i);
     await screen.findByText("Ann");
-    const panel = await screen.findByRole("form", { name: /join this game/i });
+    const panel = await screen.findByRole("form", { name: /playing or watching/i });
     await user.type(within(panel).getByLabelText(/your name/i), "Dan");
-    await user.click(within(panel).getByRole("checkbox", { name: /ask the host to add me/i }));
-    await user.click(within(panel).getByRole("button", { name: /ask to play/i }));
+    await user.click(within(panel).getByRole("radio", { name: /playing/i }));
+    await user.click(within(panel).getByRole("checkbox", { name: /i brought a wrapped gift/i }));
+    await user.click(within(panel).getByRole("button", { name: /ask the host to add me/i }));
     expect(await screen.findByText(/you've asked to play/i)).toBeInTheDocument();
 
     // The Host adds them; their phone hears it by itself.
@@ -162,11 +168,14 @@ describe("Joining a Game from a phone", () => {
     const user = userEvent.setup();
     await onTab(/^you$/i);
 
-    await user.click(await screen.findByRole("button", { name: /i brought a gift: ask to play/i }));
+    const ask = await screen.findByRole("button", { name: /ask the host to add me/i });
+    expect(ask).toBeDisabled(); // until they tick that they brought a gift
+    await user.click(screen.getByRole("checkbox", { name: /i brought a wrapped gift/i }));
+    await user.click(ask);
     expect(await screen.findByText(/you've asked to play/i)).toBeInTheDocument();
     expect(await host.askingToPlay(id)).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: /take it back/i }));
-    expect(await screen.findByRole("button", { name: /i brought a gift: ask to play/i })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /ask the host to add me/i })).toBeInTheDocument();
     expect(await host.askingToPlay(id)).toEqual([]);
   });
 });

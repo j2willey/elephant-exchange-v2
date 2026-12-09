@@ -397,6 +397,38 @@ describe("Skip", () => {
   });
 });
 
+describe("Call next", () => {
+  it("puts a Player who has to leave early at the front of On Deck; the rest are still drawn at random", () => {
+    const draw = recordingDraw(scriptedDraw(["bob", "cat", "ann"]));
+    const state = play(
+      { activeSlots: 1, maxSteals: 3 },
+      [...addPlayers("ann", "bob", "cat", "dan"), { type: "StartGame" }, { type: "CallNext", playerId: "dan" }],
+      draw,
+    );
+
+    expect(activePlayers(state)).toEqual(["bob"]);
+    expect(onDeck(state)).toEqual(["dan", "cat"]);
+
+    const later = evolveAll(state, decide(state, { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Chia Pet" }, draw));
+    expect(activePlayers(later)).toEqual(["dan"]); // Dan is up, ahead of Cat
+    expect(onDeck(later)).toEqual(["cat"]);
+
+    const next = evolveAll(later, decide(later, { type: "OpenGift", playerId: "dan", giftId: "g2", name: "Mug" }, draw));
+    expect(draw.offered.at(-1)).toEqual(["ann"]); // Dan isn't drawn again
+    expect(onDeck(next)).toEqual(["ann"]);
+  });
+
+  it("refuses a Player already called, before the start, or in the Final Round", () => {
+    const draw = scriptedDraw(["bob", "cat", "ann"]);
+    const before = play({ activeSlots: 1, maxSteals: 3 }, addPlayers("ann", "bob", "cat"), draw);
+    expect(decide(before, { type: "CallNext", playerId: "ann" }, draw)).toMatchObject({ code: "WrongPhase" });
+
+    const started = play({ activeSlots: 1, maxSteals: 3 }, [...addPlayers("ann", "bob", "cat"), { type: "StartGame" }], draw);
+    expect(decide(started, { type: "CallNext", playerId: "bob" }, draw)).toMatchObject({ code: "AlreadyPlayed" });
+    expect(decide(started, { type: "CallNext", playerId: "zed" }, draw)).toMatchObject({ code: "NoSuchPlayer" });
+  });
+});
+
 describe("Remove", () => {
   it("takes a Player who left early out of the Game, drawing a replacement if they were On Deck", () => {
     const draw = recordingDraw(scriptedDraw(["bob", "cat", "ann", "dan"]));

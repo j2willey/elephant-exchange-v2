@@ -31,6 +31,8 @@ describe("Asking to play, in a Host-entered Game", () => {
     const now = await game(eve);
     expect(now.asking).toBe(false);
     expect(now.players.find((p) => p.id === now.me?.playerId)?.name).toBe("Eve");
+    // She said she brought a gift when she asked: nothing more to confirm.
+    expect(((await game(eve)) as unknown as { checkIn: { waiting: string[] } }).checkIn.waiting).toEqual([]);
     expect(await listed()).toEqual([]);
   });
 

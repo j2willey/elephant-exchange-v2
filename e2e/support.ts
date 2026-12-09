@@ -28,6 +28,22 @@ export async function signIn(page: Page, email: string) {
   ]);
 }
 
+/**
+ * Back from the emailed link on a Game's welcome screen: say they're playing (ticking that they brought a gift, as
+ * a person must) or watching.
+ */
+export async function playOrWatch(page: Page, playing: boolean) {
+  const form = page.getByRole("form", { name: /playing or watching/i });
+  if (playing) {
+    await form.getByRole("radio", { name: /playing/i }).check();
+    await form.getByRole("checkbox", { name: /wrapped gift/i }).check();
+    await form.getByRole("button", { name: /join as a player|ask the host to add me/i }).click();
+  } else {
+    await form.getByRole("radio", { name: /watching/i }).check();
+    await form.getByRole("button", { name: /join as a guest/i }).click();
+  }
+}
+
 /** Fresh addresses every run (and per browser), so repeated runs never meet the per-address limit on links. */
 export const runId = (browserName: string) => `${Date.now().toString(36)}${browserName.slice(0, 2)}`;
 

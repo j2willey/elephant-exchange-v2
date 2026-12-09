@@ -1,5 +1,5 @@
 import { Watching } from "./Watching.js";
-import { CheckInList, StartControls } from "./CheckIn.js";
+import { CallNextHint, canCallNext, CheckInList, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { RenameButton } from "./Rename.js";
 import { GiftMedia } from "./GiftPosts.js";
@@ -109,6 +109,7 @@ export function LaptopConsole({
           ))}
         </ul>
         {game.players.some((p) => guestOf(p.id)) && <GuestMarksLegend />}
+        {game.players.some((p) => canCallNext(game, p.id)) && <CallNextHint />}
       </>
     );
   const giftList =
@@ -398,6 +399,11 @@ function ParticipantRow({
           {game.phase === "setup" && (
             <button className="link" aria-label={`Remove ${player.name}`} onClick={() => void send({ type: "RemovePlayer", playerId: player.id })}>
               Remove
+            </button>
+          )}
+          {canCallNext(game, player.id) && (
+            <button className="link" aria-label={`Call ${player.name} next`} title="Has to leave early? Up next, ahead of the random draw" onClick={() => void send({ type: "CallNext", playerId: player.id })}>
+              Call next
             </button>
           )}
         </span>

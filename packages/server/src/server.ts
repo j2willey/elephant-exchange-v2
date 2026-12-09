@@ -331,6 +331,8 @@ export function createServer({
     rosterOf: (game) => roster(game.state),
     latest: (id) => load(id)!,
     approveNames: (game) => game.approveNames,
+    // In a Game made for right now, or once check-in is open, a Player added now confirms their gift themselves.
+    confirmsNow: (game) => !game.later || checkIn(game.state).open,
     command: (id, cmd, alsoWrite) => run(id, cmd, alsoWrite),
     renameAuthor: (tx, id, email, name) => feed.renameAuthor(tx, id, email, name),
     postsChanged: (id) => postsChanged(id),

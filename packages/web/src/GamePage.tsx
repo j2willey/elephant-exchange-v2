@@ -1,5 +1,5 @@
 import { useWatchers, Watching } from "./Watching.js";
-import { CheckInAsk, CheckInList, StartControls } from "./CheckIn.js";
+import { CallNextHint, canCallNext, CheckInAsk, CheckInList, LeavePlayers, LeftPanel, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
 import { MyName, NamesToApprove, RenameButton } from "./Rename.js";
@@ -22,7 +22,7 @@ import { VotePanel } from "./Vote.js";
 import { FeedbackCard } from "./Feedback.js";
 import { HighlightsLink } from "./HighlightsPage.js";
 import { BeforeTheParty } from "./HostTips.js";
-import { AskingToPlayPanel, AskToPlay, CopyInvitation, knownIn, useWatching, useWelcomeReturn, Welcome, WelcomeForm, WhenWhere } from "./Welcome.js";
+import { AskingToPlayPanel, AskToPlay, CopyInvitation, GiftPromise, knownIn, useWatching, useWelcomeReturn, Welcome, WelcomeForm, WhenWhere } from "./Welcome.js";
 import { GiftPostsViewer, showGift } from "./GiftPosts.js";
 import { DemoHint } from "./Demo.js";
 
@@ -41,7 +41,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   const [posts, reloadFeed] = useFeed(id, feedChanges);
   const wide = useWideScreen();
   const signedIn = useSignedIn();
-  const finishing = useWelcomeReturn(game, signedIn, accept);
+  const finishing = useWelcomeReturn(game, signedIn);
   useTheme(game && game !== "loading" ? game.theme : undefined);
 
   if (game === "loading") return <p className="muted">Loading…</p>;
@@ -86,10 +86,16 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
                   Remove
                 </button>
               )}
+              {runs && canCallNext(game, p.id) && (
+                <button className="link" aria-label={`Call ${p.name} next`} onClick={() => send({ type: "CallNext", playerId: p.id })}>
+                  Call next
+                </button>
+              )}
             </li>
           ))}
         </ol>
       )}
+      {runs && game.phase === "playing" && game.players.some((p) => canCallNext(game, p.id)) && <CallNextHint />}
       {runs && game.players.some((p) => guestOf(p.id)) && <GuestMarksLegend />}
       {runs && <Watching game={game} watchers={watchers} />}
       {runs && game.phase !== "ended" && <AddPlayer onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}
@@ -177,6 +183,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
       <DemoHint game={game} />
       <NamesToApprove game={game} changes={staffChanges} />
       <AskingToPlayPanel game={game} changes={staffChanges} />
+      <LeftPanel game={game} changes={staffChanges} />
       <LaptopConsole
         game={game}
         send={send}
@@ -193,7 +200,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
           const next = await api.resetTimer(game.id, playerId);
           if (next) accept(next);
         }}
-        joinPanel={game.me ? <p className="you">You're playing as {nameOf(game.me.playerId)}</p> : joinOffered && <JoinPanel gameId={game.id} onJoined={accept} host />}
+        joinPanel={game.me ? <p className="you">You're playing as {nameOf(game.me.playerId)}</p> : joinOffered && <JoinPanel game={game} onJoined={accept} host />}
         finalRoundPanel={game.phase === "playing" && game.active.length === 0 && game.gifts.length > 0 && <FinalRoundPanel game={game} send={send} />}
       />
       </>
@@ -231,10 +238,11 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
       {game.me ? (
         <p className="card you">You're playing as {nameOf(game.me.playerId)}</p>
       ) : (
-        joinOffered && <JoinPanel gameId={game.id} onJoined={accept} host />
+        joinOffered && <JoinPanel game={game} onJoined={accept} host />
       )}
       <NamesToApprove game={game} changes={staffChanges} />
       <AskingToPlayPanel game={game} changes={staffChanges} />
+      <LeftPanel game={game} changes={staffChanges} />
       <BeforeTheParty game={game} />
 
       {error && (
@@ -394,11 +402,12 @@ function GuestView({
                 {holding && (
                   <p>You're holding: {holding.name}</p>
                 )}
+                <LeavePlayers game={game} accept={accept} />
               </section>
             ) : newcomer && signedIn !== "loading" ? (
               <WelcomeForm game={game} signedIn={signedIn} accept={accept} />
             ) : joinOffered ? (
-              <JoinPanel gameId={game.id} onJoined={accept} />
+              <JoinPanel game={game} onJoined={accept} />
             ) : (
               <AskToPlay game={game} accept={accept} />
             )}
@@ -568,17 +577,19 @@ function StatusBar({ game, mine }: { game: GameView; mine: boolean }) {
  * Joining after the start is fine: they're a Late Arrival, waiting to be called like anyone not yet called.
  * On the Host console (`host`) it's worded as optional: running the Game doesn't make the Host a Player.
  */
-function JoinPanel({ gameId, onJoined, host = false }: { gameId: string; onJoined: (game: SharedGame, viewer: Partial<Viewer>) => void; host?: boolean }) {
+function JoinPanel({ game, onJoined, host = false }: { game: GameView; onJoined: (game: SharedGame, viewer: Partial<Viewer>) => void; host?: boolean }) {
   const api = useApi();
+  const gameId = game.id;
   const { pathname } = useLocation();
   const signedIn = useSignedIn();
   const [name, setName] = useState(() => api.guestName());
+  const [gift, setGift] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   async function join(e: FormEvent) {
     e.preventDefault();
     const trimmed = name.trim();
-    if (!trimmed) return;
+    if (!trimmed || !gift) return;
     const result = await api.join(gameId, trimmed);
     if (result.ok) {
       api.setGuestName(trimmed);
@@ -600,13 +611,14 @@ function JoinPanel({ gameId, onJoined, host = false }: { gameId: string; onJoine
           <h2>{host ? "Bringing a gift too? Add yourself as a Player" : "Playing in this Game?"}</h2>
           <label htmlFor="my-name">Your name, as everyone will see it</label>
           <input id="my-name" autoComplete="given-name" autoCapitalize="words" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+          <GiftPromise game={game} checked={gift} onChange={setGift} />
           {error && (
             <p className="error" role="alert">
               {error}
             </p>
           )}
-          <button type="submit" disabled={!name.trim()}>
-            {host ? "Add me as a Player" : "Join as a Player"}
+          <button type="submit" disabled={!name.trim() || !gift}>
+            {host ? "🎁 Add me as a Player" : "🎁 Join as a Player"}
           </button>
         </form>
       )}

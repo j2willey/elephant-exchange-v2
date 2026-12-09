@@ -1,7 +1,11 @@
 /**
  * The welcome a guest gets on a Game's link (the QR code, the Invite link, a forwarded invitation): who they are,
- * whether they brought a gift, or just watch. Who someone is in a Game is their email, proved by the emailed link
- * (ADR 0007), so posting and playing wait for it; watching needs nothing.
+ * then whether they're playing or watching, or just watch. Who someone is in a Game is their email, proved by the
+ * emailed link (ADR 0007), so posting and playing wait for it; watching needs nothing.
+ *
+ * Playing is asked only once they're signed in, and only by ticking "I brought a gift" themselves, on its own,
+ * right before the button: people click through forms, and a Player without a gift leaves someone without one
+ * (Jim, 2026-12-09).
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
@@ -11,9 +15,9 @@ import { ThemeLogo } from "./theme.js";
 
 type Accept = (game: SharedGame | null, viewer?: Partial<Viewer>) => void;
 
-/** What the emailed link carries back: whether they're playing or a Guest, and their Name. */
-export const welcomeReturn = (gameId: string, as: "player" | "guest", name: string) => {
-  const path = `/games/${encodeURIComponent(gameId)}?as=${as}`;
+/** What the emailed link carries back: their Name. Playing or watching is asked once they're back. */
+export const welcomeReturn = (gameId: string, name: string) => {
+  const path = `/games/${encodeURIComponent(gameId)}?as=choose`;
   const withName = `${path}&name=${encodeURIComponent(name)}`;
   return withName.length <= 200 ? withName : path; // the server refuses longer; they'd be asked their Name again
 };
@@ -63,47 +67,42 @@ export function Welcome({ game, signedIn, accept, onWatch }: { game: GameView; s
         Welcome! Follow along with the gift swap here: who's up, every Gift that's opened, and the 💬 Chat.
       </p>
       <WelcomeForm game={game} signedIn={signedIn} accept={accept} onWatch={onWatch} />
+      {!signedIn && (
       <section className="card stack" aria-label="Just watch">
         <button type="button" className="secondary" onClick={onWatch}>
           Just watch
         </button>
         <p className="muted hint">No email needed to watch. You can join from the 👤 You tab any time.</p>
       </section>
+      )}
     </div>
   );
 }
 
 /**
- * Name, email and "I brought a gift". Signed out, it sends the sign-in link, which comes back to the Game and
- * finishes there (useWelcomeReturn). Signed in already, it joins or sets their Name at once.
+ * Signed out: their Name and email, for the sign-in link, which comes back to the Game. Signed in (back from the
+ * link, or already): their Name, and playing or watching (PlayOrWatch).
  */
 export function WelcomeForm({ game, signedIn, accept, onWatch }: { game: GameView; signedIn: boolean; accept: Accept; onWatch?: () => void }) {
+  if (signedIn) return <PlayOrWatch game={game} accept={accept} />;
+  return <SignInToJoin game={game} onWatch={onWatch} />;
+}
+
+function SignInToJoin({ game, onWatch }: { game: GameView; onWatch?: (() => void) | undefined }) {
   const api = useApi();
   const ids = useId();
   const [name, setName] = useState(() => api.guestName());
   const [email, setEmail] = useState("");
-  const [gift, setGift] = useState(false);
   const [status, setStatus] = useState<"idle" | "sending" | "sent">("idle");
   const [error, setError] = useState<string | null>(null);
-  const selfSignUp = game.rosterMode === "self";
-  const started = game.phase !== "setup";
-  // A Game made for later, before check-in opens: signing up is a plan; on the day they check in to confirm it.
-  const ahead = game.later && !game.checkIn.open && !started;
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
-    const as = gift ? "player" : "guest";
     setError(null);
     setStatus("sending");
-    if (signedIn) {
-      const failed = await finishJoining(api, game, as, trimmed, accept);
-      setStatus("idle");
-      if (failed) setError(failed);
-      return;
-    }
-    const sent = await api.requestLink(email, welcomeReturn(game.id, as, trimmed)).catch(() => "failed" as const);
+    const sent = await api.requestLink(email, welcomeReturn(game.id, trimmed)).catch(() => "failed" as const);
     if (sent === "sent") {
       api.setGuestName(trimmed);
       setStatus("sent");
@@ -124,8 +123,8 @@ export function WelcomeForm({ game, signedIn, accept, onWatch }: { game: GameVie
       <section className="card" aria-live="polite" aria-label="Check your email">
         <h2>Check your email</h2>
         <p>
-          We sent a link to <strong>{email.trim()}</strong>. Tap it to come back here as <strong>{name.trim()}</strong>
-          {gift ? (selfSignUp ? ", playing" : ", asking the Host to add you as a Player") : ""}.
+          We sent a link to <strong>{email.trim()}</strong>. Tap it to come back to <strong>{game.name}</strong> as{" "}
+          <strong>{name.trim()}</strong>, then say whether you're playing or watching.
         </p>
         <p className="muted">
           Not there in a minute or two? Check your <strong>spam or junk folder</strong> for an email from Elephant
@@ -147,7 +146,7 @@ export function WelcomeForm({ game, signedIn, accept, onWatch }: { game: GameVie
 
   return (
     <form className="card stack" onSubmit={submit} aria-label="Join this Game">
-      <h2>{signedIn ? "Who are you?" : "Join in"}</h2>
+      <h2>Join in</h2>
       <label htmlFor={`${ids}-name`}>Your name, as everyone will see it</label>
       <input
         id={`${ids}-name`}
@@ -158,49 +157,25 @@ export function WelcomeForm({ game, signedIn, accept, onWatch }: { game: GameVie
         value={name}
         onChange={(e) => setName(e.target.value)}
       />
-      {!signedIn && (
-        <>
-          <label htmlFor={`${ids}-email`}>Email address</label>
-          <input
-            id={`${ids}-email`}
-            type="email"
-            autoComplete="email"
-            inputMode="email"
-            required
-            aria-describedby={`${ids}-why-email`}
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-          {/* Almost nobody filled this in: say why it's asked, right where it's asked (Jim, 2026-12-05). */}
-          <p id={`${ids}-why-email`} className="muted hint why-email">
-            Your email is just your ID for this Game: we send one link so we know it's you. No password, no account, no
-            newsletters, and it isn't used beyond the Game.
-            {onWatch ? " Only watching? No email needed: Just watch is below." : ""}
-          </p>
-        </>
-      )}
-      <label className="check">
-        <input type="checkbox" checked={gift} onChange={(e) => setGift(e.target.checked)} />
-        {selfSignUp
-          ? ahead
-            ? "I'm planning to bring a gift, and play"
-            : game.later
-              ? "I brought my gift, and I'm playing"
-              : "I brought a gift, and I'm playing"
-          : "I brought a gift: ask the Host to add me as a Player"}
-      </label>
-      <p className="muted hint">
-        {gift && selfSignUp
-          ? started
-            ? "You'll join the Players not called yet."
-            : ahead
-              ? "You'll be on the Players list. On the day, you'll check in on your phone to say you brought it."
-              : "You'll be on the Players list, waiting for the Host to start."
-          : gift
-            ? "The Host adds you with a tap. Meanwhile you can chat and post photos."
-            : "You can chat and post photos as a guest."}
+      <label htmlFor={`${ids}-email`}>Email address</label>
+      <input
+        id={`${ids}-email`}
+        type="email"
+        autoComplete="email"
+        inputMode="email"
+        required
+        aria-describedby={`${ids}-why-email`}
+        value={email}
+        onChange={(e) => setEmail(e.target.value)}
+      />
+      {/* Almost nobody filled this in: say why it's asked, right where it's asked (Jim, 2026-12-05). */}
+      <p id={`${ids}-why-email`} className="muted hint why-email">
+        Your email is just your ID for this Game: we send one link so we know it's you. No password, no account, no
+        newsletters, and it isn't used beyond the Game.
+        {onWatch ? " Only watching? No email needed: Just watch is below." : ""}
       </p>
-      {!selfSignUp && (
+      <p className="muted hint">Back from the link, you'll say whether you're 🎁 playing or 👓 watching.</p>
+      {game.rosterMode !== "self" && (
         <p className="muted hint">On the Host's guest list already? Use the email they have for you, and you're in as yourself.</p>
       )}
       {error && (
@@ -209,13 +184,131 @@ export function WelcomeForm({ game, signedIn, accept, onWatch }: { game: GameVie
         </p>
       )}
       <button type="submit" disabled={!name.trim() || status === "sending"}>
-        {signedIn ? (gift ? (selfSignUp ? "Join as a Player" : "Ask to play") : "Join as a guest") : "Email me a link to join"}
+        Email me a link to join
       </button>
-      {!signedIn && (
-        <p className="muted hint">
-          Hosting this Game? Sign in here too, to run it from this device.
+      <p className="muted hint">Hosting this Game? Sign in here too, to run it from this device.</p>
+    </form>
+  );
+}
+
+/** What ticking "I brought a gift" says, in this Game: there now, planned (signing up ahead), or asking the Host. */
+function giftWords(game: GameView): { box: string; hint: string } {
+  const started = game.phase !== "setup";
+  const ahead = game.later && !game.checkIn.open && !started;
+  if (game.rosterMode !== "self")
+    return { box: "Yes, I brought a wrapped gift for the swap", hint: "The Host adds you as a Player with a tap. Meanwhile you can chat and post photos." };
+  if (ahead)
+    return {
+      box: "Yes, I'm bringing a wrapped gift for the swap",
+      hint: "You'll be on the Players list. On the day, you'll confirm on your phone that you have it with you.",
+    };
+  return {
+    box: "Yes, I brought a wrapped gift, and it's here for the swap",
+    hint: started ? "You'll join the Players not called yet." : "You'll be on the Players list, waiting for the Host to start.",
+  };
+}
+
+/**
+ * The box a would-be Player ticks themselves, on its own and right before the button: they brought a gift. Kindly
+ * worded, since forgetting happens, and saying watching is just as welcome.
+ */
+export function GiftPromise({ game, checked, onChange }: { game: GameView; checked: boolean; onChange: (checked: boolean) => void }) {
+  const { box, hint } = giftWords(game);
+  return (
+    <div className="gift-promise stack">
+      <p className="gift-promise-why">
+        Each Player puts one wrapped gift on the pile, so there's a gift for everyone. No gift today? No problem:
+        watching is fun too, and you can still chat and vote.
+      </p>
+      <label className="check gift-promise-box">
+        <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} />
+        <span>🎁 {box}</span>
+      </label>
+      <p className="muted hint">{hint}</p>
+    </div>
+  );
+}
+
+/**
+ * Signed in and new to the Game: their Name, then 🎁 playing or 👓 watching, picked on purpose (nothing is picked to
+ * start with). Playing needs the gift box ticked before its button works.
+ */
+export function PlayOrWatch({ game, accept }: { game: GameView; accept: Accept }) {
+  const api = useApi();
+  const ids = useId();
+  const [name, setName] = useState(() => api.guestName());
+  const [as, setAs] = useState<"player" | "guest" | null>(null);
+  const [gift, setGift] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const selfSignUp = game.rosterMode === "self";
+  const ready = name.trim() !== "" && (as === "guest" || (as === "player" && gift));
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!ready || !as) return;
+    setError(null);
+    setBusy(true);
+    const failed = await finishJoining(api, game, as, name.trim(), accept);
+    setBusy(false);
+    if (failed) setError(failed);
+  }
+
+  return (
+    <form className="card stack play-or-watch" onSubmit={submit} aria-label="Playing or watching?">
+      <h2>You're joining {game.name}</h2>
+      <label htmlFor={`${ids}-name`}>Your name, as everyone will see it</label>
+      <input
+        id={`${ids}-name`}
+        autoComplete="given-name"
+        autoCapitalize="words"
+        maxLength={100}
+        required
+        value={name}
+        onChange={(e) => setName(e.target.value)}
+      />
+      <fieldset className="choices">
+        <legend>Are you playing or watching?</legend>
+        <label className={`choice${as === "player" ? " picked" : ""}`}>
+          <input type="radio" name={`${ids}-as`} checked={as === "player"} onChange={() => setAs("player")} />
+          <span className="choice-icon" aria-hidden="true">
+            🎁
+          </span>
+          <span>
+            <strong>Playing</strong>
+            <br />
+            <span className="muted">I brought a gift for the swap</span>
+          </span>
+        </label>
+        <label className={`choice${as === "guest" ? " picked" : ""}`}>
+          <input
+            type="radio"
+            name={`${ids}-as`}
+            checked={as === "guest"}
+            onChange={() => {
+              setAs("guest");
+              setGift(false);
+            }}
+          />
+          <span className="choice-icon" aria-hidden="true">
+            👓
+          </span>
+          <span>
+            <strong>Watching</strong>
+            <br />
+            <span className="muted">Follow along, chat and vote</span>
+          </span>
+        </label>
+      </fieldset>
+      {as === "player" && <GiftPromise game={game} checked={gift} onChange={setGift} />}
+      {error && (
+        <p className="error" role="alert">
+          {error}
         </p>
       )}
+      <button type="submit" disabled={!ready || busy}>
+        {as === "guest" ? "👓 Join as a guest" : selfSignUp ? "🎁 Join as a Player" : "🎁 Ask the Host to add me"}
+      </button>
     </form>
   );
 }
@@ -251,12 +344,12 @@ async function finishJoining(api: ReturnType<typeof useApi>, game: GameView, as:
 }
 
 /**
- * Back from the emailed link, signed in: `?as=player|guest&name=…` says what they asked for on the welcome screen.
- * Done once, then the address is tidied. A Host or Co-host gets the console, so there's nothing to do for them;
- * someone who already has a place in the Game keeps it. True while that's still under way, so the welcome
- * screen doesn't flash up in the meantime.
+ * Back from the emailed link, signed in: `?as=…&name=…` carries the Name they gave on the welcome screen, which
+ * fills in PlayOrWatch. Nobody is made a Player here, not even by an older link that said `as=player`: they say so
+ * themselves, now they're back. Done once, then the address is tidied. True while that's under way, so the
+ * welcome screen doesn't flash up in the meantime.
  */
-export function useWelcomeReturn(game: GameView | null | "loading", signedIn: boolean | "loading", accept: Accept): boolean {
+export function useWelcomeReturn(game: GameView | null | "loading", signedIn: boolean | "loading"): boolean {
   const api = useApi();
   const { search, pathname } = useLocation();
   const navigate = useNavigate();
@@ -265,16 +358,13 @@ export function useWelcomeReturn(game: GameView | null | "loading", signedIn: bo
   useEffect(() => {
     if (done.current || game === "loading" || signedIn === "loading") return;
     const params = new URLSearchParams(search);
-    const as = params.get("as");
-    if (!game || signedIn !== true || (as !== "player" && as !== "guest")) return setFinishing(false);
+    if (!game || signedIn !== true || !params.has("as")) return setFinishing(false);
     done.current = true;
     const name = params.get("name")?.trim();
     navigate(pathname, { replace: true });
-    if (!name || game.role !== null || knownIn(game)) return setFinishing(false);
-    void finishJoining(api, game, as, name, accept).finally(() =>
-      setFinishing(false),
-    );
-  }, [game, signedIn, search, pathname, navigate, api, accept]);
+    if (name && game.role === null && !knownIn(game)) api.setGuestName(name);
+    setFinishing(false);
+  }, [game, signedIn, search, pathname, navigate, api]);
   return finishing;
 }
 
@@ -324,6 +414,7 @@ export function CopyInvitation({ game, className = "secondary" }: { game: GameVi
 export function AskToPlay({ game, accept }: { game: GameView; accept: Accept }) {
   const api = useApi();
   const [busy, setBusy] = useState(false);
+  const [gift, setGift] = useState(false);
   const name = game.myName?.name ?? game.myName?.pending ?? api.guestName();
   if (game.phase === "ended") return <p className="card muted">You followed along as a guest.</p>;
 
@@ -349,9 +440,12 @@ export function AskToPlay({ game, accept }: { game: GameView; accept: Accept }) 
         <>
           <p>You're following along as a guest. The Host adds the Players for this Game.</p>
           {name && (
-            <button type="button" className="secondary" disabled={busy} onClick={() => void change(true)}>
-              I brought a gift: ask to play
-            </button>
+            <>
+              <GiftPromise game={game} checked={gift} onChange={setGift} />
+              <button type="button" className="secondary" disabled={busy || !gift} onClick={() => void change(true)}>
+                🎁 Ask the Host to add me
+              </button>
+            </>
           )}
         </>
       )}

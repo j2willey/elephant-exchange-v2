@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
-import { runId, shownNow, signIn } from "./support";
+import { playOrWatch, runId, shownNow, signIn } from "./support";
 
 /**
  * A whole party on one machine, the way Jim can't test it with one phone and one laptop: the Host and a Co-host
@@ -88,9 +88,9 @@ test("a whole party: Host and Co-host share the console, guests follow on their 
     await page.goto(gameUrl);
     const join = page.getByRole("form", { name: /join this game/i });
     await join.getByLabel(/your name/i).fill(name);
-    await join.getByRole("checkbox", { name: /i brought a gift/i }).check();
     await signIn(page, `${name.toLowerCase()}-${run}@example.com`);
     await expect(page).toHaveURL(gameUrl);
+    await playOrWatch(page, true);
     await page.getByRole("tab", { name: /^you$/i }).click();
     await expect(page.getByText(new RegExp(`you're playing as ${name}`, "i"))).toBeVisible();
     guests[name] = page;

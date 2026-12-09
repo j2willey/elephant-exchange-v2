@@ -3,9 +3,9 @@
  * well before the start; everyone who signed up ahead confirms on their phone that they brought their gift. Only
  * those checked in are called, so nobody who forgot theirs takes a Gift from someone else.
  */
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Command } from "@elephant/rules";
-import type { CommandResult, GameView, SharedGame, Viewer } from "./api.js";
+import type { CommandResult, GameView, LeftPlayer, SharedGame, Viewer } from "./api.js";
 import { useApi } from "./ApiContext.js";
 
 const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);
@@ -66,11 +66,12 @@ export function StartControls({ game, send, openCheckIn }: { game: GameView; sen
 /**
  * For the Host and Co-hosts once check-in is open: how many have checked in, and who hasn't, each to check in by
  * hand (here with their gift, or no phone) or mark as not playing. Before the start it always shows the count;
- * after, only while someone still hasn't checked in.
+ * after, only while someone still hasn't checked in. In a Game made for right now, it shows while a Player from the
+ * guest list hasn't yet confirmed their gift.
  */
 export function CheckInList({ game, send }: { game: GameView; send: (c: Command) => Promise<void> }) {
   const { open, waiting } = game.checkIn;
-  if (!open || game.phase === "ended" || (game.phase !== "setup" && waiting.length === 0)) return null;
+  if (game.phase === "ended" || (!open && waiting.length === 0) || (game.phase !== "setup" && waiting.length === 0)) return null;
   const out = notCheckedIn(game);
   return (
     <section className="check-in-list stack" aria-label="Check-in">
@@ -109,7 +110,8 @@ export function CheckInAsk({ game, accept }: { game: GameView; accept: (game: Sh
   const api = useApi();
   const [watching, setWatching] = useState(false);
   const [failed, setFailed] = useState(false);
-  const due = game.checkIn.open && game.phase !== "ended" && game.me !== null && game.checkIn.waiting.includes(game.me.playerId);
+  // Once check-in is open, or in a Game made for right now, for a Player the Host put on the guest list.
+  const due = game.phase !== "ended" && game.me !== null && game.checkIn.waiting.includes(game.me.playerId);
 
   if (watching)
     return (
@@ -147,5 +149,116 @@ export function CheckInAsk({ game, accept }: { game: GameView; accept: (game: Sh
         </p>
       )}
     </section>
+  );
+}
+
+/**
+ * A Player's way off the Players, on their You tab: they clicked through, or find they've no gift after all. They
+ * follow along as a Guest by the same name. Not once they've played or hold a Gift (the rules refuse), nor while
+ * it's their Turn (the Host sorts that out). Rejoining puts them back in the random Draw, not at the end of a line.
+ */
+export function LeavePlayers({ game, accept }: { game: GameView; accept: (game: SharedGame | null, viewer?: Partial<Viewer>) => void }) {
+  const api = useApi();
+  const [asking, setAsking] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const me = game.me?.playerId;
+  if (!me || (game.phase !== "setup" && game.phase !== "playing")) return null;
+  if (game.checkIn.waiting.includes(me)) return null; // CheckInAsk is asking them already
+  if (game.active.includes(me) || game.gifts.some((g) => g.holderId === me)) return null;
+  const name = game.players.find((p) => p.id === me)?.name ?? null;
+
+  async function leave() {
+    setBusy(true);
+    const result = await api.checkIn(game.id, false);
+    setBusy(false);
+    if (!result.ok) return setError(result.message.endsWith(".") ? result.message : `${result.message}.`);
+    accept(result.game, { me: null, myName: { name, locked: false, pending: null } });
+  }
+
+  if (!asking)
+    return (
+      <button type="button" className="link" onClick={() => setAsking(true)}>
+        Not playing after all?
+      </button>
+    );
+  return (
+    <div className="stack leave-players" role="group" aria-label="Not playing after all?">
+      <p>
+        <strong>Take yourself off the Players?</strong> No worries, it happens. You'll follow along as a guest, by the
+        same name, and can still chat and vote.
+      </p>
+      <div className="inline">
+        <button type="button" disabled={busy} onClick={() => void leave()}>
+          👓 Yes, I'll watch
+        </button>
+        <button type="button" className="secondary" disabled={busy} onClick={() => setAsking(false)}>
+          🎁 Keep me in
+        </button>
+      </div>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** For the Host and Co-hosts: Players who took themselves off the Players, each until someone says OK. */
+export function LeftPanel({ game, changes }: { game: GameView; changes: number }) {
+  const api = useApi();
+  const [left, setLeft] = useState<LeftPlayer[]>([]);
+  const [seen, setSeen] = useState(0);
+  useEffect(() => {
+    if (game.role === null) return setLeft([]);
+    let current = true;
+    api.leftPlayers(game.id).then(
+      (list) => current && setLeft(list),
+      () => {}, // keep what we had
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, game.id, game.role, changes, seen]);
+  if (left.length === 0) return null;
+  const time = (at: number) => new Date(at).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return (
+    <section className="card names-waiting" aria-label="Left the Players">
+      <h2>Left the Players</h2>
+      <ul className="people">
+        {left.map((l) => (
+          <li key={l.key} aria-label={l.name}>
+            <span className="person">
+              <strong>{l.name}</strong> isn't playing after all, and is watching instead ({time(l.at)}).
+            </span>
+            <button type="button" className="secondary" onClick={() => void api.dismissLeft(game.id, l.key).then(() => setSeen((n) => n + 1))}>
+              OK
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/**
+ * Whether the Host or a Co-host can call this Player next: the Game is under way (not the Final Round), and they're
+ * checked in but not called yet. Everyone else is still drawn at random.
+ */
+export const canCallNext = (game: GameView, playerId: string) =>
+  game.phase === "playing" &&
+  !game.active.includes(playerId) &&
+  !game.onDeck.includes(playerId) &&
+  !game.checkIn.waiting.includes(playerId) &&
+  !game.gifts.some((g) => g.holderId === playerId);
+
+/** Under the Players for the Host and Co-hosts during play: how the next Player is chosen, and Call next. */
+export function CallNextHint() {
+  return (
+    <p className="muted hint">
+      Each next Player is drawn at random from those not called yet. Someone who has to leave early? Call next puts
+      them up next, ahead of the draw.
+    </p>
   );
 }
