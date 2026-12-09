@@ -1,6 +1,6 @@
 import { execSync } from "node:child_process";
 import { expect, test, type Page } from "@playwright/test";
-import { runId, shownNow, signIn } from "./support";
+import { playOrWatch, runId, shownNow, signIn } from "./support";
 
 /**
  * Every way into a Game, each from its own phone: the paths a Host can't try alone. Two Games: one where the Host
@@ -74,6 +74,8 @@ test("the Host enters the Players: one signs in with the email the Host has, one
   await ann.goto("/login");
   await signIn(ann, email("Ann"));
   await ann.goto(gameUrl);
+  // On the guest list, but is her gift here? She says so on her phone before she can be called.
+  await ann.getByRole("region", { name: /^check in$/i }).getByRole("button", { name: /yes, i'm playing/i }).click();
   await playingAs(ann, "Ann");
   await expect(roster(host).getByRole("listitem").filter({ hasText: "Ann" })).toContainText(/✓ in/); // live
 
@@ -85,6 +87,7 @@ test("the Host enters the Players: one signs in with the email the Host has, one
   const bob = await phone();
   await bob.goto(invitationFor(email("Bob"))!);
   await expect(bob).toHaveURL(gameUrl);
+  await bob.getByRole("region", { name: /^check in$/i }).getByRole("button", { name: /yes, i'm playing/i }).click();
   await playingAs(bob, "Bob");
   await expect(roster(host).getByRole("listitem").filter({ hasText: "Bob" })).toContainText(/✓ in/);
 
@@ -98,9 +101,9 @@ test("the Host enters the Players: one signs in with the email the Host has, one
   await dan.goto(gameUrl);
   const join = dan.getByRole("form", { name: /join this game/i });
   await join.getByLabel(/your name/i).fill("Dan");
-  await join.getByRole("checkbox", { name: /i brought a gift/i }).check();
   await signIn(dan, email("Dan"));
   await expect(dan).toHaveURL(gameUrl);
+  await playOrWatch(dan, true);
   const asking = host.getByRole("region", { name: /asking to play/i });
   await asking.getByRole("listitem", { name: "Dan" }).getByRole("button", { name: /add as player/i }).click();
   await expect(roster(host).getByText("Dan", { exact: true })).toBeVisible();
@@ -128,10 +131,10 @@ test("a Game for later: sign up ahead, check in on the day, forget a gift, or ar
     await page.goto(gameUrl);
     const join = page.getByRole("form", { name: /join this game/i });
     await join.getByLabel(/your name/i).fill(name);
-    // Before the day it's "I'm planning to bring a gift"; after the start, "I brought my gift".
-    await join.getByRole("checkbox", { name: /i brought|planning to bring/i }).setChecked(gift);
     await signIn(page, email(name));
     await expect(page).toHaveURL(gameUrl);
+    // Before the day the box says "I'm bringing a wrapped gift"; on the day, "I brought a wrapped gift".
+    await playOrWatch(page, gift);
     return page;
   }
 

@@ -28,6 +28,22 @@ describe("The guest list (Players with emails)", () => {
     expect((await game(await signedIn("bob@corp.example"))).me).toBeNull();
   });
 
+  it("asks a Player put on the guest list to confirm their gift, whether added with the email or given one after", async () => {
+    const { app, id, host, add, setEmail, game, signedIn } = await setup();
+    const { playerId: ann } = (await (await add("Ann", "ann@corp.example")).json()) as { playerId: string };
+    await app.request(`/api/games/${id}/commands`, post({ type: "AddPlayer", playerId: "bob", name: "Bob" }, host));
+    expect(((await game(host)) as unknown as { checkIn: { waiting: string[] } }).checkIn.waiting).toEqual([ann]);
+    expect((await setEmail("bob", "bob@corp.example")).status).toBe(204);
+    expect(((await game(host)) as unknown as { checkIn: { waiting: string[] } }).checkIn.waiting).toEqual([ann, "bob"]);
+
+    // Bob says yes on his phone; saving his email again doesn't ask him a second time.
+    const bob = await signedIn("bob@corp.example");
+    await app.request(`/api/games/${id}/me/check-in`, post({ playing: true }, bob));
+    await setEmail("bob", "bob@corp.example");
+    expect(((await game(host)) as unknown as { checkIn: { waiting: string[] } }).checkIn.waiting).toEqual([ann]);
+    expect((await game(bob)).me).toEqual({ playerId: "bob" });
+  });
+
   it("shows the Host each email and whether that person has opened the Game yet; guests can't see it", async () => {
     const { add, list, game, signedIn } = await setup();
     await add("Ann", "ann@corp.example");

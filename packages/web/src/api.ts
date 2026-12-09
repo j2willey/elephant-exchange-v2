@@ -1,7 +1,7 @@
 import { reportSignals } from "./signals.js";
 import type { Command, GameOptions, GameSettings, Phase, RuleErrorCode } from "@elephant/rules";
 import { io } from "socket.io-client";
-import type { AdminGame, AdminPerson, AdminVisitors, Emoji, FeedbackAsk, FeedbackSummary, FrontPage, FrontPageAdmin, StatsSummary, SystemReport, Testimonial, GameView, Moderation, MyGame, MyOrg, PendingName, Person, Post, RosterMode, ScreenMode, Session, SharedGame, StaffMember, GuestListEntry, Watcher, AskingToPlay, Theme, VoteDisplay } from "./wire";
+import type { AdminGame, AdminPerson, AdminVisitors, Emoji, FeedbackAsk, FeedbackSummary, FrontPage, FrontPageAdmin, StatsSummary, SystemReport, Testimonial, GameView, Moderation, MyGame, MyOrg, PendingName, Person, Post, RosterMode, ScreenMode, Session, SharedGame, StaffMember, GuestListEntry, Watcher, AskingToPlay, LeftPlayer, Theme, VoteDisplay } from "./wire";
 
 export type {
   AdminGame,
@@ -27,6 +27,7 @@ export type {
   MyOrg,
   PendingName,
   AskingToPlay,
+  LeftPlayer,
   Person,
   Post,
   Quote,
@@ -138,7 +139,7 @@ export type RenameWho = { playerId: string } | { postId: string } | { key: strin
 export const isReturnPath = (path: string) => /^\/(?![/\\])[\x21-\x7e]*$/.test(path) && path.length <= 200;
 
 
-export type CommandResult = { ok: true; game: SharedGame } | { ok: false; code: RuleErrorCode | "CheckInFirst" | "Forbidden" | "Failed"; message: string };
+export type CommandResult = { ok: true; game: SharedGame } | { ok: false; code: RuleErrorCode | "CheckInFirst" | "YourTurn" | "Forbidden" | "Failed"; message: string };
 
 export interface ApiOptions {
   /** Where live updates come from; the page's own origin when left out. */
@@ -783,6 +784,18 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     /** The Staff add someone asking to play as a Player, or not. */
     async answerAsk(gameId: string, key: string, add: boolean): Promise<boolean> {
       return (await postJson(`/api/games/${encodeURIComponent(gameId)}/asking`, { key, add })).ok;
+    },
+
+    /** For the Staff: Players who took themselves off the Players lately, for a note until someone says OK. */
+    async leftPlayers(gameId: string): Promise<LeftPlayer[]> {
+      const res = await fetchFn(`/api/games/${encodeURIComponent(gameId)}/left`);
+      if (!res.ok) throw new Error(`loading who left failed: ${res.status}`);
+      return ((await res.json()) as { left: LeftPlayer[] }).left;
+    },
+
+    /** The Staff have seen that someone left: the note goes, on every console. */
+    async dismissLeft(gameId: string, key: string): Promise<boolean> {
+      return (await fetchFn(`/api/games/${encodeURIComponent(gameId)}/left/${encodeURIComponent(key)}`, { method: "DELETE" })).ok;
     },
 
     /** Under Approve names: the names people asked for, waiting for the Host or a Co-host. */

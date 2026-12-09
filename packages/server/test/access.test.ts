@@ -27,6 +27,7 @@ function setup() {
     rosterOf: (game) => game.roster.map((id) => ({ id, name: id })),
     latest: (id) => fakeGames[id]!,
     approveNames: () => false,
+    confirmsNow: () => false,
     command: () => undefined,
     renameAuthor: () => undefined,
     postsChanged: () => undefined,

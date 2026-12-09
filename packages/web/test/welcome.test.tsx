@@ -25,14 +25,16 @@ async function onYouTab() {
 
 const welcomeForm = () => screen.findByRole("form", { name: /join this game/i });
 
-async function fillIn(user: ReturnType<typeof userEvent.setup>, { name, email, gift }: { name: string; email: string; gift: boolean }) {
+async function fillIn(user: ReturnType<typeof userEvent.setup>, { name, email }: { name: string; email: string }) {
   const form = await welcomeForm();
   await user.type(within(form).getByLabelText(/your name/i), name);
   await user.type(within(form).getByLabelText(/email/i), email);
-  if (gift) await user.click(within(form).getByRole("checkbox", { name: /i brought a gift/i }));
   await user.click(within(form).getByRole("button", { name: /email me a link/i }));
   expect(await screen.findByText(/check your email/i)).toBeInTheDocument();
 }
+
+const playOrWatch = () => screen.findByRole("form", { name: /playing or watching/i });
+const giftBox = /i brought a wrapped gift/i;
 
 describe("The welcome screen on a Game's link", () => {
   it("greets someone new with the Game, When & where, and a way to join or just watch", async () => {
@@ -49,7 +51,8 @@ describe("The welcome screen on a Game's link", () => {
     expect(within(form).getByLabelText(/email/i)).toHaveAccessibleDescription(
       /just your id for this game.*so we know it's you.*no password, no account, no newsletters.*isn't used beyond the game.*only watching\? no email needed/i,
     );
-    expect(within(form).getByRole("checkbox", { name: /i brought a gift/i })).not.toBeChecked();
+    // Playing is asked only once they're back from the link, never in the same form as the email.
+    expect(within(form).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /just watch/i }));
@@ -63,14 +66,23 @@ describe("The welcome screen on a Game's link", () => {
     expect(screen.queryByRole("button", { name: /just watch/i })).not.toBeInTheDocument();
   });
 
-  it("brings someone who brought a gift back from the emailed link as a Player, waiting for the start", async () => {
+  it("brings someone back from the emailed link to say they're playing, which needs the gift box ticked", async () => {
     const { origin, id, user, linkFor, host } = await party();
     const phone = browser(origin);
     const first = openApp(phone, `/games/${id}`, { welcome: true });
-    await fillIn(user, { name: "Eve", email: "eve@example.com", gift: true });
+    await fillIn(user, { name: "Eve", email: "eve@example.com" });
     first.unmount();
 
     openApp(phone, linkFor("eve@example.com"));
+    const form = await playOrWatch();
+    expect(within(form).getByRole("heading", { name: /you're joining office swap/i })).toBeInTheDocument();
+    expect(within(form).getByLabelText(/your name/i)).toHaveValue("Eve");
+    expect((await host.game(id))?.players.map((p) => p.name)).toEqual(["Ann"]); // not a Player just for coming back
+    await user.click(within(form).getByRole("radio", { name: /playing/i }));
+    const join = within(form).getByRole("button", { name: /join as a player/i });
+    expect(join).toBeDisabled();
+    await user.click(within(form).getByRole("checkbox", { name: giftBox }));
+    await user.click(join);
     const status = await screen.findByRole("status", { name: /who's up/i });
     await waitFor(() => expect(status).toHaveTextContent(/waiting for the host to start · 2 players/i));
     await onYouTab();
@@ -82,10 +94,14 @@ describe("The welcome screen on a Game's link", () => {
     const { origin, id, user, linkFor, host } = await party();
     const phone = browser(origin);
     const first = openApp(phone, `/games/${id}`, { welcome: true });
-    await fillIn(user, { name: "Gil", email: "gil@example.com", gift: false });
+    await fillIn(user, { name: "Gil", email: "gil@example.com" });
     first.unmount();
 
     openApp(phone, linkFor("gil@example.com"));
+    const form = await playOrWatch();
+    await user.click(within(form).getByRole("radio", { name: /watching/i }));
+    expect(within(form).queryByRole("checkbox")).not.toBeInTheDocument();
+    await user.click(within(form).getByRole("button", { name: /join as a guest/i }));
     await onYouTab();
     expect(await screen.findByText(/you're posting as gil/i)).toBeInTheDocument();
     expect((await host.game(id))?.players.map((p) => p.name)).toEqual(["Ann"]);
@@ -96,12 +112,15 @@ describe("The welcome screen on a Game's link", () => {
     const phone = browser(origin);
     const first = openApp(phone, `/games/${id}`, { welcome: true });
     const form = await welcomeForm();
-    expect(within(form).getByRole("checkbox", { name: /ask the host to add me as a player/i })).toBeInTheDocument();
     expect(within(form).getByText(/on the host's guest list already/i)).toBeInTheDocument();
-    await fillIn(user, { name: "Gil", email: "gil@example.com", gift: true });
+    await fillIn(user, { name: "Gil", email: "gil@example.com" });
     first.unmount();
 
     openApp(phone, linkFor("gil@example.com"));
+    const choose = await playOrWatch();
+    await user.click(within(choose).getByRole("radio", { name: /playing/i }));
+    await user.click(within(choose).getByRole("checkbox", { name: giftBox }));
+    await user.click(within(choose).getByRole("button", { name: /ask the host to add me/i }));
     await onYouTab();
     expect(await screen.findByText(/you've asked to play/i)).toBeInTheDocument();
     expect(await screen.findByText(/you're posting as gil/i)).toBeInTheDocument();
@@ -112,7 +131,7 @@ describe("The welcome screen on a Game's link", () => {
     const { origin, id, user, linkFor } = await party();
     const phone = browser(origin);
     const first = openApp(phone, `/games/${id}`, { welcome: true });
-    await fillIn(user, { name: "Hal", email: "host@example.com", gift: false });
+    await fillIn(user, { name: "Hal", email: "host@example.com" });
     first.unmount();
 
     openApp(phone, linkFor("host@example.com"));
@@ -120,13 +139,15 @@ describe("The welcome screen on a Game's link", () => {
     expect(screen.queryByRole("form", { name: /join this game/i })).not.toBeInTheDocument();
   });
 
-  it("asks someone already signed in only their name, and joins them at once", async () => {
+  it("asks someone already signed in their name and playing or watching, and joins them at once", async () => {
     const { signedIn, id, user } = await party();
     openApp(await signedIn("dan@example.com"), `/games/${id}`, { welcome: true });
-    const form = await welcomeForm();
+    const form = await playOrWatch();
     expect(within(form).queryByLabelText(/email/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /just watch/i })).not.toBeInTheDocument();
     await user.type(within(form).getByLabelText(/your name/i), "Dan");
-    await user.click(within(form).getByRole("checkbox", { name: /i brought a gift/i }));
+    await user.click(within(form).getByRole("radio", { name: /playing/i }));
+    await user.click(within(form).getByRole("checkbox", { name: giftBox }));
     await user.click(within(form).getByRole("button", { name: /join as a player/i }));
     await onYouTab();
     expect(await screen.findByText(/you're playing as dan/i)).toBeInTheDocument();

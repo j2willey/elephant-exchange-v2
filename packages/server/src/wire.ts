@@ -53,6 +53,12 @@ export interface AskingToPlay {
   key: string;
   name: string;
 }
+/** For the Host and Co-hosts: a Player who took themselves off the Players, and when (ms since 1970). */
+export interface LeftPlayer {
+  key: string;
+  name: string;
+  at: number;
+}
 /** A Game as the person looking is shown it. */
 export type GameView = SharedGame & Viewer;
 

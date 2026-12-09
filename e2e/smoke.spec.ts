@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { runId, signIn } from "./support";
+import { playOrWatch, runId, signIn } from "./support";
 
 test("a Host runs a Game while a guest follows along on their phone", async ({ browser, browserName }) => {
   const run = runId(browserName);
@@ -27,9 +27,9 @@ test("a Host runs a Game while a guest follows along on their phone", async ({ b
   await guest.goto(gameUrl); // a Game's own address, straight from the server
   const join = guest.getByRole("form", { name: /join this game/i });
   await join.getByLabel(/your name/i).fill("Cat");
-  await join.getByRole("checkbox", { name: /i brought a gift/i }).check();
   await signIn(guest, `guest-${run}@example.com`);
-  await expect(guest).toHaveURL(gameUrl); // back at the Game, the address tidied once they've joined
+  await expect(guest).toHaveURL(gameUrl); // back at the Game, the address tidied
+  await playOrWatch(guest, true); // only now: playing, and ticking that they brought a gift
   await guest.getByRole("tab", { name: /^you$/i }).click();
   await expect(guest.getByText(/you're playing as cat/i)).toBeVisible();
   await expect(host.getByText("Cat", { exact: true })).toBeVisible(); // live, on the Host's phone

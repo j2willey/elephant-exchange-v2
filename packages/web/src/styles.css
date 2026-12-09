@@ -4025,6 +4025,59 @@ kbd {
   background: var(--brand);
 }
 
+/* Playing or watching, picked on purpose once signed in (Welcome.tsx): two big choices, then the gift box. */
+.play-or-watch .choices {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.play-or-watch .choices legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.choice.picked {
+  border-color: var(--brand);
+}
+.choice-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+/* "I brought a gift": on its own, hard to miss, so nobody becomes a Player by clicking through. */
+.gift-promise {
+  padding: 12px 14px;
+  border: 2px dashed var(--brand);
+  border-radius: var(--radius);
+}
+.gift-promise-why {
+  margin: 0;
+}
+label.check.gift-promise-box {
+  font-size: 1.1rem;
+  font-weight: 600;
+  align-items: flex-start;
+}
+label.check.gift-promise-box input {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
+.leave-players {
+  border-left: 4px solid var(--line);
+  padding-left: 12px;
+}
+
 /*
  * The Game's QR code on a phone, for someone else to scan from it: as big as the phone allows, on white so a
  * camera reads it under any Game Look.

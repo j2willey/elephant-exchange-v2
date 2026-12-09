@@ -48,6 +48,9 @@ _Avoid_: Participant
 A signed-in person following a Game who did not bring a Gift and is not a Player.
 _Avoid_: Spectator, viewer
 
+**Playing or watching**:
+What someone says once they're back in a Game from the emailed sign-in link, never before: 🎁 **Playing** or 👓 **Watching**. Playing works only once they tick, themselves, that they brought a wrapped gift: people click through forms, and a Player without a gift leaves someone else without one (Jim, 2026-12-09). Watching makes them a Guest. A Player who finds they've no gift after all can take themselves off (**Not playing after all?** on their You tab), until it's their Turn or they hold a Gift; they're then a Guest by the same name, and the Host and Co-hosts get a note. Joining again puts them back in the random Draw, not at the end of a line.
+
 **Name**:
 What a person goes by in a Game, for everyone to see: a Player's name on the Roster, or the one a Guest posts as. One per person per Game; changing it changes it on their earlier Posts too. The Host or a Co-host can rename anyone, from the Roster or from one of their Posts, and **lock** the name so its owner can't change it back (for an unkind name). Names go live at once, unless the Host has switched on **Approve names** (for a tough crowd): then a name someone picks for themselves shows as "New player" or "Guest" until the Host or a Co-host approves it or renames them. Names the Host and Co-hosts give, or pick for themselves, never wait.
 _Avoid_: Nickname, handle, display name
@@ -60,7 +63,7 @@ An email the Host sends from the app to someone on the guest list, with a link o
 _Avoid_: Invite code, ticket
 
 **Check-in**:
-In a Game made for **later** (the Host chose "Later: I'll send the link ahead" over "Right now: everyone's here"), the step between creating the Game and starting it. On the day, as people arrive and well before the start, the Host or a Co-host opens check-in; everyone who signed up ahead (a Player with an email, from their own sign-up or the guest list) answers on their phone "Did you bring your gift today?": **Yes, I'm playing** checks them in; **I forgot it, I'll watch** makes them a Guest by the same name. The Host or a Co-host can check anyone in, or mark them not playing. A Player the Host typed in without an email, and the Host or a Co-host who plays, count as checked in. Starting the Game draws only Players who've checked in; one who checks in later joins those not yet called, like a Late Arrival, and one who never does is never called. A Game made for right now has no check-in: signing up in the room is checking in.
+In a Game made for **later** (the Host chose "Later: I'll send the link ahead" over "Right now: everyone's here"), the step between creating the Game and starting it. On the day, as people arrive and well before the start, the Host or a Co-host opens check-in; everyone who signed up ahead (a Player with an email, from their own sign-up or the guest list) answers on their phone "Did you bring your gift today?": **Yes, I'm playing** checks them in; **I forgot it, I'll watch** makes them a Guest by the same name. The Host or a Co-host can check anyone in, or mark them not playing. A Player the Host typed in without an email, and the Host or a Co-host who plays, count as checked in. Starting the Game draws only Players who've checked in; one who checks in later joins those not yet called, like a Late Arrival, and one who never does is never called. A Game made for right now has no check-in: signing up in the room, ticking that you brought a gift, is checking in. Except for a Player on the guest list (the Host gave their email): good intentions aren't a gift on the table, so they too confirm on their phone, "Did you bring your gift today?", before they can be drawn, in either kind of Game.
 _Avoid_: RSVP, attendance
 
 **Late Arrival**:
@@ -96,6 +99,9 @@ How a Game's Roster is built: **Host-entered** (only the Host and Co-hosts add P
 **Draw**:
 Choosing the next Player to call up, at random, from the Players not yet called. Nobody knows their place in line ahead of time.
 _Avoid_: Draw number, ticket, pick order
+
+**Call next**:
+The Host or a Co-host putting a Player not yet called at the front of On Deck, ahead of the Draw, for someone who has to leave early. Everyone else is still drawn at random. Not in the Final Round.
 
 **Gift**:
 A wrapped or opened present in the Game; each opened Gift is held by exactly one Player, except a Returned Gift during the Final Round. An opened Gift has a name and may have details ("Breville, barely used"); the Host can correct either at any time, which is not a Pick and is never undone. To keep up with a fast party, a Gift may be opened with no name: it's called "Ann's gift" (by who opened it, even after it's stolen), and the consoles ask **What is it?** until the Host or a Co-host names it; phones show it as details coming.

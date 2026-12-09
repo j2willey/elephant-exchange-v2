@@ -21,11 +21,21 @@ export type Command =
   | { type: "OpenCheckIn"; notConfirmed: PlayerId[] }
   /** A Player checks in (or the Host checks them in): they brought their gift, and can be drawn. */
   | { type: "ConfirmPlayer"; playerId: PlayerId }
+  /**
+   * A Player not called yet must confirm their gift before they can be drawn: the Host just put their email on the
+   * guest list, in a Game made for right now (or once check-in is open). The server sends it, never a console.
+   */
+  | { type: "UnconfirmPlayer"; playerId: PlayerId }
   | { type: "StartGame" }
   | { type: "OpenGift"; playerId: PlayerId; giftId: GiftId; name: string; description?: string }
   | { type: "Steal"; playerId: PlayerId; giftId: GiftId }
   | { type: "ChangeSettings"; settings: Partial<GameSettings> }
   | { type: "Skip"; playerId: PlayerId }
+  /**
+   * The Host or a Co-host calls a Player not yet called to go next, ahead of the random Draw (they have to leave
+   * early): they go to the front of On Deck. Everyone else is still drawn at random.
+   */
+  | { type: "CallNext"; playerId: PlayerId }
   | { type: "RemovePlayer"; playerId: PlayerId }
   | { type: "Undo" }
   | { type: "StartFinalRound"; finalists: number; leftoverGifts: number }
@@ -41,12 +51,14 @@ export type Event =
   | { type: "PlayerAdded"; playerId: PlayerId; name: string; confirmed?: false }
   | { type: "CheckInOpened"; notConfirmed: PlayerId[] }
   | { type: "PlayerConfirmed"; playerId: PlayerId }
+  | { type: "PlayerUnconfirmed"; playerId: PlayerId }
   | { type: "GameStarted" }
   | { type: "PlayerDrawn"; playerId: PlayerId }
   | { type: "GiftOpened"; playerId: PlayerId; giftId: GiftId; name: string; description?: string }
   | { type: "GiftStolen"; playerId: PlayerId; giftId: GiftId; fromPlayerId: PlayerId }
   | { type: "SettingsChanged"; settings: Partial<GameSettings> }
   | { type: "PlayerSkipped"; playerId: PlayerId }
+  | { type: "PlayerCalledNext"; playerId: PlayerId }
   | { type: "PlayerRemoved"; playerId: PlayerId }
   | { type: "PickUndone" }
   | { type: "FinalRoundStarted"; finalists: PlayerId[]; leftoverGifts: number }
@@ -150,6 +162,13 @@ export function decide(state: GameState, command: Command, draw: DrawFn): Event[
       if (player.confirmed) return [];
       return withDraws(state, [{ type: "PlayerConfirmed", playerId: command.playerId }], draw);
     }
+    case "UnconfirmPlayer": {
+      const player = state.players.find((p) => p.id === command.playerId);
+      if (!player) return { code: "NoSuchPlayer", message: "There's no such Player in this Game" };
+      if (state.called.includes(command.playerId) || state.phase === "finalRound") return { code: "AlreadyPlayed", message: "This Player has already been called" };
+      if (!player.confirmed) return [];
+      return [{ type: "PlayerUnconfirmed", playerId: command.playerId }];
+    }
     case "StartGame":
       // A stale console could send it again: never put a Game under way (or a Final Round) back to its start.
       if (state.phase !== "setup") return { code: "WrongPhase", message: "The Game has already started" };
@@ -198,6 +217,16 @@ export function decide(state: GameState, command: Command, draw: DrawFn): Event[
       }
       // The replacement comes from everyone else, or the Skip could draw the same Player straight back.
       return withDraws(state, [{ type: "PlayerSkipped", playerId: command.playerId }], draw, command.playerId);
+    case "CallNext": {
+      if (state.phase !== "playing") {
+        return { code: "WrongPhase", message: state.phase === "setup" ? "The Game hasn't started yet" : "Players can only be called next before the Final Round" };
+      }
+      const player = state.players.find((p) => p.id === command.playerId);
+      if (!player) return { code: "NoSuchPlayer", message: "There's no such Player in this Game" };
+      if (state.called.includes(command.playerId)) return { code: "AlreadyPlayed", message: "This Player has already been called" };
+      if (!player.confirmed) return { code: "WrongPhase", message: "This Player hasn't checked in yet" };
+      return withDraws(state, [{ type: "PlayerCalledNext", playerId: command.playerId }], draw);
+    }
     case "RemovePlayer":
       if (command.playerId in state.takenFrom || state.gifts.some((g) => g.holderId === command.playerId)) {
         return { code: "AlreadyPlayed", message: "A Player who has already played can't be removed" };
@@ -266,6 +295,8 @@ function apply(state: GameState, event: Event): GameState {
       return { ...state, checkIn: true, players: state.players.map((p) => (event.notConfirmed.includes(p.id) ? { ...p, confirmed: false } : p)) };
     case "PlayerConfirmed":
       return { ...state, players: state.players.map((p) => (p.id === event.playerId ? { ...p, confirmed: true } : p)) };
+    case "PlayerUnconfirmed":
+      return { ...state, players: state.players.map((p) => (p.id === event.playerId ? { ...p, confirmed: false } : p)) };
     case "GameStarted":
       return { ...state, phase: "playing" };
     case "FinalRoundStarted":
@@ -345,6 +376,13 @@ function apply(state: GameState, event: Event): GameState {
         called: state.called.filter((id) => id !== event.playerId),
         active: state.active.filter((id) => id !== event.playerId),
         onDeck: state.onDeck.filter((id) => id !== event.playerId),
+      });
+    case "PlayerCalledNext":
+      // Ahead of everyone On Deck, so they're up as soon as a slot frees. The line may run one longer for a while.
+      return moveUp({
+        ...state,
+        called: [...state.called, event.playerId],
+        onDeck: [event.playerId, ...state.onDeck],
       });
     case "PlayerSkipped":
       return moveUp({

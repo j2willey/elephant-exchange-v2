@@ -126,12 +126,54 @@ describe("A Game made for later", () => {
 });
 
 describe("A Game made for right now", () => {
-  it("starts as before, with everyone signed up drawable, and has no check-in", async () => {
+  it("has no check-in; those who signed up in the room are drawable, but a guest-list Player confirms their gift first", async () => {
     const { command, openCheckIn, game, offered, annId, bobId } = await later({ isLater: false });
     expect((await game()).later).toBe(false);
     expect((await openCheckIn()).status).toBe(409);
+    // Bob was put on the guest list by the Host: good intentions, but is his gift here? He says so on his phone.
+    expect((await game()).checkIn).toEqual({ open: false, waiting: [bobId] });
     expect((await command({ type: "StartGame" })).status).toBe(200);
-    expect(offered[0]).toEqual([annId, bobId, "cat", "hal"].sort());
+    expect(offered[0]).toEqual([annId, "cat", "hal"].sort());
+  });
+
+  it("asks the guest-list Player on their phone, and draws them once they confirm", async () => {
+    const { game, answer, bob, bobId } = await later({ isLater: false });
+    expect((await answer(bob, true)).status).toBe(200);
+    expect((await game()).checkIn.waiting).toEqual([]);
+    expect((await game(bob)).me).toEqual({ playerId: bobId });
+  });
+});
+
+describe("Not playing after all", () => {
+  it("takes a Player off the Players, as a Guest by the same name, and tells the Staff until one says OK", async () => {
+    const { app, id, host, ann, annId, game, answer } = await later({ isLater: false });
+    expect((await answer(ann, false)).status).toBe(200);
+    const shown = await game(ann);
+    expect(shown.players.map((p) => p.id)).not.toContain(annId);
+    expect(shown.myName?.name).toBe("Ann");
+
+    const left = async (cookie = host) => (await app.request(`/api/games/${id}/left`, { headers: { cookie } })).json() as Promise<{ left: { key: string; name: string }[] }>;
+    const { left: notes } = await left();
+    expect(notes.map((l) => l.name)).toEqual(["Ann"]);
+    expect((await app.request(`/api/games/${id}/left`, { headers: { cookie: ann } })).status).toBe(403);
+    await app.request(`/api/games/${id}/left/${notes[0]!.key}`, { method: "DELETE", headers: { cookie: host } });
+    expect((await left()).left).toEqual([]);
+  });
+
+  it("is refused while it's their own Turn: the Host sorts that out", async () => {
+    const { command, answer, ann, annId, game } = await later({ isLater: false });
+    await command({ type: "StartGame" });
+    const first = (await game()).active[0]!;
+    if (first !== annId) {
+      // Ann has to leave early: the Host calls her next, and she's up after this Turn.
+      expect((await command({ type: "CallNext", playerId: annId })).status).toBe(200);
+      expect((await game()).onDeck[0]).toBe(annId);
+      await command({ type: "OpenGift", playerId: first, giftId: "g1", name: "Mug" });
+    }
+    expect((await game()).active).toEqual([annId]);
+    const res = await answer(ann, false);
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "YourTurn" });
   });
 });
 

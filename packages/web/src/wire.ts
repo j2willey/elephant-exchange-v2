@@ -20,6 +20,7 @@ export type {
   MyOrg,
   PendingName,
   AskingToPlay,
+  LeftPlayer,
   Person,
   Post,
   Quote,
