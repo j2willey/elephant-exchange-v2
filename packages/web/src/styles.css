@@ -1299,7 +1299,8 @@ button.look[aria-pressed="true"] {
   left: 0;
   z-index: 10;
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
   padding-bottom: env(safe-area-inset-bottom);
   background: var(--surface);
   border-top: 1px solid var(--line);
@@ -4021,4 +4022,36 @@ kbd {
 
 .testimonial-dots button[aria-current="true"] {
   background: var(--brand);
+}
+
+/*
+ * The Game's QR code on a phone, for someone else to scan from it: as big as the phone allows, on white so a
+ * camera reads it under any Game Look.
+ */
+.invite-qr {
+  justify-items: center;
+  text-align: center;
+}
+
+.invite-qr h2 {
+  margin: 0;
+}
+
+.invite-qr img {
+  width: min(80vw, 60vh, 420px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 8px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.invite-qr .url {
+  margin: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.invite-qr-overlay > [role="dialog"] {
+  width: min(32rem, 100%);
 }

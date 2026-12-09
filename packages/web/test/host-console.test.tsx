@@ -23,6 +23,18 @@ describe("The Host's console", () => {
     expect(screen.getByRole("link", { name: /link for guests/i })).toHaveAttribute("href", `/games/${id}`);
     expect(screen.getByRole("link", { name: /settings/i })).toHaveAttribute("href", `/games/${id}/settings`);
   });
+
+  it("shows the Game's QR code over the console on a phone, for someone in the room to scan", async () => {
+    const { host, id, user } = await hosting();
+    openApp(host, `/games/${id}`);
+
+    await user.click(await screen.findByRole("button", { name: /show qr code/i }));
+    const dialog = await screen.findByRole("dialog", { name: /invite/i });
+    expect(within(dialog).getByRole("img", { name: /qr code to join this game/i })).toBeInTheDocument();
+
+    await user.click(within(dialog).getByRole("button", { name: /done/i }));
+    expect(screen.queryByRole("dialog", { name: /invite/i })).not.toBeInTheDocument();
+  });
 });
 
 describe("A Game's options, on its Settings", () => {
