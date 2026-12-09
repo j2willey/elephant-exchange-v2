@@ -649,7 +649,8 @@ select {
 /* The Game's tagline, on a line of its own under the name (and the logo beside it). */
 .screen-banner:has(.screen-tagline),
 .guest-head:has(.game-tagline),
-.guest-head:has(.when-where) {
+.guest-head:has(.when-where),
+.guest-head:has(.joining) {
   flex-wrap: wrap;
 }
 
@@ -4035,6 +4036,13 @@ kbd {
 
 .invite-qr h2 {
   margin: 0;
+  font-size: 1.6rem;
+  color: var(--brand-text);
+}
+
+.invite-qr .eyebrow,
+.invite-qr .when-where {
+  margin: 0;
 }
 
 .invite-qr img {
@@ -4054,4 +4062,14 @@ kbd {
 
 .invite-qr-overlay > [role="dialog"] {
   width: min(32rem, 100%);
+}
+
+/* "You're joining" over the party's name on the welcome, so a scan from the wrong party's phone is plain to see. */
+.guest-head .joining {
+  flex-basis: 100%;
+  margin: 0 0 -8px;
+}
+
+.welcome .guest-head h2 {
+  font-size: 1.6rem;
 }

@@ -161,7 +161,9 @@ describe("The Invite tab on a guest's phone", () => {
     await user.click(await tab(/invite/i));
 
     const invite = await screen.findByRole("region", { name: /invite/i });
-    expect(within(invite).getByRole("img", { name: /qr code to join this game/i })).toHaveAttribute("src", expect.stringMatching(/^data:image\/svg\+xml/));
+    expect(within(invite).getByText(/inviting people to/i)).toBeInTheDocument();
+    expect(within(invite).getByRole("heading", { name: "Troop swap" })).toBeInTheDocument();
+    expect(await within(invite).findByRole("img", { name: /qr code to join this game/i })).toHaveAttribute("src", expect.stringMatching(/^data:image\/svg\+xml/));
     expect(within(invite).getByText(`${window.location.origin}/games/${id}`)).toBeInTheDocument();
     expect(within(invite).getByRole("button", { name: /share link/i })).toBeInTheDocument();
   });

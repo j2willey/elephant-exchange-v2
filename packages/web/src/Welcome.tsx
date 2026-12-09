@@ -53,7 +53,9 @@ export function WhenWhere({ game }: { game: GameView }) {
 export function Welcome({ game, signedIn, accept, onWatch }: { game: GameView; signedIn: boolean; accept: Accept; onWatch: () => void }) {
   return (
     <div className="guest welcome stack">
+      {/* Which party this is, before anything else: someone may scan a phone still showing another party's Game. */}
       <header className="guest-head">
+        <p className="eyebrow joining">You're joining</p>
         <ThemeLogo theme={game.theme} />
         <h2>{game.name}</h2>
         {game.tagline && <p className="game-tagline">{game.tagline}</p>}

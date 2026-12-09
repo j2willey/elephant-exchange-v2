@@ -4,20 +4,39 @@
  */
 import { useEffect, useMemo, useState } from "react";
 import { renderSVG } from "uqr";
-import type { GameView } from "./api.js";
+import type { GameView, SharedGame } from "./api.js";
+import { useApi } from "./ApiContext.js";
+import { WhenWhere } from "./Welcome.js";
 
-export function InviteQr({ game, onClose }: { game: GameView; onClose?: () => void }) {
+/**
+ * `accept`: takes the Game as the server has it now. The QR code waits for that, so a phone that dozed off before an
+ * old party's Game ended (and never heard it end) finds out it's over instead of showing that Game's code.
+ */
+export function InviteQr({ game, accept, onClose }: { game: GameView; accept: (game: SharedGame) => void; onClose?: () => void }) {
   const url = `${window.location.origin}/games/${game.id}`;
   const qr = useMemo(() => `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(url, { border: 2 }))}`, [url]);
+  const checked = useFreshGame(game.id, accept);
   useScreenAwake();
   const panel = (
     <section className="card invite-qr" aria-label="Invite">
-      {/* A guest's tab has the name in the header above; the Host's pop-up covers it. */}
-      {onClose && <h2>{game.name}</h2>}
-      <p className="muted">Scan to follow along, or join in</p>
-      <img src={qr} alt="QR code to join this Game" />
-      <p className="url">{url}</p>
-      <ShareLink game={game} url={url} />
+      {/* Which party, big, so nobody scans one party's code at another. */}
+      <p className="eyebrow">Inviting people to</p>
+      <h2>{game.name}</h2>
+      <WhenWhere game={game} />
+      {!checked ? (
+        <p className="muted" role="status">
+          Checking the Game…
+        </p>
+      ) : game.phase === "ended" ? (
+        <p role="status">This Game is over, so its QR code is closed.</p>
+      ) : (
+        <>
+          <p className="muted">Scan to follow along, or join in</p>
+          <img src={qr} alt="QR code to join this Game" />
+          <p className="url">{url}</p>
+          <ShareLink game={game} url={url} />
+        </>
+      )}
       {onClose && (
         <button type="button" className="secondary" onClick={onClose}>
           Done
@@ -68,6 +87,27 @@ function ShareLink({ game, url }: { game: GameView; url: string }) {
       )}
     </>
   );
+}
+
+/** Asks the server for the Game afresh; true once it has answered (or couldn't: then the copy on the phone stands). */
+function useFreshGame(gameId: string, accept: (game: SharedGame) => void): boolean {
+  const api = useApi();
+  const [checked, setChecked] = useState(false);
+  useEffect(() => {
+    let current = true;
+    api.game(gameId).then(
+      (loaded) => {
+        if (!current) return;
+        if (loaded) accept(loaded);
+        setChecked(true);
+      },
+      () => current && setChecked(true),
+    );
+    return () => {
+      current = false;
+    };
+  }, [api, gameId, accept]);
+  return checked;
 }
 
 /** Keeps the phone's screen from dimming while the QR code is up, where the browser can (it can't brighten it). */

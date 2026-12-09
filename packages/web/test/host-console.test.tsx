@@ -30,7 +30,8 @@ describe("The Host's console", () => {
 
     await user.click(await screen.findByRole("button", { name: /show qr code/i }));
     const dialog = await screen.findByRole("dialog", { name: /invite/i });
-    expect(within(dialog).getByRole("img", { name: /qr code to join this game/i })).toBeInTheDocument();
+    expect(await within(dialog).findByRole("img", { name: /qr code to join this game/i })).toBeInTheDocument();
+    expect(within(dialog).getByRole("heading", { name: "Gift exchange" })).toBeInTheDocument();
 
     await user.click(within(dialog).getByRole("button", { name: /done/i }));
     expect(screen.queryByRole("dialog", { name: /invite/i })).not.toBeInTheDocument();

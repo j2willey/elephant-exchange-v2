@@ -205,7 +205,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
 
   return (
     <div className="stack">
-      {showingQr && game.phase !== "ended" && <InviteQr game={game} onClose={() => setShowingQr(false)} />}
+      {showingQr && game.phase !== "ended" && <InviteQr game={game} accept={accept} onClose={() => setShowingQr(false)} />}
       <DemoHint game={game} />
       <section className="card">
         <ThemeLogo theme={game.theme} />
@@ -448,7 +448,7 @@ function GuestView({
             />
           </>
         )}
-        {tab === "invite" && game.phase !== "ended" && <InviteQr game={game} />}
+        {tab === "invite" && game.phase !== "ended" && <InviteQr game={game} accept={accept} />}
         {tab === "post" && (
           <section className="card">
             <h2>Post</h2>
