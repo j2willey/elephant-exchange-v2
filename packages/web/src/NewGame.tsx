@@ -128,6 +128,12 @@ export function NewGame({
         <label className="check">
           <input type="radio" name="when-swap" checked={later} onChange={() => setLater(true)} /> Later: I'll send the link ahead
         </label>
+        {!later && !small && (
+          <p className="muted hint later-nudge">
+            Is the party on another day? Choose <strong>Later</strong>: guests can sign up ahead, and check-in on the day
+            tells who brought a gift (they play) from who didn't (they watch).
+          </p>
+        )}
         {later && (
           <p className="muted hint">
             On the day there are two steps. As people arrive, press <strong>Open check-in</strong>: everyone who signed up
