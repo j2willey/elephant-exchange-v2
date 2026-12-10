@@ -908,13 +908,28 @@ export function Gifts({
             return (ha === null ? 1 : 0) - (hb === null ? 1 : 0) || az(ha ?? "", hb ?? "") || az(a.name, b.name);
           })
         : game.gifts;
-  const shown = [...sorted.filter((g) => isStarred(g.id)), ...sorted.filter((g) => !isStarred(g.id))];
+  const playing = game.phase === "playing" || game.phase === "finalRound";
+  // During play a Starred Gift that's Frozen can't be stolen any more: it gives up its place at the top to those that
+  // still can, keeping its Star. Once the Game is over, Starred Gifts are all simply at the top.
+  const floats = (g: GameView["gifts"][number]) => isStarred(g.id) && !(playing && g.frozen);
+  const ordered = [...sorted.filter(floats), ...sorted.filter((g) => !floats(g))];
+  // Late in a big swap the list fills with Frozen Gifts nobody can steal: a guest may hide them while it's under way.
+  const frozenCount = playing ? game.gifts.filter((g) => g.frozen).length : 0;
+  const [hidingFrozen, setHidingFrozen] = useState(false);
+  const hiding = hidingFrozen && frozenCount > 0;
+  // And with many Gifts, a box to find one, or what a friend has.
+  const [query, setQuery] = useState("");
+  const searching = game.gifts.length > 10;
+  const shown = ordered.filter(
+    (g) => !(hiding && g.frozen) && (!searching || matchesFilter(query, g.name, g.holderId === null ? "" : (holderKey(g.holderId) ?? ""))),
+  );
   return (
     <section className="card">
       <h2>Gifts</h2>
-      {game.gifts.length > 3 && (
+      {searching && <GiftFilter value={query} onChange={setQuery} />}
+      {(game.gifts.length > 3 || frozenCount > 0) && (
         <div className="gift-order" role="group" aria-label="Sort the Gifts">
-          <span className="muted">Sort:</span>
+          {game.gifts.length > 3 && <span className="muted">Sort:</span>}
           {(
             [
               ["opened", "Opened"],
@@ -922,12 +937,20 @@ export function Gifts({
               ["holder", "Holder A–Z"],
             ] as const
           ).map(([value, label]) => (
-            <button key={value} type="button" className="toggle" aria-pressed={order === value} onClick={() => setOrder(value)}>
-              {label}
-            </button>
+            game.gifts.length > 3 && (
+              <button key={value} type="button" className="toggle" aria-pressed={order === value} onClick={() => setOrder(value)}>
+                {label}
+              </button>
+            )
           ))}
+          {frozenCount > 0 && (
+            <button type="button" className="toggle chip-toggle" aria-pressed={hiding} onClick={() => setHidingFrozen(!hiding)}>
+              Hide Frozen ({frozenCount})
+            </button>
+          )}
         </div>
       )}
+      {searching && shown.length === 0 && <p className="muted">No gifts match.</p>}
       <ul className="gifts" aria-label="Gifts">
         {shown.map((g) => (
           <li key={g.id} id={`gift-${g.id}`} tabIndex={-1} aria-label={g.name} className={isStarred(g.id) ? "starred" : undefined}>

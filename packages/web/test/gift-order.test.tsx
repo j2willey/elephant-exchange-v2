@@ -1,5 +1,5 @@
 import { RECOMMENDED_OPTIONS } from "@elephant/rules";
-import { screen, within } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { browser, drawInOrder, openApp, startServer } from "./harness.js";
@@ -52,5 +52,79 @@ describe("Sorting the Gifts list", () => {
     await user.click(within(screen.getByRole("group", { name: /sort the gifts/i })).getByRole("button", { name: /holder a–z/i }));
     await user.click(screen.getByRole("button", { name: /star socks/i }));
     expect(listed()).toEqual(["Socks (Bob)", "Apron (Ann)", "Candle (Cat)", "Mug (Dan)", "Mug (Eve)"]);
+  });
+});
+
+describe("Hiding the Frozen Gifts on a phone", () => {
+  /** Players Ann to the last given, each opening a Gift named after them ("Ann's mug"), in order; one Steal Freezes a Gift. */
+  async function opened(count: number) {
+    const names = ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal", "Ivy", "Jo", "Kim", "Lou", "Max"].slice(0, count + 1);
+    const server = await startServer({ draw: drawInOrder });
+    const host = await server.signedIn("host@example.com");
+    const id = await host.createGame({ options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 1 } });
+    for (const name of names) await host.command(id, { type: "AddPlayer", playerId: name.toLowerCase(), name });
+    await host.command(id, { type: "StartGame" });
+    for (const name of names.slice(0, count)) {
+      await host.command(id, { type: "OpenGift", playerId: name.toLowerCase(), giftId: name.toLowerCase(), name: `${name}'s mug` });
+    }
+    openApp(browser(server.origin), `/games/${id}`);
+    await screen.findByRole("listitem", { name: `${names[count - 1]}'s mug` });
+    return { host, id, last: names[count]!.toLowerCase(), user: userEvent.setup() };
+  }
+  const gifts = () =>
+    within(screen.getByRole("list", { name: /^gifts$/i }))
+      .getAllByRole("listitem")
+      .map((li) => li.getAttribute("aria-label"));
+  const hideFrozen = () => screen.queryByRole("button", { name: /hide frozen/i });
+
+  it("isn't offered until a Gift is Frozen", async () => {
+    await opened(4);
+    expect(gifts()).toHaveLength(4);
+    expect(hideFrozen()).not.toBeInTheDocument();
+  });
+
+  it("hides the Frozen Gifts and brings them back, saying how many", async () => {
+    const { host, id, last, user } = await opened(4);
+    await host.command(id, { type: "Steal", playerId: last, giftId: "bob" }); // Bob's mug: Frozen
+
+    const toggle = await screen.findByRole("button", { name: /hide frozen \(1\)/i });
+    expect(toggle).toHaveAttribute("aria-pressed", "false");
+    await user.click(toggle);
+    expect(toggle).toHaveAttribute("aria-pressed", "true");
+    expect(gifts()).toEqual(["Ann's mug", "Cat's mug", "Dan's mug"]);
+
+    await user.click(toggle);
+    expect(gifts()).toEqual(["Ann's mug", "Bob's mug", "Cat's mug", "Dan's mug"]);
+  });
+
+  it("never hides a Gift once the Game is over", async () => {
+    const { host, id, last, user } = await opened(4);
+    await host.command(id, { type: "Steal", playerId: last, giftId: "bob" });
+    await user.click(await screen.findByRole("button", { name: /hide frozen/i }));
+    expect(gifts()).toHaveLength(3);
+
+    await host.command(id, { type: "EndGame" });
+
+    await waitFor(() => expect(gifts()).toHaveLength(4));
+    expect(hideFrozen()).not.toBeInTheDocument();
+  });
+
+  it("offers a search box once there are more than 10 Gifts, by Gift or holder", async () => {
+    const { host, id, last, user } = await opened(11);
+    const search = () => screen.queryByRole("searchbox", { name: /filter gifts or holders/i });
+    expect(search()).toBeInTheDocument();
+
+    await user.type(search()!, "KIM'S");
+    expect(gifts()).toEqual(["Kim's mug"]);
+
+    await host.command(id, { type: "Steal", playerId: last, giftId: "ann" }); // Ann's mug, now held by Lou
+    await user.clear(search()!);
+    await user.type(search()!, "lou");
+    await waitFor(() => expect(gifts()).toEqual(["Ann's mug"]));
+  });
+
+  it("has no search box for a handful of Gifts", async () => {
+    await opened(4);
+    expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();
   });
 });
