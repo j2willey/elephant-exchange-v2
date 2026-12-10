@@ -49,6 +49,29 @@ describe("The landing page", () => {
     expect(screen.getByRole("link", { name: /three tips for before the party/i })).toHaveAttribute("href", "/guide#before-the-party");
   });
 
+  it("keeps the hero's lede to two short sentences, so the ways in stay above the fold on a phone", async () => {
+    const { origin } = await startServer();
+    const { container } = openApp(browser(origin));
+    await screen.findByRole("region", { name: /what it is/i });
+
+    const lede = container.querySelector(".landing-hero .landing-lede")!.textContent!.replace(/\s+/g, " ").trim();
+    const sentences = lede.split(/(?<=[.!?])\s+/);
+    expect(sentences).toHaveLength(2);
+    const words = lede.split(" ").length;
+    expect(words).toBeGreaterThanOrEqual(30);
+    expect(words).toBeLessThanOrEqual(45);
+    // The public wording rule (CLAUDE.md): it adds to the party's own swap, everyone sees, phones are optional and
+    // never lead a sentence, and claims stay modest.
+    expect(lede).toMatch(/adds a big screen to your swap/i);
+    expect(lede).toMatch(/the whole room sees/i);
+    expect(lede).toMatch(/decide from their seats and turns move faster/i);
+    expect(lede).toMatch(/guests are welcome to follow along/i);
+    expect(lede).toMatch(/photos/i);
+    expect(lede).toMatch(/optional/i);
+    for (const sentence of sentences) expect(sentence).not.toMatch(/^(your )?phones?\b/i);
+    expect(lede).not.toMatch(/needs? (a )?phone|everyone needs|no more|perfect/i);
+  });
+
   it("opens How it works with a sketch of the laptop, the big screen and the phones, before the steps", async () => {
     const { origin } = await startServer();
     openApp(browser(origin));
