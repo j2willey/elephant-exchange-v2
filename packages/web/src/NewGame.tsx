@@ -67,7 +67,8 @@ export function NewGame({
     setBusy(true);
     setFailed(null);
     // On the quick paths, the sign-up box decides who adds the Players; changing it makes the settings their own.
-    if (!customizing) {
+    // A small group's Host types in the names (SMALL_GROUP_OPTIONS), whatever their saved settings say.
+    if (!customizing && !small) {
       const rosterMode = selfSignUp ? "self" : "host";
       if (rosterMode !== request.options.rosterMode) request = { ...request, options: { ...request.options, rosterMode }, start: "customized" };
     }
@@ -91,6 +92,12 @@ export function NewGame({
   }
 
   const usesSaved = session.alwaysMyOptions && saved !== null;
+
+  /** Opens the full list, carrying over the sign-up box's choice. */
+  function customize() {
+    setDraft((d) => ({ ...d, rosterMode: selfSignUp ? "self" : "host" }));
+    setCustomizing(true);
+  }
 
   return (
     <form className="card stack new-game" onSubmit={customizing ? submitCustom : (e) => e.preventDefault()}>
@@ -184,7 +191,7 @@ export function NewGame({
           <button type="button" disabled={busy || !name.trim()} onClick={() => void create({ options: saved, start: "saved" })}>
             Create the Game
           </button>
-          <button type="button" className="link" onClick={() => setCustomizing(true)}>
+          <button type="button" className="link" onClick={customize}>
             Change my settings
           </button>
         </>
@@ -196,7 +203,7 @@ export function NewGame({
             <button type="button" disabled={busy || !name.trim()} onClick={() => void create({ options: { ...RECOMMENDED_OPTIONS }, start: "recommended" })}>
               Use recommended settings
             </button>
-            <button type="button" className="secondary" onClick={() => setCustomizing(true)}>
+            <button type="button" className="secondary" onClick={customize}>
               Customize settings
             </button>
           </div>

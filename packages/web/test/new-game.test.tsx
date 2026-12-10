@@ -172,6 +172,41 @@ describe("Starting a new Game", () => {
   });
 });
 
+describe("The sign-up choice in New Game", () => {
+  it("is kept when the Host goes on to Customize settings", async () => {
+    const { signedIn } = await startServer();
+    const host = await signedIn("host@example.com");
+    openApp(host);
+    const user = await newGame();
+
+    await user.click(screen.getByRole("checkbox", { name: /let people sign themselves up/i }));
+    await user.click(screen.getByRole("button", { name: /customize settings/i }));
+    expect(screen.getByRole("radio", { name: /players sign up on their phones/i })).toBeChecked();
+    await user.click(screen.getByRole("button", { name: /^create the game$/i }));
+
+    await screen.findByRole("heading", { name: /players/i });
+    expect(await newest(host)).toMatchObject({ rosterMode: "self" });
+  });
+
+  it("doesn't override the small group's typed-in names from an older ?small link, even when the Host's saved settings are Self sign-up", async () => {
+    const { signedIn } = await startServer();
+    const host = await signedIn("host@example.com");
+    await host.createGame({
+      options: { activeSlots: 2, maxSteals: 2, turnSeconds: 90, rosterMode: "self", approveNames: false, moderation: "open" },
+      start: "customized",
+      remember: true,
+    });
+    openApp(host, "/?small");
+    const user = userEvent.setup();
+
+    expect(await screen.findByText(/simpler settings for a small group/i)).toHaveTextContent(/you type in each name/i);
+    await user.click(screen.getByRole("button", { name: /^create the game$/i }));
+
+    await screen.findByRole("heading", { name: /players/i });
+    expect(await newest(host)).toMatchObject({ settings: { activeSlots: 1, maxSteals: 3 }, clock: { turnSeconds: 0 }, rosterMode: "host" });
+  });
+});
+
 describe("The Host's Guide, up front", () => {
   it("is offered on the home screen and in New Game, every time", async () => {
     const { signedIn } = await startServer();
