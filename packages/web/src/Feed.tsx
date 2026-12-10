@@ -180,7 +180,7 @@ export function QuoteCard({ quote, onOpen }: { quote: Quote; onOpen?: (postId: s
 const nameOf = (emoji: Emoji) => REACTIONS.find((r) => r.emoji === emoji)!.name;
 
 /** How a Reaction looks: its emoji, or the app's own icon for one with no emoji. */
-function Glyph({ emoji }: { emoji: Emoji }) {
+export function Glyph({ emoji }: { emoji: Emoji }) {
   return emoji === "leg-lamp" ? <LegLamp /> : <>{emoji}</>;
 }
 

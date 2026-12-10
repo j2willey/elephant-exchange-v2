@@ -1,8 +1,8 @@
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import type { GameView } from "./api.js";
 import { useApi } from "./ApiContext.js";
-import { useFeed } from "./Feed.js";
+import { Glyph, useFeed } from "./Feed.js";
 import { Highlights, highlightsOf, type Highlight } from "./Highlights.js";
 import { ThemeLogo, useTheme } from "./theme.js";
 import { useLiveGame } from "./useLiveGame.js";
@@ -125,7 +125,13 @@ export function HighlightsPage() {
                 <blockquote>“{q.text}”</blockquote>
                 <span className="muted">
                   {q.by}
-                  {q.gift && ` · about ${q.gift}`} {q.reactions}
+                  {q.gift && ` · about ${q.gift}`}{" "}
+                  {q.reactions.map((emoji, i) => (
+                    <Fragment key={emoji}>
+                      {i > 0 && " "}
+                      <Glyph emoji={emoji} />
+                    </Fragment>
+                  ))}
                 </span>
               </li>
             ))}
