@@ -125,4 +125,15 @@ describe("The Game store", () => {
     expect(store.forgetIdle(before, (id) => id === "h", ["feed-only"])).toEqual(["g", "feed-only"]);
     expect(store.size()).toBe(1);
   });
+
+  it("starts idle tracking afresh when every Game is let go at once, as after a restore", () => {
+    const { store, tick } = setup();
+    store.get("g");
+    tick(10_000);
+    store.clear();
+    expect(store.size()).toBe(0);
+
+    // Nothing is in memory, so nothing has been asked for since: "g" counts as idle like any other id kept elsewhere.
+    expect(store.forgetIdle(1_000_000 - 1, () => false, ["g"])).toEqual(["g"]);
+  });
 });

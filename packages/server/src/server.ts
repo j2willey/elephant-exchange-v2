@@ -1309,9 +1309,34 @@ export function createServer({
     return { games: found.gameIds.length, visitors: found.visitorRows.length, photos: found.photos, backup: saved ? basename(saved) : null };
   }
 
+  /**
+   * Drops requests over an hour old from the per-address hourly limits (demo visitors, contact messages), and lets go
+   * of addresses with none left, so the maps don't grow for as long as the server runs. Returns how many addresses went.
+   */
+  function sweepHourlyLimits(): number {
+    const hourAgo = now().getTime() - 60 * 60_000;
+    let gone = 0;
+    for (const from of [visitorsFrom, contactsFrom]) {
+      for (const [ip, times] of from) {
+        const recent = times.filter((t) => t > hourAgo);
+        if (recent.length > 0) from.set(ip, recent);
+        else if (from.delete(ip)) gone++;
+      }
+    }
+    return gone;
+  }
+
   /** Clears out what's kept only for a while: old sign-in records, Photos past their time, demo visitors, Games nobody's using. */
   function sweep() {
-    return { ...auth.sweep(), photos: sweepPhotos(), visitors: sweepVisitors(), demoGamesExpired: expireDemoGames(), visitorDays: visitors.sweep(), gamesForgotten: forgetIdleGames() };
+    return {
+      ...auth.sweep(),
+      photos: sweepPhotos(),
+      visitors: sweepVisitors(),
+      demoGamesExpired: expireDemoGames(),
+      visitorDays: visitors.sweep(),
+      gamesForgotten: forgetIdleGames(),
+      ipsForgotten: sweepHourlyLimits(),
+    };
   }
 
   /** Serves HTTP and live updates on one port (0 picks a free one). Screens only listen; moves go over HTTP. */
@@ -1344,7 +1369,6 @@ export function createServer({
           close: async () => {
             clearInterval(sweeping);
             clearInterval(watchingLag);
-            delay.disable();
             delay.disable();
             feed.stop();
             await new Promise<void>((done) => sockets.close(() => done()));

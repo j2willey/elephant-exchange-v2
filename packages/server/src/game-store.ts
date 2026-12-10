@@ -274,6 +274,7 @@ export function createGameStore(deps: {
   /** Lets go of every Game in memory, as after a restore. */
   function clear() {
     cache.clear();
+    lastUsed.clear();
   }
 
   return {
