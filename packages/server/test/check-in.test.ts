@@ -203,10 +203,12 @@ describe("Not playing after all", () => {
   it("is refused while it's their own Turn: the Host sorts that out", async () => {
     const { command, answer, ann, annId, game } = await later({ isLater: false });
     await command({ type: "StartGame" });
-    const first = (await game()).active[0]!;
+    const { active, onDeck } = await game();
+    const first = active[0]!;
     if (first !== annId) {
-      // Ann has to leave early: the Host calls her next, and she's up after this Turn.
-      expect((await command({ type: "CallNext", playerId: annId })).status).toBe(200);
+      // Ann has to leave early: the Host calls her next, and she's up after this Turn. (Her id is random, so the
+      // Draw may already have put her On Deck: then she's called already, and there's nothing to call.)
+      if (onDeck[0] !== annId) expect((await command({ type: "CallNext", playerId: annId })).status).toBe(200);
       expect((await game()).onDeck[0]).toBe(annId);
       await command({ type: "OpenGift", playerId: first, giftId: "g1", name: "Mug" });
     }
