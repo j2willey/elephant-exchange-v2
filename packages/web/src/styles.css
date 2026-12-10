@@ -4213,3 +4213,29 @@ label.check.gift-promise-box input {
   font-variant-numeric: tabular-nums;
   color: var(--muted);
 }
+
+/* "Reconnecting…" while the live connection is down (Reconnecting.tsx): small and calm, never alarming. */
+.reconnecting {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  justify-self: center;
+  align-self: center;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  color: var(--ink, #222);
+  background: color-mix(in srgb, var(--warning) 18%, var(--page, #fff));
+  border: 1px solid color-mix(in srgb, var(--warning) 50%, transparent);
+  border-radius: 999px;
+}
+
+.reconnecting-corner {
+  position: fixed;
+  top: auto;
+  right: 16px;
+  bottom: 16px;
+  margin: 0;
+  font-size: 1rem;
+}

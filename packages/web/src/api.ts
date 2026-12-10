@@ -197,6 +197,57 @@ function browserStorage(): DeviceStorage {
 }
 
 /** Talks to the server. Screens use this, never fetch directly, so tests can hand in a browser with a cookie jar. */
+/** Whether a screen's live connection is up to date: "reconnecting" while it's down, and until it has caught up. */
+export type Connection = "connected" | "reconnecting";
+
+/** How long a first connection may take before the screen says it's still trying. */
+export const FIRST_CONNECT_GRACE_MS = 4000;
+
+/**
+ * Follows a live connection and reports when it drops ("reconnecting") and when it's back and caught up
+ * ("connected": the first copy of the Game after it's back, which the server sends on every connection). Says nothing
+ * while the first connection is made, unless it's still failing after a short grace, and nothing when the page closes
+ * the connection itself. Call `gotGame` for each copy of the Game; `stop` when done.
+ */
+export function trackConnection(
+  socket: { on(event: string, fn: (...args: never[]) => void): unknown },
+  report: (connection: Connection) => void,
+  graceMs = FIRST_CONNECT_GRACE_MS,
+) {
+  let down = false;
+  let everConnected = false;
+  let grace: ReturnType<typeof setTimeout> | undefined;
+  const drop = () => {
+    clearTimeout(grace);
+    grace = undefined;
+    if (down) return;
+    down = true;
+    report("reconnecting");
+  };
+  socket.on("connect", () => {
+    everConnected = true;
+    clearTimeout(grace);
+    grace = undefined;
+  });
+  socket.on("disconnect", (reason: string) => {
+    if (reason !== "io client disconnect") drop();
+  });
+  socket.on("connect_error", () => {
+    if (everConnected) drop();
+    else if (!down && grace === undefined) grace = setTimeout(drop, graceMs);
+  });
+  return {
+    gotGame() {
+      if (!down) return;
+      down = false;
+      report("connected");
+    },
+    stop() {
+      clearTimeout(grace);
+    },
+  };
+}
+
 export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, init), options: ApiOptions = {}) {
   const { demoPlayer } = options;
   const ownFetch = fetchFn; // before any demo Player is added, for `as`
@@ -645,20 +696,30 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       onMissing?: () => void,
       onPostsChanged?: () => void,
       onStaffChanged?: () => void,
+      /** Told when the connection drops and when it's back and caught up (see trackConnection). */
+      onConnection?: (connection: Connection) => void,
     ): () => void {
       // The Game goes in the connection's URL, where Caddy can see it to route by Game (docs/scale-plan.md).
       const socketOptions = { query: { game: gameId }, ...(options.transports ? { transports: options.transports } : {}) };
       const socket = options.socketOrigin ? io(options.socketOrigin, socketOptions) : io(socketOptions);
-      socket.on("game", onGame);
+      const tracker = trackConnection(socket, (c) => onConnection?.(c));
+      socket.on("game", (game: SharedGame) => {
+        onGame(game);
+        tracker.gotGame();
+      });
       if (onPostsChanged) socket.on("posts", onPostsChanged);
       if (onStaffChanged) socket.on("staff", onStaffChanged);
       socket.on("connect_error", (err) => {
         if (err.message === "Game not found") {
           socket.close();
+          tracker.stop();
           onMissing?.();
         }
       });
-      return () => void socket.close();
+      return () => {
+        tracker.stop();
+        socket.close();
+      };
     },
 
     /** Adds the signed-in person to a Self sign-up Game as a Player with this name. */
