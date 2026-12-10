@@ -785,10 +785,15 @@ export function createServer({
     io?.to(id).emit("staff");
   }
 
+  /** Tells every screen that someone's email went on the guest list (see peopleRoutes). */
+  function guestListChanged(id: string) {
+    io?.to(id).emit("guestList");
+  }
+
 
 
   // People in a Game: the Co-hosts panel, Names, Co-hosts and self sign-up (people-routes.ts).
-  app.route("/", peopleRoutes({ access, people, feed, load: (id) => load(id)!, staffChanged, noteFeature: (id, feature) => stats.noteFeature(id, feature) }));
+  app.route("/", peopleRoutes({ access, people, feed, load: (id) => load(id)!, staffChanged, guestListChanged, noteFeature: (id, feature) => stats.noteFeature(id, feature) }));
 
   /** The Host deletes their own Game, with everything in it (not a Co-host: it's the Host's Game). */
   app.delete("/api/games/:id", access.need("host", "Only the Host can delete a Game"), (c) => {

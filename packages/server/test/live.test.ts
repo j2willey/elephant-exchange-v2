@@ -26,12 +26,14 @@ describe("Live updates", () => {
     const create = async () =>
       ((await (await fetch(`${base}/api/games`, post({ settings: { activeSlots: 1, maxSteals: 3 } }, cookie))).json()) as { id: string }).id;
     const send = (id: string, command: unknown) => fetch(`${base}/api/games/${id}/commands`, post(command, cookie));
+    /** A request as the Host, by method and path, with a JSON body. */
+    const ask = (method: string, path: string, body: unknown) => fetch(`${base}${path}`, { ...post(body, cookie), method });
     const connect = (gameId: string) => {
       const socket = io(base, { auth: { gameId }, transports: ["websocket"], reconnection: false });
       cleanups.push(() => void socket.close());
       return socket;
     };
-    return { create, send, connect };
+    return { create, send, connect, ask };
   }
 
   it("shows a screen the whole Game as soon as it connects", async () => {
@@ -75,6 +77,33 @@ describe("Live updates", () => {
     await marker;
 
     expect(received.map((g) => g.id)).toEqual([watched]);
+  });
+
+  it("tells screens when the Host puts someone's email on the guest list, and not on other Staff changes", async () => {
+    const { create, send, connect, ask } = await start();
+    const id = await create();
+    await send(id, { type: "AddPlayer", playerId: "ann", name: "Ann" });
+    const screen = connect(id);
+    await nextGame(screen);
+    const heard: string[] = [];
+    screen.on("guestList", () => heard.push("guestList"));
+    const staff = () => new Promise<void>((resolve) => screen.once("staff", () => resolve()));
+
+    let marker = staff();
+    expect((await ask("POST", `/api/games/${id}/guest-list`, { name: "Bob", email: "bob@example.com" })).status).toBe(200);
+    await marker;
+    expect(heard).toEqual(["guestList"]);
+
+    marker = staff();
+    expect((await ask("PUT", `/api/games/${id}/players/ann/email`, { email: "ann@example.com" })).status).toBe(204);
+    await marker;
+    expect(heard).toEqual(["guestList", "guestList"]);
+
+    // Taking an email off the guest list makes nobody a Player: Staff screens hear of it, the rest needn't.
+    marker = staff();
+    expect((await ask("PUT", `/api/games/${id}/players/ann/email`, { email: null })).status).toBe(204);
+    await marker;
+    expect(heard).toEqual(["guestList", "guestList"]);
   });
 
   it("turns away a screen asking for a Game that doesn't exist", async () => {

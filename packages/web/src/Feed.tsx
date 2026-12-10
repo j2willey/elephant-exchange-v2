@@ -38,6 +38,7 @@ export function Feed({
   offerSignIn,
   composer = true,
   onShowGift = showGift,
+  onJoinIn,
 }: {
   game: GameView;
   posts: Post[];
@@ -48,10 +49,16 @@ export function Feed({
   composer?: boolean;
   /** False when the page already offers sign-in elsewhere (the join panel), so it isn't asked for twice. */
   offerSignIn: boolean;
+  /**
+   * Where someone signed out goes to join in (a guest's phone: their You tab). With it, they're told why there's no
+   * Reply and the reactions are just counts, instead of being left to wonder.
+   */
+  onJoinIn?: () => void;
 }) {
   const api = useApi();
   const hosting = game.role !== null;
-  const signedIn = useSignedIn() === true;
+  const signedInState = useSignedIn();
+  const signedIn = signedInState === true;
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const giftName = (id: string | null) => game.gifts.find((g) => g.id === id)?.name;
   // Replying is posting, so it goes when posting does: once the Game ends, or while the Host has it Paused.
@@ -72,6 +79,14 @@ export function Feed({
     <section className="card" aria-label="Posts">
       <h2>Chat</h2>
       {composer && game.phase !== "ended" && <Composer game={game} onPosted={reload} offerSignIn={offerSignIn} />}
+      {onJoinIn && signedInState === false && game.phase !== "ended" && (
+        <p className="join-in-note muted">
+          Want to react, reply or post?{" "}
+          <button type="button" className="link" onClick={onJoinIn}>
+            Join in
+          </button>
+        </p>
+      )}
       <div role="feed" aria-label="Chat" className="feed">
         {posts.length === 0 && <p className="muted">No Posts yet.</p>}
         {posts.map((p) => (

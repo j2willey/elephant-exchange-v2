@@ -4239,3 +4239,9 @@ label.check.gift-promise-box input {
   margin: 0;
   font-size: 1rem;
 }
+
+/* In the Chat, for someone just watching: how to join in (Feed.tsx). Quiet, not a banner. */
+.join-in-note {
+  margin: 0 0 8px;
+  font-size: 0.9em;
+}

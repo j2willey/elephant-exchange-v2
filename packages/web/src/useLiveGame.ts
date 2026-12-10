@@ -62,6 +62,10 @@ export function useLiveGame(
   // answers), this phone asks again who it is. Only then, so a busy party's phones don't all reload at every change.
   const asking = useRef(false);
   asking.current = game !== "loading" && game !== null && game.asking;
+  // Someone signed in and watching, but not a Player: when the Host puts an email on the guest list, it may be theirs,
+  // so this phone asks again who it is. Only they do, and only then, so a big party's phones don't all reload.
+  const mayBeOnGuestList = useRef(false);
+  mayBeOnGuestList.current = game !== "loading" && game !== null && game.me === null && game.myName !== null;
 
   useEffect(() => {
     let current = true;
@@ -107,6 +111,9 @@ export function useLiveGame(
         if (asking.current) void load();
       },
       (next) => current && setConnection(next),
+      () => {
+        if (current && mayBeOnGuestList.current) void load();
+      },
     );
     return () => {
       current = false;

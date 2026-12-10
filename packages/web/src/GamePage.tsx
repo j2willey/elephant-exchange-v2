@@ -458,6 +458,10 @@ function GuestView({
               reload={reloadFeed}
               offerSignIn={false}
               composer={false}
+              onJoinIn={() => {
+                setTab("you");
+                window.scrollTo?.(0, 0);
+              }}
               onShowGift={(giftId) => {
                 setTab("gifts");
                 setShowing(giftId);
