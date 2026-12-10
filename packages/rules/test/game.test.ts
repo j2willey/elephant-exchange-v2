@@ -16,6 +16,7 @@ import {
   returnedGifts,
   roster,
   stealCount,
+  takenFrom,
   turnCount,
   type Command,
   type DrawFn,
@@ -177,6 +178,37 @@ describe("No take-backs", () => {
     const result = decide(state, { type: "Steal", playerId: "bob", giftId: "g1" }, draw);
 
     expect(result).toMatchObject({ code: "NoTakeBacks" });
+  });
+
+  describe("which Gift each Victim can't steal straight back", () => {
+    const draw = () => scriptedDraw(["bob", "cat", "ann", "dan"]);
+    const stolen: Command[] = [
+      ...addPlayers("ann", "bob", "cat", "dan"),
+      { type: "StartGame" },
+      { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Chia Pet" },
+      { type: "Steal", playerId: "cat", giftId: "g1" },
+    ];
+    const at = (commands: Command[]) => takenFrom(play({ activeSlots: 1, maxSteals: 3 }, commands, draw()));
+
+    it("is nobody before any Steal", () => {
+      expect(at([...addPlayers("ann", "bob", "cat", "dan"), { type: "StartGame" }, { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Chia Pet" }])).toEqual({});
+    });
+
+    it("is the Gift just taken from the Victim", () => {
+      expect(at(stolen)).toEqual({ bob: "g1" });
+    });
+
+    it("ends once the Victim gets any Gift, and moves on down a chain of Steals", () => {
+      expect(at([...stolen, { type: "OpenGift", playerId: "bob", giftId: "g2", name: "Lava Lamp" }])).toEqual({});
+      expect(
+        at([...stolen, { type: "OpenGift", playerId: "bob", giftId: "g2", name: "Lava Lamp" }, { type: "Steal", playerId: "ann", giftId: "g2" }]),
+      ).toEqual({ bob: "g2" });
+    });
+
+    it("comes back with an Undo of the Pick that ended it, and goes with an Undo of the Steal", () => {
+      expect(at([...stolen, { type: "OpenGift", playerId: "bob", giftId: "g2", name: "Lava Lamp" }, { type: "Undo" }])).toEqual({ bob: "g1" });
+      expect(at([...stolen, { type: "Undo" }])).toEqual({});
+    });
   });
 });
 

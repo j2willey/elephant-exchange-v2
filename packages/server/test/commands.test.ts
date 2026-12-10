@@ -137,6 +137,19 @@ describe("Commands over HTTP", () => {
     expect(await (await app.request(`/api/games/${id}`)).json()).toMatchObject({ lastPick: null });
   });
 
+  it("says which Gift each Victim can't steal straight back (No Take-Backs), so consoles needn't offer it", async () => {
+    const { app, id, send } = await setup(scriptedDraw(["ann", "bob"]));
+    await send({ type: "AddPlayer", playerId: "ann", name: "Ann" });
+    await send({ type: "AddPlayer", playerId: "bob", name: "Bob" });
+    expect(await (await send({ type: "StartGame" })).json()).toMatchObject({ takenFrom: {} });
+    await send({ type: "OpenGift", playerId: "ann", giftId: "g1", name: "Socks" });
+
+    expect(await (await send({ type: "Steal", playerId: "bob", giftId: "g1" })).json()).toMatchObject({ takenFrom: { ann: "g1" } });
+    expect(await (await send({ type: "OpenGift", playerId: "ann", giftId: "g2", name: "Mug" })).json()).toMatchObject({ takenFrom: {} });
+    await send({ type: "Undo" });
+    expect(await (await app.request(`/api/games/${id}`)).json()).toMatchObject({ takenFrom: { ann: "g1" } });
+  });
+
   it("shows how many leftover Gifts are still unopened during the Final Round", async () => {
     const { send } = await setup(scriptedDraw(["ann", "bob"]));
     await send({ type: "AddPlayer", playerId: "ann", name: "Ann" });

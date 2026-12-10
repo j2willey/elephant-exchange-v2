@@ -330,6 +330,21 @@ button.link {
   gap: 8px;
 }
 
+/* Narrowing the Gifts to pick from while recording a Steal (GiftFilter.tsx). */
+.gift-filter {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.lc-showing {
+  margin: 4px 0;
+  font-size: 0.85em;
+}
+
+.lc-gifts li .lc-no-take-backs {
+  white-space: nowrap;
+}
+
 .gifts {
   margin: 0;
   padding: 0;

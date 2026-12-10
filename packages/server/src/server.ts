@@ -20,6 +20,7 @@ import {
   onDeck,
   phase,
   roster,
+  takenFrom,
   type Command,
   type DrawFn,
 } from "@elephant/rules";
@@ -255,6 +256,8 @@ export function view(id: string, game: LoadedGame, now: Date) {
     leftoverGifts: leftoverGiftCount(state),
     /** The Pick an Undo would take back, by ids (the screen names them as they're called now); null when there's none. */
     lastPick: lastPick(state),
+    /** For each Victim, the Gift No Take-Backs keeps them from stealing straight back (by ids). */
+    takenFrom: takenFrom(state),
     /** What the big screen shows: the Gift board, the rules, the join code, or the catalog. */
     screen,
     /**

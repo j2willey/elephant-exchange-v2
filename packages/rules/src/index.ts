@@ -493,6 +493,14 @@ export function lastPick(state: GameState): LastPick | null {
   return state.beforeLastPick ? state.lastPick : null;
 }
 
+/**
+ * For each Victim, the Gift just taken from them, which No Take-Backs keeps them from stealing straight back; it ends
+ * once they get any Gift. Consoles use it to show that Gift as off limits instead of offering a Steal that would fail.
+ */
+export function takenFrom(state: GameState): Record<PlayerId, GiftId> {
+  return { ...state.takenFrom };
+}
+
 export function phase(state: GameState): Phase {
   return state.phase;
 }

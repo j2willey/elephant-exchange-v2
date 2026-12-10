@@ -16,10 +16,10 @@ function screenWidth(wide: boolean) {
 beforeEach(() => screenWidth(true));
 afterEach(() => vi.unstubAllGlobals());
 
-async function hosting(players: string[] = []) {
+async function hosting(players: string[] = [], maxSteals = 3) {
   const server = await startServer({ draw: drawInOrder });
   const host = await server.signedIn("host@example.com");
-  const id = await host.createGame({ name: "Acme Holiday Party", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3 } });
+  const id = await host.createGame({ name: "Acme Holiday Party", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals } });
   for (const name of players) await host.command(id, { type: "AddPlayer", playerId: name.toLowerCase(), name });
   return { ...server, host, id, user: userEvent.setup() };
 }
@@ -114,6 +114,89 @@ describe("The Host console on a laptop", () => {
     await user.click(screen.getByRole("button", { name: /undo/i }));
     await waitFor(async () => expect(within(await row("Bob")).getByRole("button", { name: /open/i })).toBeInTheDocument());
     expect(within(await tracker()).queryByRole("listitem", { name: "Mug" })).not.toBeInTheDocument();
+  });
+});
+
+describe("Picking the Gift to steal on a laptop", () => {
+  const filter = () => screen.queryByRole("searchbox", { name: /filter gifts or holders/i });
+  const shownGifts = async () =>
+    within(await tracker())
+      .getAllByRole("listitem")
+      .map((li) => li.getAttribute("aria-label"));
+
+  it("narrows the Gift Tracker by Gift or holder while picking, and clears the filter when the steal ends", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat", "Dan"]);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "speaker", name: "Speaker" });
+    await host.command(id, { type: "OpenGift", playerId: "bob", giftId: "mug", name: "Mug" });
+    await host.command(id, { type: "OpenGift", playerId: "cat", giftId: "socks", name: "Socks" });
+    openApp(host, `/games/${id}`);
+
+    await giftRow("Speaker");
+    expect(filter()).not.toBeInTheDocument();
+    await user.click(within(await row("Dan")).getByRole("button", { name: /steal/i }));
+
+    await user.type(filter()!, "MUG");
+    expect(await shownGifts()).toEqual(["Mug"]);
+    await user.clear(filter()!);
+    await user.type(filter()!, "ann");
+    expect(await shownGifts()).toEqual(["Speaker"]);
+
+    await user.click(within(await row("Dan")).getByRole("button", { name: /cancel/i }));
+    expect(filter()).not.toBeInTheDocument();
+    expect(await shownGifts()).toEqual(["Speaker", "Mug", "Socks"]);
+
+    await user.click(within(await row("Dan")).getByRole("button", { name: /steal/i }));
+    expect(filter()).toHaveValue("");
+    expect(await shownGifts()).toEqual(["Speaker", "Mug", "Socks"]);
+  });
+
+  it("hides Frozen Gifts while picking, and says how many it's showing", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat", "Dan"], 1);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "speaker", name: "Speaker" });
+    await host.command(id, { type: "OpenGift", playerId: "bob", giftId: "mug", name: "Mug" });
+    await host.command(id, { type: "Steal", playerId: "cat", giftId: "speaker" }); // Frozen with Cat; Ann is up
+    openApp(host, `/games/${id}`);
+
+    expect(await giftRow("Speaker")).toHaveTextContent(/frozen/i);
+    await user.click(within(await row("Ann")).getByRole("button", { name: /steal/i }));
+
+    expect(await shownGifts()).toEqual(["Mug"]);
+    expect(within(await tracker()).getByText(/^showing 1 stealable gift$/i)).toBeInTheDocument();
+
+    await user.click(within(await row("Ann")).getByRole("button", { name: /cancel/i }));
+    expect(await shownGifts()).toEqual(["Speaker", "Mug"]);
+    expect(await tracker()).not.toHaveTextContent(/showing/i);
+  });
+
+  it("shows the Gift just taken from a Victim as No take-backs, with nothing to click", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat", "Dan"]);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "speaker", name: "Speaker" });
+    await host.command(id, { type: "OpenGift", playerId: "bob", giftId: "mug", name: "Mug" });
+    await host.command(id, { type: "Steal", playerId: "cat", giftId: "speaker" }); // Ann is up, and can't take it back
+    openApp(host, `/games/${id}`);
+
+    await user.click(within(await row("Ann")).getByRole("button", { name: /steal/i }));
+
+    const speaker = await giftRow("Speaker");
+    expect(speaker).toHaveTextContent(/no take-backs/i);
+    expect(within(speaker).queryByRole("button", { name: /select gift/i })).not.toBeInTheDocument();
+    expect(within(await giftRow("Mug")).getByRole("button", { name: /select gift/i })).toBeInTheDocument();
+  });
+
+  it("leaves the Gift Tracker as it was when nobody is stealing", async () => {
+    const { host, id } = await hosting(["Ann", "Bob", "Cat", "Dan"], 1);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "speaker", name: "Speaker" });
+    await host.command(id, { type: "OpenGift", playerId: "bob", giftId: "mug", name: "Mug" });
+    await host.command(id, { type: "Steal", playerId: "cat", giftId: "speaker" });
+    openApp(host, `/games/${id}`);
+
+    expect(await giftRow("Speaker")).not.toHaveTextContent(/no take-backs/i);
+    expect(await shownGifts()).toEqual(["Speaker", "Mug"]);
+    expect(filter()).not.toBeInTheDocument();
   });
 });
 
