@@ -398,22 +398,32 @@ function EndOfGame({ game, posts }: { game: GameView; posts: Post[] }) {
   );
 }
 
-/** The counts so far, as bars against the leader. */
+/**
+ * The counts so far, as bars against the leader: the most votes at the top (ties in the order the Gifts were opened),
+ * so the leaders stay in sight. When there are more than fit, it scrolls slowly through them like the board.
+ */
 function Tally({ game, counts, holderOf }: { game: GameView; counts: Record<string, number>; holderOf: (id: string) => string }) {
+  const scroller = useRef<HTMLDivElement>(null);
+  useAutoScroll(scroller);
   const most = Math.max(1, ...Object.values(counts));
+  const votesFor = (giftId: string) => counts[giftId] ?? 0;
+  // game.gifts is in opening order, and sort is stable, so ties keep it.
+  const gifts = [...game.gifts].sort((a, b) => votesFor(b.id) - votesFor(a.id));
   return (
-    <section className="card">
-      <ol className="tally" aria-label="Votes so far">
-        {game.gifts.map((g) => (
-          <li key={g.id} aria-label={g.name}>
-            <span className="tally-bar" style={{ width: `${((counts[g.id] ?? 0) / most) * 100}%` }} />
-            <span className="tally-text">
-              <strong>{g.name}</strong> <span className="muted">· {holderOf(g.id)}</span>
-            </span>
-            <span className="tally-count">{votesText(counts[g.id] ?? 0)}</span>
-          </li>
-        ))}
-      </ol>
+    <section className="card tally-card">
+      <div className="tally-scroll" ref={scroller}>
+        <ol className="tally" aria-label="Votes so far">
+          {gifts.map((g) => (
+            <li key={g.id} aria-label={g.name}>
+              <span className="tally-bar" style={{ width: `${(votesFor(g.id) / most) * 100}%` }} />
+              <span className="tally-text">
+                <strong>{g.name}</strong> <span className="muted">· {holderOf(g.id)}</span>
+              </span>
+              <span className="tally-count">{votesText(votesFor(g.id))}</span>
+            </li>
+          ))}
+        </ol>
+      </div>
     </section>
   );
 }

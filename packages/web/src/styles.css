@@ -739,6 +739,18 @@ select {
     min-height: 0;
     overflow: hidden;
   }
+
+  /* The live vote's tally, likewise: it takes what's left and scrolls inside it. */
+  .tally-card {
+    grid-template-rows: minmax(0, 1fr);
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .tally-scroll {
+    min-height: 0;
+    overflow: hidden;
+  }
 }
 
 /* The Gift board: Gift, Holder and Status columns, headings over them as in v1. */
