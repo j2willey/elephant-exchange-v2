@@ -125,6 +125,46 @@ describe("A Game made for later", () => {
   });
 });
 
+describe("Staff who joined as Players themselves", () => {
+  /**
+   * A Self sign-up Game made for later, where nobody used the Co-hosts panel's "plays as": the Host signed up from the
+   * link as Hal, Cody was on the guest list and was then made a Co-host, Dee signed up and was made a Co-host, and
+   * Ann is an ordinary Player who signed up ahead.
+   */
+  async function selfJoinedStaff() {
+    const { sent, mailer } = capturingMailer();
+    const { app } = createServer({ dbPath: ":memory:", mailer });
+    const host = await signIn(app, sent, "host@example.com");
+    const created = await app.request("/api/games", post({ settings: { activeSlots: 1, maxSteals: 3 }, rosterMode: "self", later: true }, host));
+    const { id } = (await created.json()) as { id: string };
+    const game = async () => (await (await app.request(`/api/games/${id}`, { headers: { cookie: host } })).json()) as Shown;
+    await app.request(`/api/games/${id}/join`, post({ name: "Hal" }, host));
+    await app.request(`/api/games/${id}/guest-list`, post({ name: "Cody", email: "cody@example.com" }, host));
+    await signIn(app, sent, "cody@example.com");
+    expect((await app.request(`/api/games/${id}/cohosts`, post({ email: "cody@example.com" }, host))).status).toBe(204);
+    const dee = await signIn(app, sent, "dee@example.com");
+    await app.request(`/api/games/${id}/join`, post({ name: "Dee" }, dee));
+    const people = ((await (await app.request(`/api/games/${id}/people`, { headers: { cookie: host } })).json()) as { people: { key: string; name: string | null }[] }).people;
+    const deeKey = people.find((p) => p.name === "Dee")!.key;
+    expect((await app.request(`/api/games/${id}/people/${deeKey}`, post({ cohost: true }, host))).status).toBe(204);
+    const ann = await signIn(app, sent, "ann@example.com");
+    await app.request(`/api/games/${id}/join`, post({ name: "Ann" }, ann));
+    const { players } = await game();
+    const idOf = (name: string) => players.find((p) => p.name === name)!.id;
+    const openCheckIn = () => app.request(`/api/games/${id}/check-in`, { method: "POST", headers: { cookie: host } });
+    return { game, openCheckIn, idOf };
+  }
+
+  it("count as checked in when check-in opens, however they joined; ordinary Players who signed up ahead still check in", async () => {
+    const { game, openCheckIn, idOf } = await selfJoinedStaff();
+    expect((await openCheckIn()).status).toBe(200);
+
+    const { waiting } = (await game()).checkIn;
+    expect(waiting).toEqual([idOf("Ann")]);
+    for (const staff of ["Hal", "Cody", "Dee"]) expect(waiting).not.toContain(idOf(staff));
+  });
+});
+
 describe("A Game made for right now", () => {
   it("has no check-in; those who signed up in the room are drawable, but a guest-list Player confirms their gift first", async () => {
     const { command, openCheckIn, game, offered, annId, bobId } = await later({ isLater: false });
