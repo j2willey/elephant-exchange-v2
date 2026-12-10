@@ -117,6 +117,33 @@ describe("The Host console on a laptop", () => {
   });
 });
 
+describe("Undo on a laptop", () => {
+  it("is off until there's a Pick to take back, then says which, and is off again once it's undone", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat"]);
+    await host.command(id, { type: "StartGame" });
+    openApp(host, `/games/${id}`);
+    const undo = () => screen.getByRole("button", { name: /undo last pick/i });
+
+    await participants();
+    expect(undo()).toBeDisabled();
+
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "mug", name: "Mug" });
+    await waitFor(() => expect(undo()).toBeEnabled());
+    expect(undo()).toHaveAccessibleDescription(/ann opened mug/i);
+
+    await host.command(id, { type: "Steal", playerId: "bob", giftId: "mug" });
+    await waitFor(() => expect(undo()).toHaveAccessibleDescription(/bob stole mug from ann/i));
+
+    // It names the Gift as it's called now.
+    await host.command(id, { type: "DescribeGift", giftId: "mug", name: "Yeti tumbler", description: "" });
+    await waitFor(() => expect(undo()).toHaveAccessibleDescription(/bob stole yeti tumbler from ann/i));
+
+    await user.click(undo());
+    await waitFor(() => expect(undo()).toBeDisabled());
+    expect(undo()).not.toHaveAccessibleDescription(/stole/i);
+  });
+});
+
 describe("The end of the Game on a laptop", () => {
   /** Ann and Bob have each opened a Gift (Socks, Mug), so every Turn is done. */
   async function everyTurnDone() {

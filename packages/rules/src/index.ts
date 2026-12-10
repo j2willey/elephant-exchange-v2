@@ -96,6 +96,12 @@ interface Gift {
 
 export type Phase = "setup" | "playing" | "finalRound" | "ended";
 
+/** The Pick an Undo would take back, by ids, so it always shows the Gift's and Players' current names. */
+export type LastPick =
+  | { kind: "open"; playerId: PlayerId; giftId: GiftId }
+  | { kind: "steal"; playerId: PlayerId; fromPlayerId: PlayerId; giftId: GiftId }
+  | { kind: "takeReturned"; playerId: PlayerId; giftId: GiftId };
+
 export interface GameState {
   settings: GameSettings;
   phase: Phase;
@@ -119,10 +125,12 @@ export interface GameState {
   picks: number;
   /** The state just before the most recent Pick, while that Pick can still be undone. */
   beforeLastPick: GameState | null;
+  /** The Pick that beforeLastPick would take back; null whenever beforeLastPick is. */
+  lastPick: LastPick | null;
 }
 
 export function newGame(settings: GameSettings): GameState {
-  return { settings, phase: "setup", checkIn: false, leftoverGifts: 0, players: [], called: [], active: [], onDeck: [], takenFrom: {}, gifts: [], picks: 0, beforeLastPick: null };
+  return { settings, phase: "setup", checkIn: false, leftoverGifts: 0, players: [], called: [], active: [], onDeck: [], takenFrom: {}, gifts: [], picks: 0, beforeLastPick: null, lastPick: null };
 }
 
 export function decide(state: GameState, command: Command, draw: DrawFn): Event[] | RuleError {
@@ -276,7 +284,9 @@ export function evolve(state: GameState, event: Event): GameState {
     event.type === "PlayerDrawn" ||
     event.type === "GiftDescribed" ||
     event.type === "PlayerRenamed";
-  return keepsUndo ? next : { ...next, beforeLastPick: null };
+  const kept = keepsUndo ? next : { ...next, beforeLastPick: null };
+  // Nothing to undo, nothing to show: this also clears it after an Undo, which restores the state before the Pick.
+  return kept.beforeLastPick ? kept : { ...kept, lastPick: null };
 }
 
 /**
@@ -317,6 +327,7 @@ function apply(state: GameState, event: Event): GameState {
       return moveUp({
         ...state,
         beforeLastPick: { ...state, beforeLastPick: null },
+        lastPick: { kind: "open", playerId: event.playerId, giftId: event.giftId },
         active: state.active.filter((id) => id !== event.playerId),
         takenFrom: without(state.takenFrom, event.playerId),
         gifts: [...putBack(state.gifts, event.playerId), { id: event.giftId, name: event.name, description: event.description ?? "", holderId: event.playerId, openedBy: event.playerId, steals: 0 }],
@@ -327,6 +338,7 @@ function apply(state: GameState, event: Event): GameState {
       return {
         ...state,
         beforeLastPick: { ...state, beforeLastPick: null },
+        lastPick: { kind: "steal", playerId: event.playerId, fromPlayerId: event.fromPlayerId, giftId: event.giftId },
         // The stealer is done; the Victim takes their place, whatever the slot limit.
         active: [...state.active.filter((id) => id !== event.playerId), event.fromPlayerId],
         takenFrom: { ...without(state.takenFrom, event.playerId), [event.fromPlayerId]: event.giftId },
@@ -345,6 +357,7 @@ function apply(state: GameState, event: Event): GameState {
       return moveUp({
         ...state,
         beforeLastPick: { ...state, beforeLastPick: null },
+        lastPick: { kind: "takeReturned", playerId: event.playerId, giftId: event.giftId },
         active: state.active.filter((id) => id !== event.playerId),
         takenFrom: without(state.takenFrom, event.playerId),
         gifts: putBack(state.gifts, event.playerId).map((g) => (g.id === event.giftId ? { ...g, holderId: event.playerId } : g)),
@@ -473,6 +486,11 @@ export function returnedGifts(state: GameState): GiftId[] {
 
 export function leftoverGiftCount(state: GameState): number {
   return state.leftoverGifts;
+}
+
+/** The Pick an Undo would take back right now, or null when there's nothing to undo. */
+export function lastPick(state: GameState): LastPick | null {
+  return state.beforeLastPick ? state.lastPick : null;
 }
 
 export function phase(state: GameState): Phase {

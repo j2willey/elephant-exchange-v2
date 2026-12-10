@@ -8,6 +8,7 @@ import {
   newGame,
   holderOf,
   isFrozen,
+  lastPick,
   leftoverGiftCount,
   onDeck,
   phase,
@@ -534,6 +535,71 @@ describe("Undo", () => {
     );
 
     expect(decide(state, { type: "Undo" }, draw)).toMatchObject({ code: "NothingToUndo" });
+  });
+});
+
+describe("What Undo would take back", () => {
+  /** Bob is up first, Cat On Deck; Bob opening draws Ann, then Dan. */
+  const draw = () => scriptedDraw(["bob", "cat", "ann", "dan"]);
+  const started: Command[] = [...addPlayers("ann", "bob", "cat", "dan"), { type: "StartGame" }];
+  const opened: Command[] = [...started, { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Yeti tumbler" }];
+  const after = (commands: Command[]) => lastPick(play({ activeSlots: 1, maxSteals: 3 }, commands, draw()));
+
+  it("is nothing before the first Pick", () => {
+    expect(after([...addPlayers("ann", "bob")])).toBeNull();
+    expect(after(started)).toBeNull();
+  });
+
+  it("is the Gift just opened", () => {
+    expect(after(opened)).toEqual({ kind: "open", playerId: "bob", giftId: "g1" });
+  });
+
+  it("is the Steal just made, and who it was taken from", () => {
+    expect(after([...opened, { type: "Steal", playerId: "cat", giftId: "g1" }])).toEqual({ kind: "steal", playerId: "cat", fromPlayerId: "bob", giftId: "g1" });
+  });
+
+  it("survives correcting the Gift or renaming the Player, as Undo does", () => {
+    expect(
+      after([...opened, { type: "DescribeGift", giftId: "g1", name: "Chia Grinch", description: "" }, { type: "RenamePlayer", playerId: "bob", name: "Robert" }]),
+    ).toEqual({ kind: "open", playerId: "bob", giftId: "g1" });
+  });
+
+  it("is nothing once the Pick is undone", () => {
+    expect(after([...opened, { type: "Undo" }])).toBeNull();
+    expect(after([...opened, { type: "Steal", playerId: "cat", giftId: "g1" }, { type: "Undo" }])).toBeNull();
+  });
+
+  it("is nothing once anything else closes the Undo window", () => {
+    expect(after([...opened, { type: "Skip", playerId: "cat" }])).toBeNull();
+    expect(after([...opened, { type: "RemovePlayer", playerId: "dan" }])).toBeNull();
+    expect(after([...opened, { type: "EndGame" }])).toBeNull();
+  });
+
+  describe("in the Final Round", () => {
+    const callOrder = () => scriptedDraw(["ann", "bob", "cat"]);
+    const allOpened: Command[] = [
+      ...addPlayers("ann", "bob", "cat"),
+      { type: "StartGame" },
+      { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Chia Pet" },
+      { type: "OpenGift", playerId: "bob", giftId: "g2", name: "Lava Lamp" },
+      { type: "OpenGift", playerId: "cat", giftId: "g3", name: "Fondue Set" },
+    ];
+    const final: Command[] = [...allOpened, { type: "StartFinalRound", finalists: 2, leftoverGifts: 0 }];
+    const took: Command[] = [...final, { type: "Steal", playerId: "ann", giftId: "g3" }, { type: "TakeReturnedGift", playerId: "cat", giftId: "g1" }];
+    const at = (commands: Command[]) => lastPick(play({ activeSlots: 1, maxSteals: 3 }, commands, callOrder()));
+
+    it("is nothing once the Final Round starts", () => {
+      expect(at(allOpened)).toEqual({ kind: "open", playerId: "cat", giftId: "g3" });
+      expect(at(final)).toBeNull();
+    });
+
+    it("is a Returned Gift just taken from the table", () => {
+      expect(at(took)).toEqual({ kind: "takeReturned", playerId: "cat", giftId: "g1" });
+    });
+
+    it("is nothing once a Final Round Player keeps their Gift", () => {
+      expect(at([...took, { type: "KeepGift", playerId: "bob" }])).toBeNull();
+    });
   });
 });
 
