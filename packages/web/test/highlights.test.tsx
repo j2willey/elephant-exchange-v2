@@ -167,6 +167,48 @@ describe("The night's highlights page, for everyone after the party", () => {
   });
 });
 
+describe("A Leg Lamp Reaction in the highlights", () => {
+  /** The party, with the Host's Leg Lamp on the line everyone laughed at. */
+  async function legLampParty() {
+    const party = await partyOver();
+    const funny = (await party.host.posts(party.id)).find((p) => p.text === "Nobody wants the fish. Everybody wants the fish.")!;
+    await party.host.react(party.id, funny.id, "leg-lamp", true);
+    return party;
+  }
+
+  it("shows the Leg Lamp icon on the big screen's slideshow, never the words leg-lamp", async () => {
+    const { host, id, origin } = await legLampParty();
+    await host.setScreen(id, "highlights");
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const { container } = openApp(browser(origin), `/games/${id}/screen`);
+      await screen.findByRole("list", { name: /all highlights/i });
+      const quoteTile = () =>
+        [...container.querySelectorAll(".hl-quote")].find((q) => q.textContent?.includes("Nobody wants the fish"))?.closest(".hl-tile") ?? null;
+      // Tiles come one at a time: let the slideshow run until the line is up.
+      for (let i = 0; i < 30 && !quoteTile(); i++) await vi.advanceTimersByTimeAsync(2400);
+      const tile = quoteTile();
+      expect(tile).not.toBeNull();
+      expect(tile!.querySelector(".hl-reactions svg.glyph")).not.toBeNull();
+      expect(tile).toHaveTextContent("😂");
+      expect(container).not.toHaveTextContent(/leg-lamp/i);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("shows the Leg Lamp icon on the highlights page, never the words leg-lamp", async () => {
+    const { id, origin } = await legLampParty();
+    openApp(browser(origin), `/games/${id}/highlights`);
+
+    const quotes = within(await screen.findByRole("region", { name: /funniest posts/i })).getAllByRole("listitem");
+    expect(quotes[0]).toHaveTextContent("Nobody wants the fish. Everybody wants the fish.");
+    expect(quotes[0]!.querySelector("svg.glyph")).not.toBeNull();
+    expect(quotes[0]).toHaveTextContent("😂");
+    expect(screen.getByRole("main")).not.toHaveTextContent(/leg-lamp/i);
+  });
+});
+
 describe("Photos at a busy party", () => {
   it("load as small copies in the Feed and the highlights page, and full size in the big screen's slideshow", async () => {
     const { host, id, origin } = await partyOver();

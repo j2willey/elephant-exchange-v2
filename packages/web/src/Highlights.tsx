@@ -1,10 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import type { GameView, Post } from "./api.js";
+import { Fragment, useEffect, useMemo, useState } from "react";
+import type { Emoji, GameView, Post } from "./api.js";
+import { Glyph } from "./Feed.js";
 
 /** One thing worth seeing again: a Photo, something funny someone said, a Pitch's tagline, or a fact of the night. */
 export type Highlight =
   | { kind: "photo"; key: string; url: string; smallUrl: string; caption: string | null; by: string; gift: string | null }
-  | { kind: "quote"; key: string; text: string; by: string; gift: string | null; reactions: string }
+  | { kind: "quote"; key: string; text: string; by: string; gift: string | null; reactions: Emoji[] }
   | { kind: "tagline"; key: string; tagline: string; by: string; gift: string }
   | { kind: "fact"; key: string; title: string; detail: string };
 
@@ -31,7 +32,7 @@ export function highlightsOf(game: GameView, posts: Post[]): Highlight[] {
       text: p.text,
       by: p.author,
       gift: giftName(p.giftId),
-      reactions: [...p.reactions].sort((a, b) => b.count - a.count).slice(0, 3).map((r) => r.emoji).join(" "),
+      reactions: [...p.reactions].sort((a, b) => b.count - a.count).slice(0, 3).map((r) => r.emoji),
     }));
   const taglines: Highlight[] = shown
     .filter((p) => p.pitchFor && p.tagline && giftName(p.giftId))
@@ -207,7 +208,16 @@ function Tile({ item }: { item: Highlight }) {
           <p className="hl-quote">“{item.text}”</p>
           <p className="hl-by">
             {item.by}
-            {item.gift && ` · about ${item.gift}`} {item.reactions && <span className="hl-reactions">{item.reactions}</span>}
+            {item.gift && ` · about ${item.gift}`} {item.reactions.length > 0 && (
+              <span className="hl-reactions">
+                {item.reactions.map((emoji, i) => (
+                  <Fragment key={emoji}>
+                    {i > 0 && " "}
+                    <Glyph emoji={emoji} />
+                  </Fragment>
+                ))}
+              </span>
+            )}
           </p>
         </>
       );
