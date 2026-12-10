@@ -22,10 +22,15 @@ export function peopleRoutes<Result extends object>(deps: {
   load: (id: string) => LoadedGame;
   /** Tells the Staff's screens that who co-hosts (or plays as whom) changed. */
   staffChanged: (id: string) => void;
+  /**
+   * Tells every screen that the Host put someone's email on the guest list: a signed-in Guest already watching may now
+   * be that Player. Separate from `staffChanged`, so phones don't all reload at every change to the Staff's data.
+   */
+  guestListChanged: (id: string) => void;
   /** For the statistics: something the Game used. */
   noteFeature: (id: string, feature: string) => void;
 }) {
-  const { access, people, feed, load, staffChanged, noteFeature } = deps;
+  const { access, people, feed, load, staffChanged, guestListChanged, noteFeature } = deps;
   const routes = new Hono();
   /**
    * Who took themselves off the Players (forgot their gift, or not playing after all), for a note on the Staff's
@@ -116,6 +121,7 @@ export function peopleRoutes<Result extends object>(deps: {
     if (!body.ok) return body.res;
     const added = people.addWithEmail(id, body.data.name, body.data.email);
     if ("refused" in added) return c.json({ code: added.refused, message: added.message }, 409);
+    guestListChanged(id);
     staffChanged(id);
     return "code" in added.result ? c.json(added.result, 409) : c.json({ ...added.result, playerId: added.playerId });
   });
@@ -126,6 +132,7 @@ export function peopleRoutes<Result extends object>(deps: {
     if (!body.ok) return body.res;
     const no = people.setPlayerEmail(id, c.req.param("playerId"), body.data.email);
     if (no) return c.json({ code: no.refused, message: no.message }, no.refused === "NotFound" ? 404 : 409);
+    if (body.data.email !== null) guestListChanged(id);
     staffChanged(id);
     return c.body(null, 204);
   });

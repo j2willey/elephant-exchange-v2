@@ -698,6 +698,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       onStaffChanged?: () => void,
       /** Told when the connection drops and when it's back and caught up (see trackConnection). */
       onConnection?: (connection: Connection) => void,
+      /** Told when the Host puts someone's email on the guest list: the person looking may now be that Player. */
+      onGuestListChanged?: () => void,
     ): () => void {
       // The Game goes in the connection's URL, where Caddy can see it to route by Game (docs/scale-plan.md).
       const socketOptions = { query: { game: gameId }, ...(options.transports ? { transports: options.transports } : {}) };
@@ -709,6 +711,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       });
       if (onPostsChanged) socket.on("posts", onPostsChanged);
       if (onStaffChanged) socket.on("staff", onStaffChanged);
+      if (onGuestListChanged) socket.on("guestList", onGuestListChanged);
       socket.on("connect_error", (err) => {
         if (err.message === "Game not found") {
           socket.close();
