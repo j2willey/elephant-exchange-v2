@@ -296,7 +296,7 @@ export function LaptopConsole({
               {giftList}
             </section>
           )}
-          <Feed game={game} posts={posts} reload={reloadFeed} offerSignIn={false} composer={false} />
+          <Feed game={game} posts={posts} reload={reloadFeed} offerSignIn={false} composer={false} postToggle />
         </div>
       </div>
 

@@ -39,6 +39,7 @@ export function Feed({
   composer = true,
   onShowGift = showGift,
   onJoinIn,
+  postToggle = false,
 }: {
   game: GameView;
   posts: Post[];
@@ -54,12 +55,19 @@ export function Feed({
    * Reply and the reactions are just counts, instead of being left to wonder.
    */
   onJoinIn?: () => void;
+  /**
+   * Instead of an open composer, a small "Post to Chat" button in the heading that opens one, folded away again once
+   * posted (the laptop Host console, where the Chat card stays compact): so a Host can post the first Photo.
+   */
+  postToggle?: boolean;
 }) {
   const api = useApi();
   const hosting = game.role !== null;
   const signedInState = useSignedIn();
   const signedIn = signedInState === true;
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
+  const [posting, setPosting] = useState(false);
+  const canToggle = postToggle && game.phase !== "ended";
   const giftName = (id: string | null) => game.gifts.find((g) => g.id === id)?.name;
   // Replying is posting, so it goes when posting does: once the Game ends, or while the Host has it Paused.
   const canReply = signedIn && game.phase !== "ended" && game.moderation !== "paused" && !game.muted;
@@ -77,8 +85,27 @@ export function Feed({
 
   return (
     <section className="card" aria-label="Posts">
-      <h2>Chat</h2>
+      {canToggle ? (
+        <div className="feed-head">
+          <h2>Chat</h2>
+          <button type="button" className="secondary" aria-expanded={posting} onClick={() => setPosting(!posting)}>
+            📷 Post to Chat
+          </button>
+        </div>
+      ) : (
+        <h2>Chat</h2>
+      )}
       {composer && game.phase !== "ended" && <Composer game={game} onPosted={reload} offerSignIn={offerSignIn} />}
+      {canToggle && posting && (
+        <Composer
+          game={game}
+          offerSignIn={offerSignIn}
+          onPosted={() => {
+            setPosting(false);
+            reload();
+          }}
+        />
+      )}
       {onJoinIn && signedInState === false && game.phase !== "ended" && (
         <p className="join-in-note muted">
           Want to react, reply or post?{" "}
