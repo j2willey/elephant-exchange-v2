@@ -100,6 +100,20 @@ describe("The Game store", () => {
     expect(rebuilt.vote.ballots.get("gus@x")).toBe("g1");
   });
 
+  it("remembers when the Game started, across a rebuild; not before it starts", () => {
+    const { store, tick } = setup();
+    store.command("g", { type: "AddPlayer", playerId: "ann", name: "Ann" });
+    expect(store.get("g")!.startedAt).toBeNull();
+    tick(60_000);
+    const started = store.command("g", { type: "StartGame" }) as LoadedGame;
+    expect(started.startedAt).toBe(1_060_000);
+    tick(60_000);
+    expect((store.command("g", { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Mug" }) as LoadedGame).startedAt).toBe(1_060_000);
+
+    store.forget("g");
+    expect(store.get("g")!.startedAt).toBe(1_060_000);
+  });
+
   it("brings Games showing an Organization up to date when it changes or goes", () => {
     const { db, store, heard } = setup();
     store.change("g", () => ({ orgId: "lodge" }));

@@ -534,7 +534,7 @@ select {
 }
 
 .reaction.add {
-  color: var(--muted, inherit);
+  color: var(--muted);
 }
 
 .reaction-picker {
@@ -4204,4 +4204,12 @@ label.check.gift-promise-box input {
   .screen .last-move {
     animation: none;
   }
+}
+
+/* The Host's pacing strip (Pacing.tsx): small and quiet, beside the Turns. */
+.pacing {
+  margin: 0;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
 }

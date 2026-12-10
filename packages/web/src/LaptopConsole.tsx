@@ -23,6 +23,7 @@ import { CopyInvitation } from "./Welcome.js";
 import { BeforeTheParty } from "./HostTips.js";
 import { UndoButton } from "./Undo.js";
 import { GiftFilter, matchesFilter } from "./GiftFilter.js";
+import { Pacing } from "./Pacing.js";
 
 type Player = GameView["players"][number];
 type Gift = GameView["gifts"][number];
@@ -242,6 +243,7 @@ export function LaptopConsole({
                 <UndoButton game={game} label="↩ Undo last pick" onUndo={() => void send({ type: "Undo" })} />
               )}
             </div>
+            <Pacing game={game} />
             {game.phase === "finalRound" && (
               <p className="lc-note">
                 Final Round · {game.leftoverGifts} unopened {game.leftoverGifts === 1 ? "gift" : "gifts"} left

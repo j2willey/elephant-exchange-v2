@@ -19,6 +19,7 @@ import {
   leftoverGiftCount,
   onDeck,
   phase,
+  pickCount,
   roster,
   takenFrom,
   type Command,
@@ -224,7 +225,7 @@ function tally(ballots: ReadonlyMap<string, string>): Record<string, number> {
 
 /** What screens are shown about a Game: answers from the rules module, never its internal state. */
 export function view(id: string, game: LoadedGame, now: Date) {
-  const { name, tagline, whenWhere, later, demo, rosterMode, moderation, approveNames, turnSeconds, postsPerMinute, repitchMinutes, clocks, state, seq, vote, screen } = game;
+  const { name, tagline, whenWhere, later, demo, rosterMode, moderation, approveNames, turnSeconds, postsPerMinute, repitchMinutes, clocks, state, seq, vote, screen, startedAt } = game;
   return {
     id,
     name,
@@ -256,6 +257,10 @@ export function view(id: string, game: LoadedGame, now: Date) {
     leftoverGifts: leftoverGiftCount(state),
     /** The Pick an Undo would take back, by ids (the screen names them as they're called now); null when there's none. */
     lastPick: lastPick(state),
+    /** Picks so far: every Gift opened, Steal made and Returned Gift taken. */
+    picks: pickCount(state),
+    /** When the Host started the Game (ms since 1970, the server's clock; compare with clock.now); null before. */
+    startedAt,
     /** For each Victim, the Gift No Take-Backs keeps them from stealing straight back (by ids). */
     takenFrom: takenFrom(state),
     /** What the big screen shows: the Gift board, the rules, the join code, or the catalog. */
