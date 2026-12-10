@@ -226,7 +226,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     };
   }
   const storage = options.storage ?? browserStorage();
-  const starsKey = (gameId: string) => `stars:${gameId}`;
+  // On the demo page the Host console and each sample phone share one browser's storage: each keeps its own Stars.
+  const starsKey = (gameId: string) => (demoPlayer !== undefined ? `stars:${gameId}:${demoPlayer}` : `stars:${gameId}`);
   const now = options.now ?? (() => Date.now());
 
   const postJson = (path: string, body?: unknown) =>
