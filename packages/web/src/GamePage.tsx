@@ -1,5 +1,6 @@
 import { useWatchers, Watching } from "./Watching.js";
 import { GiftFilter, matchesFilter } from "./GiftFilter.js";
+import { Pacing } from "./Pacing.js";
 import { CallNextHint, canCallNext, CheckInAsk, CheckInList, LeavePlayers, LeftPanel, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
@@ -262,6 +263,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
 
       {game.phase === "setup" && players}
 
+      <Pacing game={game} />
       {status}
 
       {runs &&

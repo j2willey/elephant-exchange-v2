@@ -256,7 +256,7 @@ describe("The end of the Game on a laptop", () => {
     expect(within(screen.getByRole("contentinfo")).getByRole("button", { name: /end game/i })).toBeInTheDocument();
 
     await host.command(id, { type: "StartFinalRound", finalists: 1, leftoverGifts: 0 });
-    await screen.findByText(/final round ·/i);
+    await screen.findByText(/final round · \d+ unopened/i);
     await user.click(within(await menu()).getByRole("button", { name: /end game/i }));
     await user.click(within(await menu()).getByRole("button", { name: /yes, end it now/i }));
 

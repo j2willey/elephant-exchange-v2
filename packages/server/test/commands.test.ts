@@ -150,6 +150,23 @@ describe("Commands over HTTP", () => {
     expect(await (await app.request(`/api/games/${id}`)).json()).toMatchObject({ takenFrom: { ann: "g1" } });
   });
 
+  it("says how many Picks so far and when the Game started, for the Host's pacing", async () => {
+    let ms = Date.UTC(2026, 11, 13, 19, 0, 0);
+    const { sent, mailer } = capturingMailer();
+    const { app } = createServer({ dbPath: ":memory:", mailer, draw: scriptedDraw(["ann", "bob"]), now: () => new Date(ms) });
+    const { id, cookie } = await hostGame(app, sent);
+    const send = (command: unknown) => app.request(`/api/games/${id}/commands`, post(command, cookie));
+    await send({ type: "AddPlayer", playerId: "ann", name: "Ann" });
+    expect(await (await send({ type: "AddPlayer", playerId: "bob", name: "Bob" })).json()).toMatchObject({ picks: 0, startedAt: null });
+
+    ms += 60_000;
+    const startedAt = ms;
+    expect(await (await send({ type: "StartGame" })).json()).toMatchObject({ picks: 0, startedAt });
+    ms += 60_000;
+    await send({ type: "OpenGift", playerId: "ann", giftId: "g1", name: "Socks" });
+    expect(await (await send({ type: "Steal", playerId: "bob", giftId: "g1" })).json()).toMatchObject({ picks: 2, startedAt });
+  });
+
   it("shows how many leftover Gifts are still unopened during the Final Round", async () => {
     const { send } = await setup(scriptedDraw(["ann", "bob"]));
     await send({ type: "AddPlayer", playerId: "ann", name: "Ann" });

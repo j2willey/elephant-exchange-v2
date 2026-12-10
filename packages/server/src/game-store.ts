@@ -34,6 +34,8 @@ export interface LoadedGame {
   clocks: ReadonlyMap<string, number>;
   state: GameState;
   seq: number;
+  /** When the Host started the Game (ms since 1970): when its GameStarted event was logged. Null until then. */
+  startedAt: number | null;
   theme: {
     /** The Organization the Game shows the Theme of, with that Theme as it stands. */
     org: OrgTheme | null;
@@ -143,7 +145,9 @@ export function createGameStore(deps: {
     if (!row) return undefined;
     const log = db.select().from(gameEvents).where(eq(gameEvents.gameId, id)).orderBy(asc(gameEvents.seq)).all();
     // Replaying the log never draws: every Draw was logged as a PlayerDrawn event (ADR-0001).
-    const state = log.map((e) => JSON.parse(e.event) as Event).reduce(evolve, newGame(JSON.parse(row.settings) as GameSettings));
+    const events = log.map((e) => JSON.parse(e.event) as Event);
+    const state = events.reduce(evolve, newGame(JSON.parse(row.settings) as GameSettings));
+    const startedAt = log[events.findIndex((e) => e.type === "GameStarted")]?.createdAt.getTime() ?? null;
     const clocks = db.select().from(turnClocks).where(eq(turnClocks.gameId, id)).all();
     const ballots = db.select().from(votes).where(eq(votes.gameId, id)).all();
     const game: LoadedGame = {
@@ -172,6 +176,7 @@ export function createGameStore(deps: {
       clocks: new Map(clocks.map((c) => [c.playerId, c.startedAt.getTime()])),
       state,
       seq: log.length,
+      startedAt,
     };
     cache.set(id, game);
     return game;
@@ -206,7 +211,8 @@ export function createGameStore(deps: {
       if (screen !== game.screen) tx.update(games).set({ screenMode: screen }).where(eq(games.id, id)).run();
       alsoWrite?.(tx, game);
     });
-    return keep(id, { ...game, clocks, state, screen, seq: game.seq + result.length });
+    const startedAt = game.startedAt ?? (result.some((e) => e.type === "GameStarted") ? at.getTime() : null);
+    return keep(id, { ...game, clocks, state, screen, seq: game.seq + result.length, startedAt });
   }
 
   /**
