@@ -389,10 +389,11 @@ export function createPeople<G, Result = unknown>(deps: {
 
   /**
    * Who must check in when check-in opens: everyone on the Roster who signed up ahead, so has an email (their own
-   * sign-up, or the Host's guest list), but not the Host or a Co-host who plays (they're running it, so they're here).
+   * sign-up, or the Host's guest list), but not the Host or a Co-host who plays, however they joined (they're running it,
+   * so they're here).
    */
   function mustCheckIn(gameId: string, game: G): string[] {
-    const staffPlayers = new Set([...of(gameId).staff.values()].map((s) => s.playerId));
+    const staffPlayers = new Set(staffOf(gameId, game).map((s) => s.playerId));
     const onRoster = new Set(rosterIds(game));
     return [...of(gameId).players.values()].filter((playerId) => onRoster.has(playerId) && !staffPlayers.has(playerId));
   }
