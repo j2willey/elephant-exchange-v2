@@ -4170,3 +4170,38 @@ label.check.gift-promise-box input {
 .welcome .guest-head h2 {
   font-size: 1.6rem;
 }
+
+/* "What just happened" on the big screen (WatchScreen.tsx): a few seconds above the Gift Board after each Pick. */
+.screen .last-move {
+  margin: 0;
+  padding: 14px 24px;
+  color: var(--brand-ink);
+  background: var(--brand);
+  border-color: var(--brand);
+  text-align: center;
+  animation: last-move-in 0.35s ease-out;
+}
+
+.screen .last-move p {
+  margin: 0;
+  font-size: 2em;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+@keyframes last-move-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen .last-move {
+    animation: none;
+  }
+}

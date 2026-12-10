@@ -1,6 +1,6 @@
 import medallion from "./assets/medallion.webp";
 import { pitchOf } from "./Pitch.js";
-import { useEffect, useMemo, useRef, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
 import { useParams } from "react-router";
 import { renderSVG } from "uqr";
 import type { GameView, Post, ScreenMode } from "./api.js";
@@ -68,6 +68,7 @@ export function WatchScreen() {
                 </section>
               </div>
             )}
+            <LastMove game={game} />
             {game.gifts.length > 0 && !(game.phase === "ended" && showsVote(game)) && <GiftBoard game={game} posts={posts} />}
           </div>
           <aside className="screen-side">
@@ -81,6 +82,69 @@ export function WatchScreen() {
 }
 
 type Gift = GameView["gifts"][number];
+type LastPick = NonNullable<GameView["lastPick"]>;
+
+/** How long "What just happened" stays up on the big screen. */
+export const LAST_MOVE_MS = 6000;
+
+/**
+ * "What just happened", in a line to read from the back of a noisy room, in the Gift's and Players' names as they are
+ * now (so a Gift opened without a name is named here as soon as the Host names it).
+ */
+export function lastMoveLine(game: Pick<GameView, "players" | "gifts" | "settings">, pick: LastPick): string {
+  const nameOf = (playerId: string) => game.players.find((p) => p.id === playerId)?.name ?? "Someone";
+  const gift = game.gifts.find((g) => g.id === pick.giftId);
+  const giftName = gift?.name ?? "a gift";
+  switch (pick.kind) {
+    case "open":
+      return gift?.named ? `🎁 ${nameOf(pick.playerId)} opened ${giftName}` : `🎁 ${nameOf(pick.playerId)} opened a gift`;
+    case "steal":
+      if (gift?.frozen) return `❄️ ${giftName} is FROZEN with ${nameOf(pick.playerId)}!`;
+      return `😈 ${nameOf(pick.playerId)} stole ${giftName} from ${nameOf(pick.fromPlayerId)} (${gift?.steals ?? 0}/${game.settings.maxSteals} steals)`;
+    case "takeReturned":
+      return `🎁 ${nameOf(pick.playerId)} took ${giftName} from the table`;
+  }
+}
+
+/** Whether the Game still shows this Pick: an Undo takes the Gift back from whoever made it (or away altogether). */
+function stillStands(game: GameView, pick: LastPick): boolean {
+  return game.gifts.some((g) => g.id === pick.giftId && g.holderId === pick.playerId);
+}
+
+const pickKey = (pick: GameView["lastPick"]) => (pick ? `${pick.kind}:${pick.playerId}:${pick.giftId}` : "");
+
+/**
+ * A callout above the Gift Board for a few seconds after each Pick: the board re-sorts, and from the back of the room
+ * it's easy to miss what just moved. Never for Picks made before the screen was opened; gone at once on an Undo.
+ */
+function LastMove({ game }: { game: GameView }) {
+  const [shown, setShown] = useState<LastPick | null>(null);
+  const seen = useRef({ key: pickKey(game.lastPick), version: game.version });
+  const live = game.phase === "playing" || game.phase === "finalRound";
+
+  useEffect(() => {
+    const key = pickKey(game.lastPick);
+    const before = seen.current;
+    seen.current = { key, version: game.version };
+    if (game.version <= before.version || key === before.key) return;
+    // A new Pick replaces the one shown; with none to undo (an Undo, or a Skip after it), what's shown stays only if it still stands.
+    if (game.lastPick) setShown(game.lastPick);
+    else setShown((current) => (current && stillStands(game, current) ? current : null));
+  }, [game]);
+
+  useEffect(() => {
+    if (!shown) return;
+    const timer = setTimeout(() => setShown(null), LAST_MOVE_MS);
+    return () => clearTimeout(timer);
+  }, [shown]);
+
+  if (!shown || !live) return null;
+  return (
+    <section className="card last-move" role="status" aria-label="What just happened">
+      <p>{lastMoveLine(game, shown)}</p>
+    </section>
+  );
+}
 
 const screenModes: { mode: ScreenMode; label: string }[] = [
   { mode: "gifts", label: "Gifts" },
