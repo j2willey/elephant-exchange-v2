@@ -133,3 +133,60 @@ describe("A demo Game's Host console", () => {
   });
 
 });
+
+describe("Picking the Gift to steal on the Host's phone", () => {
+  /** A started Game with these Players (drawn in the order added), each of the first ones having opened the Gift given. */
+  async function playing(players: string[], opened: string[]) {
+    const game = await hosting();
+    const { host, id } = game;
+    for (const name of players) await host.command(id, { type: "AddPlayer", playerId: name.toLowerCase(), name });
+    await host.command(id, { type: "StartGame" });
+    for (const [i, gift] of opened.entries()) {
+      await host.command(id, { type: "OpenGift", playerId: players[i]!.toLowerCase(), giftId: gift.toLowerCase(), name: gift });
+    }
+    return game;
+  }
+  const turnOf = (name: string) => screen.findByRole("region", { name: new RegExp(`${name}'s turn`, "i") });
+  const stealButtons = async (name: string) =>
+    within(await turnOf(name))
+      .getAllByRole("button", { name: /^steal /i })
+      .map((b) => b.textContent);
+
+  it("shows the Gift just taken from a Victim as No take-backs, and can't be tapped", async () => {
+    const { host, id } = await playing(["Ann", "Bob", "Cat", "Dan"], ["Speaker", "Mug"]);
+    await host.command(id, { type: "Steal", playerId: "cat", giftId: "speaker" }); // Ann is up, and can't take it back
+    openApp(host, `/games/${id}`);
+
+    const turn = await turnOf("Ann");
+    const back = within(turn).getByRole("button", { name: /steal speaker from cat/i });
+    expect(back).toBeDisabled();
+    expect(back).toHaveTextContent(/no take-backs/i);
+    expect(within(turn).getByRole("button", { name: /steal mug from bob/i })).toBeEnabled();
+  });
+
+  it("offers a filter once there are more than a few Gifts to steal, by Gift or holder", async () => {
+    const players = ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal", "Ivy"];
+    const opened = ["Mug", "Socks", "Speaker", "Candle", "Puzzle", "Scarf", "Tumbler", "Lamp"];
+    const { host, id, user } = await playing(players, opened);
+    openApp(host, `/games/${id}`);
+
+    const turn = await turnOf("Ivy");
+    expect(await stealButtons("Ivy")).toHaveLength(8);
+    const filter = within(turn).getByRole("searchbox", { name: /filter gifts or holders/i });
+
+    await user.type(filter, "LAMP");
+    expect(await stealButtons("Ivy")).toEqual(["Steal Lamp from Hal"]);
+    await user.clear(filter);
+    await user.type(filter, "ann");
+    expect(await stealButtons("Ivy")).toEqual(["Steal Mug from Ann"]);
+  });
+
+  it("doesn't bother with a filter for a handful of Gifts", async () => {
+    const { host, id } = await playing(["Ann", "Bob", "Cat"], ["Mug", "Socks"]);
+    openApp(host, `/games/${id}`);
+
+    const turn = await turnOf("Cat");
+    expect(within(turn).getAllByRole("button", { name: /^steal /i })).toHaveLength(2);
+    expect(within(turn).queryByRole("searchbox")).not.toBeInTheDocument();
+  });
+});

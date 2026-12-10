@@ -1,4 +1,5 @@
 import { useWatchers, Watching } from "./Watching.js";
+import { GiftFilter, matchesFilter } from "./GiftFilter.js";
 import { CallNextHint, canCallNext, CheckInAsk, CheckInList, LeavePlayers, LeftPanel, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
@@ -732,6 +733,12 @@ function Turn({
   const held = game.gifts.find((g) => g.holderId === playerId);
   const stealable = game.gifts.filter((g) => g.holderId !== null && g.holderId !== playerId && !g.frozen);
   const onTable = game.gifts.filter((g) => g.holderId === null);
+  /** The Gift No Take-Backs keeps this Player from stealing straight back, if they're a Victim: shown, not offered. */
+  const takenBack = game.takenFrom[playerId];
+  // In a big swap the list gets long: a filter, by Gift or holder, once there are more than a handful.
+  const [filter, setFilter] = useState("");
+  const filtering = stealable.length > 6;
+  const shown = filtering ? stealable.filter((g) => matchesFilter(filter, g.name, holderName(g.holderId))) : stealable;
   const canOpen = !final || game.leftoverGifts > 0;
 
   async function open(e: FormEvent) {
@@ -795,11 +802,19 @@ function Turn({
       {stealable.length > 0 && (
         <div className="steals">
           <p className="muted">Or steal:</p>
-          {stealable.map((g) => (
-            <button key={g.id} className="secondary" onClick={() => send({ type: "Steal", playerId, giftId: g.id })}>
-              Steal {g.name} from {holderName(g.holderId)}
-            </button>
-          ))}
+          {filtering && <GiftFilter value={filter} onChange={setFilter} />}
+          {shown.map((g) =>
+            g.id === takenBack ? (
+              <button key={g.id} className="secondary" disabled title={`${name} can't steal back the Gift just taken from them`}>
+                Steal {g.name} from {holderName(g.holderId)} <span className="badge">No take-backs</span>
+              </button>
+            ) : (
+              <button key={g.id} className="secondary" onClick={() => send({ type: "Steal", playerId, giftId: g.id })}>
+                Steal {g.name} from {holderName(g.holderId)}
+              </button>
+            ),
+          )}
+          {shown.length === 0 && <p className="muted">No gifts match.</p>}
         </div>
       )}
       <div className="inline">

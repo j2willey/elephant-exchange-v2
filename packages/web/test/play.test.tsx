@@ -66,15 +66,15 @@ describe("Running the Game from the Host's phone", () => {
     expect(within(await turnOf("Ann")).queryByRole("button", { name: /steal socks/i })).not.toBeInTheDocument();
   });
 
-  it("explains No Take-Backs in plain words when the Victim tries to steal straight back", async () => {
+  it("says No Take-Backs in plain words on the Gift the Victim can't steal straight back, before they try", async () => {
     const user = await startedGame();
     await openGift(user, "Ann", "Socks");
     await steal(user, "Bob", "Socks");
     await upNowIs("Ann");
 
-    await steal(user, "Ann", "Socks");
-
-    expect(await screen.findByRole("alert")).toHaveTextContent(/no take-backs/i);
+    const back = within(await turnOf("Ann")).getByRole("button", { name: /steal socks/i });
+    expect(back).toBeDisabled();
+    expect(back).toHaveTextContent(/no take-backs/i);
     expect(giftRow("Socks")).toHaveTextContent(/socks.*bob/i);
   });
 

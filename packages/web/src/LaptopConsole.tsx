@@ -22,6 +22,7 @@ import { ScreenSwitch } from "./WatchScreen.js";
 import { CopyInvitation } from "./Welcome.js";
 import { BeforeTheParty } from "./HostTips.js";
 import { UndoButton } from "./Undo.js";
+import { GiftFilter, matchesFilter } from "./GiftFilter.js";
 
 type Player = GameView["players"][number];
 type Gift = GameView["gifts"][number];
@@ -69,6 +70,8 @@ export function LaptopConsole({
   finalRoundPanel: React.ReactNode;
 }) {
   const [stealer, setStealer] = useState<string | null>(null);
+  /** What the Host typed to narrow the Gift Tracker while picking a Steal; it starts empty with each steal. */
+  const [filter, setFilter] = useState("");
   const [opening, setOpening] = useState<Player | null>(null);
   const [editing, setEditing] = useState<Gift | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -79,6 +82,18 @@ export function LaptopConsole({
   // A steal in progress ends once that Player is no longer up (their turn was taken, undone or skipped).
   const stealing = stealer !== null && game.active.includes(stealer) ? stealer : null;
   const nameOf = (id: string | null) => game.players.find((p) => p.id === id)?.name ?? "?";
+  /** The Gift No Take-Backs keeps the stealer from taking straight back, if they're a Victim. */
+  const blocked = stealing !== null ? game.takenFrom[stealing] : undefined;
+  // While picking, a Frozen Gift (one on the table can still be taken) and the stealer's own are left out.
+  const pickable = stealing === null ? game.gifts : game.gifts.filter((g) => g.holderId !== stealing && !(g.frozen && g.holderId !== null));
+  const hiddenCount = game.gifts.length - pickable.length;
+  const stealableCount = pickable.filter((g) => g.id !== blocked).length;
+  const listed = stealing === null ? game.gifts : pickable.filter((g) => matchesFilter(filter, g.name, g.holderId === null ? "" : nameOf(g.holderId)));
+
+  function startSteal(playerId: string) {
+    setFilter("");
+    setStealer(playerId);
+  }
 
   async function steal(gift: Gift) {
     if (!stealing) return;
@@ -100,7 +115,7 @@ export function LaptopConsole({
               player={p}
               stealing={stealing === p.id}
               onOpen={() => setOpening(p)}
-              onSteal={() => setStealer(p.id)}
+              onSteal={() => startSteal(p.id)}
               onCancelSteal={() => setStealer(null)}
               send={send}
               resetTimer={() => resetTimer(p.id)}
@@ -116,10 +131,13 @@ export function LaptopConsole({
   const giftList =
     game.gifts.length === 0 ? (
       <p className="muted">No gifts opened yet.</p>
+    ) : stealing !== null && listed.length === 0 ? (
+      <p className="muted">No gifts match.</p>
     ) : (
       <ul className="lc-gifts">
-        {game.gifts.map((g) => {
-          const takeable = stealing !== null && g.holderId !== stealing && !g.frozen;
+        {listed.map((g) => {
+          const takenBack = stealing !== null && g.id === blocked;
+          const takeable = stealing !== null && !takenBack;
           return (
             <li key={g.id} id={`gift-${g.id}`} tabIndex={-1} aria-label={g.name}>
               <GiftMedia giftName={g.name} posts={aboutGift(posts, g.id).filter((p) => p.status === "visible")} />
@@ -146,6 +164,11 @@ export function LaptopConsole({
                 <button onClick={() => void steal(g)} aria-label={`Select gift ${g.name}`}>
                   Select gift
                 </button>
+              )}
+              {takenBack && (
+                <span className="badge lc-no-take-backs" title={`${nameOf(stealing)} can't steal back the Gift just taken from them`}>
+                  No take-backs
+                </span>
               )}
             </li>
           );
@@ -257,7 +280,17 @@ export function LaptopConsole({
           {game.phase !== "ended" && (
             <section className="card" aria-label="Gift Tracker">
               <h2>Gift Tracker</h2>
-              {stealing && <p className="lc-note">Pick the Gift {nameOf(stealing)} takes.</p>}
+              {stealing && (
+                <>
+                  <p className="lc-note">Pick the Gift {nameOf(stealing)} takes.</p>
+                  <GiftFilter value={filter} onChange={setFilter} />
+                  {hiddenCount > 0 && (
+                    <p className="muted lc-showing">
+                      Showing {stealableCount} stealable {stealableCount === 1 ? "gift" : "gifts"}
+                    </p>
+                  )}
+                </>
+              )}
               {giftList}
             </section>
           )}
