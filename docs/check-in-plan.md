@@ -75,7 +75,7 @@ In a Right now Game there's no check-in: Create, then Start Game, as today.
 ## Server
 
 - `games.when` (`now` | `later`), set by New Game and Settings; changeable until the Game starts.
-- `POST /api/games/:id/me/confirm` with `{ playing: boolean }` for the Player's own phone. `true` confirms; `false` removes them and makes them a Guest.
+- `POST /api/games/:id/me/check-in` with `{ playing: boolean }` for the Player's own phone. `true` confirms; `false` removes them and makes them a Guest.
 - The Staff confirm anyone through the commands route.
 - The Game view tells each phone whether it's waiting on their confirmation.
 - Statistics (ADR-0005): count Later Games, confirmations, and "forgot it" answers per Game, so we learn how often it saves a swap.
