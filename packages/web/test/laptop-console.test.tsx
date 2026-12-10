@@ -283,6 +283,52 @@ describe("The end of the Game on a laptop", () => {
   });
 });
 
+describe("Posting to the Chat from a laptop", () => {
+  const chat = () => screen.findByRole("region", { name: "Posts" });
+
+  it("opens a composer from the Chat's heading, posts, shows the Post at once and folds away again", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob"]);
+    await host.command(id, { type: "StartGame" });
+    openApp(host, `/games/${id}`);
+
+    const card = await chat();
+    expect(within(card).getByRole("feed", { name: "Chat" })).toBeInTheDocument();
+    expect(within(card).queryByRole("form", { name: /post to the chat/i })).not.toBeInTheDocument();
+
+    await user.click(within(card).getByRole("button", { name: /post to chat/i }));
+    const form = await within(card).findByRole("form", { name: /post to the chat/i });
+    const name = within(form).queryByLabelText(/your name/i);
+    if (name) await user.type(name, "Jim");
+    await user.type(within(form).getByLabelText(/what's happening/i), "Welcome to the swap, everyone!");
+    await user.click(within(form).getByRole("button", { name: /^post$/i }));
+
+    expect(await within(within(card).getByRole("feed", { name: "Chat" })).findByText("Welcome to the swap, everyone!")).toBeInTheDocument();
+    await waitFor(() => expect(within(card).queryByRole("form", { name: /post to the chat/i })).not.toBeInTheDocument());
+  });
+
+  it("can be folded away again without posting", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob"]);
+    openApp(host, `/games/${id}`);
+    const card = await chat();
+
+    await user.click(within(card).getByRole("button", { name: /post to chat/i }));
+    expect(within(card).getByRole("button", { name: /post to chat/i })).toHaveAttribute("aria-expanded", "true");
+    await user.click(within(card).getByRole("button", { name: /post to chat/i }));
+
+    expect(within(card).queryByRole("form", { name: /post to the chat/i })).not.toBeInTheDocument();
+  });
+
+  it("isn't offered once the Game is over", async () => {
+    const { host, id } = await hosting(["Ann", "Bob"]);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "EndGame" });
+    openApp(host, `/games/${id}`);
+    await screen.findByRole("heading", { name: /game over/i });
+
+    expect(within(await chat()).queryByRole("button", { name: /post to chat/i })).not.toBeInTheDocument();
+  });
+});
+
 describe("The Host console on a phone", () => {
   it("stays the single column it is", async () => {
     screenWidth(false);

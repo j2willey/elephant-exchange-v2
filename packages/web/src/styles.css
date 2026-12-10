@@ -4250,3 +4250,15 @@ label.check.gift-promise-box input {
 .gift-order .chip-toggle {
   margin-left: auto;
 }
+
+/* The Chat's heading with "Post to Chat" beside it (the laptop Host console, Feed.tsx). */
+.feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.feed-head h2 {
+  margin: 0;
+}
