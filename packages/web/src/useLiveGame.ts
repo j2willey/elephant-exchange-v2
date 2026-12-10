@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { GameView, SharedGame, Viewer } from "./api.js";
+import type { Connection, GameView, SharedGame, Viewer } from "./api.js";
 import { useApi } from "./ApiContext.js";
 
 /**
@@ -17,15 +17,17 @@ export const newer = (a: Pick<SharedGame, "version" | "clock">, b: Pick<SharedGa
  * Returns "loading" at first, null if there's no such Game, and a function to accept a copy from a request
  * (with anything new about the viewer, such as the Player they just joined as; null for the Game when only the
  * viewer changed, since a copy at the same version could be older than one already shown), and a count that rises whenever
- * the Feed changes, for whoever shows it to reload it, and another that rises whenever who co-hosts changes.
+ * the Feed changes, for whoever shows it to reload it, and another that rises whenever who co-hosts changes. Last,
+ * whether the live connection is up to date: "reconnecting" while it's down, so a screen never looks live while stale.
  */
 export function useLiveGame(
   id: string,
-): [GameView | null | "loading", (game: SharedGame | null, viewer?: Partial<Viewer>) => void, number, number] {
+): [GameView | null | "loading", (game: SharedGame | null, viewer?: Partial<Viewer>) => void, number, number, Connection] {
   const api = useApi();
   const [game, setGame] = useState<GameView | null | "loading">("loading");
   const [feedChanges, setFeedChanges] = useState(0);
   const [staffChanges, setStaffChanges] = useState(0);
+  const [connection, setConnection] = useState<Connection>("connected");
   // A live copy that comes before the first load has said who's looking: shown then, it would draw a Host the
   // guests' page for a moment, so it waits for the load, which shows it instead if it's as new or newer. Held in a
   // ref, not a state update, since React may run those later, out of order with the load.
@@ -66,6 +68,7 @@ export function useLiveGame(
     // A new Game (or the page opening): who's looking isn't known for it until its first load.
     viewerKnown.current = false;
     early.current = null;
+    setConnection("connected");
     const load = () =>
       api.game(id).then((loaded) => {
         if (!current) return;
@@ -103,6 +106,7 @@ export function useLiveGame(
         setStaffChanges((n) => n + 1);
         if (asking.current) void load();
       },
+      (next) => current && setConnection(next),
     );
     return () => {
       current = false;
@@ -119,5 +123,5 @@ export function useLiveGame(
     return () => clearTimeout(timer);
   }, [mutedSeconds, accept]);
 
-  return [game, accept, feedChanges, staffChanges];
+  return [game, accept, feedChanges, staffChanges, connection];
 }

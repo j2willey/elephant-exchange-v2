@@ -1,6 +1,7 @@
 import { useWatchers, Watching } from "./Watching.js";
 import { GiftFilter, matchesFilter } from "./GiftFilter.js";
 import { Pacing } from "./Pacing.js";
+import { Reconnecting } from "./Reconnecting.js";
 import { CallNextHint, canCallNext, CheckInAsk, CheckInList, LeavePlayers, LeftPanel, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
@@ -35,7 +36,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   const api = useApi();
   const { id: inAddress = "" } = useParams();
   const id = gameId ?? inAddress;
-  const [game, accept, feedChanges, staffChanges] = useLiveGame(id);
+  const [game, accept, feedChanges, staffChanges, connection] = useLiveGame(id);
   const staffRole = useStaff(game, staffChanges);
   const guestList = useGuestList(game, staffChanges);
   const watchers = useWatchers(game, staffChanges);
@@ -166,6 +167,8 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   // Someone who doesn't run the Game is on their phone: one panel at a time, picked from a tab bar.
   if (!runs) {
     return (
+      <>
+      <Reconnecting connection={connection} />
       <GuestView
         game={game}
         accept={accept}
@@ -177,6 +180,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
         signedIn={signedIn}
         welcome={gameId === undefined && !finishing}
       />
+      </>
     );
   }
 
@@ -184,6 +188,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   if (wide) {
     return (
       <>
+      <Reconnecting connection={connection} />
       <DemoHint game={game} />
       <NamesToApprove game={game} changes={staffChanges} />
       <AskingToPlayPanel game={game} changes={staffChanges} />
@@ -213,6 +218,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
 
   return (
     <div className="stack">
+      <Reconnecting connection={connection} />
       {showingQr && game.phase !== "ended" && <InviteQr game={game} accept={accept} onClose={() => setShowingQr(false)} />}
       <DemoHint game={game} />
       <section className="card">

@@ -10,11 +10,12 @@ import { Highlights } from "./Highlights.js";
 import { PostPhoto, QuoteCard, Reactions, useFeed } from "./Feed.js";
 import { ThemeLogo, useTheme } from "./theme.js";
 import { useLiveGame } from "./useLiveGame.js";
+import { Reconnecting } from "./Reconnecting.js";
 
 /** For a projector or TV at the party, laid out as v1's scoreboard: who's up, the Gifts, and how to join. It only watches. */
 export function WatchScreen() {
   const { id = "" } = useParams();
-  const [game, , feedChanges] = useLiveGame(id);
+  const [game, , feedChanges, , connection] = useLiveGame(id);
   const [posts] = useFeed(id, feedChanges);
   useTheme(game && game !== "loading" ? game.theme : undefined);
 
@@ -26,6 +27,7 @@ export function WatchScreen() {
 
   return (
     <div className="screen">
+      <Reconnecting connection={connection} corner />
       <header className="screen-banner" role="banner">
         {/* An Organization's own logo where it has one; otherwise the app's badge. */}
         {game.theme.logoUrl ? <ThemeLogo theme={game.theme} className="screen-logo" /> : <img className="screen-medallion" src={medallion} width={640} height={640} alt="" />}
