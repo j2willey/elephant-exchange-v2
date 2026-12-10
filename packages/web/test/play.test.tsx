@@ -88,10 +88,17 @@ describe("Running the Game from the Host's phone", () => {
     expect(screen.queryByRole("listitem", { name: /socks/i })).not.toBeInTheDocument();
   });
 
-  it("says so when there's nothing to undo", async () => {
+  it("offers Undo only when there's a Pick to take back, and says which", async () => {
     const user = await startedGame();
-    await user.click(screen.getByRole("button", { name: /undo/i }));
-    expect(await screen.findByRole("alert")).toHaveTextContent(/no pick to undo/i);
+    const undo = () => screen.getByRole("button", { name: /undo last pick/i });
+    expect(undo()).toBeDisabled();
+
+    await openGift(user, "Ann", "Socks");
+    await waitFor(() => expect(undo()).toBeEnabled());
+    expect(undo()).toHaveAccessibleDescription(/ann opened socks/i);
+
+    await user.click(undo());
+    await waitFor(() => expect(undo()).toBeDisabled());
   });
 
   it("skips a Player who isn't here, calling the next one up", async () => {

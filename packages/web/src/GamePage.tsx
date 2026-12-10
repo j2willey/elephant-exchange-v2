@@ -22,6 +22,7 @@ import { VotePanel } from "./Vote.js";
 import { FeedbackCard } from "./Feedback.js";
 import { HighlightsLink } from "./HighlightsPage.js";
 import { BeforeTheParty } from "./HostTips.js";
+import { UndoButton } from "./Undo.js";
 import { AskingToPlayPanel, AskToPlay, CopyInvitation, GiftPromise, knownIn, useWatching, useWelcomeReturn, Welcome, WelcomeForm, WhenWhere } from "./Welcome.js";
 import { GiftPostsViewer, showGift } from "./GiftPosts.js";
 import { DemoHint } from "./Demo.js";
@@ -154,9 +155,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
           </p>
         )}
         {runs && (
-          <button className="secondary" onClick={() => send({ type: "Undo" })}>
-            Undo last pick
-          </button>
+          <UndoButton game={game} onUndo={() => void send({ type: "Undo" })} />
         )}
       </section>
     )

@@ -21,6 +21,7 @@ import { RosterPaste } from "./RosterPaste.js";
 import { ScreenSwitch } from "./WatchScreen.js";
 import { CopyInvitation } from "./Welcome.js";
 import { BeforeTheParty } from "./HostTips.js";
+import { UndoButton } from "./Undo.js";
 
 type Player = GameView["players"][number];
 type Gift = GameView["gifts"][number];
@@ -215,9 +216,7 @@ export function LaptopConsole({
             <div className="lc-head">
               <h2>Participants ({game.players.length})</h2>
               {playing && (
-                <button className="secondary" onClick={() => void send({ type: "Undo" })}>
-                  ↩ Undo last pick
-                </button>
+                <UndoButton game={game} label="↩ Undo last pick" onUndo={() => void send({ type: "Undo" })} />
               )}
             </div>
             {game.phase === "finalRound" && (

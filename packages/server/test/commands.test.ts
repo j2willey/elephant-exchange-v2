@@ -122,6 +122,21 @@ describe("Commands over HTTP", () => {
     expect(await versionOf(app.request(`/api/games/${id}`))).toBe(v2);
   });
 
+  it("says which Pick an Undo would take back, by ids, and nothing once there's none", async () => {
+    const { app, id, send } = await setup(scriptedDraw(["ann", "bob"]));
+    await send({ type: "AddPlayer", playerId: "ann", name: "Ann" });
+    await send({ type: "AddPlayer", playerId: "bob", name: "Bob" });
+    expect(await (await send({ type: "StartGame" })).json()).toMatchObject({ lastPick: null });
+
+    expect(await (await send({ type: "OpenGift", playerId: "ann", giftId: "g1", name: "Socks" })).json()).toMatchObject({ lastPick: { kind: "open", playerId: "ann", giftId: "g1" } });
+    expect(await (await send({ type: "Steal", playerId: "bob", giftId: "g1" })).json()).toMatchObject({
+      lastPick: { kind: "steal", playerId: "bob", fromPlayerId: "ann", giftId: "g1" },
+    });
+
+    await send({ type: "Undo" });
+    expect(await (await app.request(`/api/games/${id}`)).json()).toMatchObject({ lastPick: null });
+  });
+
   it("shows how many leftover Gifts are still unopened during the Final Round", async () => {
     const { send } = await setup(scriptedDraw(["ann", "bob"]));
     await send({ type: "AddPlayer", playerId: "ann", name: "Ann" });
