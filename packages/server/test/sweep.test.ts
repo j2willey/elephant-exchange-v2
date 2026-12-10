@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createServer } from "../src/server.js";
+import { CONTACTS_PER_HOUR, createServer, DEMO_VISITORS_PER_HOUR } from "../src/server.js";
 import { capturingMailer, post, signIn } from "./support.js";
 
 function setup() {
@@ -62,5 +62,38 @@ describe("Letting go of Games nobody's using", () => {
     // The same Game and Feed (only the server's clock reading has moved on).
     expect(await read()).toEqual({ ...before, game: { ...before.game, clock: expect.anything() } });
     expect(sweep()).toMatchObject({ gamesForgotten: 0 }); // just asked for again
+  });
+});
+
+describe("Sweeping out the per-address hourly limits", () => {
+  /** A server behind the proxy, so each request says which IP address it came from. */
+  function behindProxy() {
+    let now = new Date("2026-12-13T18:00:00Z");
+    const { mailer } = capturingMailer();
+    const server = createServer({ dbPath: ":memory:", mailer, now: () => now, trustProxy: true });
+    const advance = (minutes: number) => (now = new Date(now.getTime() + minutes * 60_000));
+    const from = (ip: string) => ({ "content-type": "application/json", "x-forwarded-for": ip });
+    const tryDemo = (ip: string) => server.app.request("/api/demo/visitor", { method: "POST", headers: from(ip) });
+    const contact = (ip: string) => server.app.request("/api/contact", { method: "POST", headers: from(ip), body: JSON.stringify({ message: "Hi" }) });
+    return { ...server, advance, tryDemo, contact };
+  }
+
+  it("still holds each address to its hourly cap, and lets go of addresses with nothing in the last hour", async () => {
+    const { sweep, advance, tryDemo, contact } = behindProxy();
+    for (let i = 0; i < DEMO_VISITORS_PER_HOUR; i++) expect((await tryDemo("203.0.113.1")).status).toBe(200);
+    for (let i = 0; i < CONTACTS_PER_HOUR; i++) expect((await contact("203.0.113.2")).status).toBe(204);
+
+    expect(sweep()).toMatchObject({ ipsForgotten: 0 });
+    expect((await tryDemo("203.0.113.1")).status).toBe(429);
+    expect((await contact("203.0.113.2")).status).toBe(429);
+
+    advance(30);
+    for (let i = 0; i < DEMO_VISITORS_PER_HOUR; i++) expect((await tryDemo("203.0.113.3")).status).toBe(200);
+    advance(31); // the first two addresses' requests are over an hour old; the third's are 31 minutes old
+
+    expect(sweep()).toMatchObject({ ipsForgotten: 2 });
+    expect((await tryDemo("203.0.113.3")).status).toBe(429); // still within its hour: still capped
+    expect((await tryDemo("203.0.113.1")).status).toBe(200);
+    expect((await contact("203.0.113.2")).status).toBe(204);
   });
 });
