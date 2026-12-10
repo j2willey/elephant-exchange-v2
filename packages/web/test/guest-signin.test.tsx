@@ -2,6 +2,7 @@ import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import type { Api } from "../src/api.js";
 import { browser, drawInOrder, onTab, openApp, startServer } from "./harness.js";
 
 /** A Host-entered Game under way, with a Post in the Chat. */
@@ -52,13 +53,25 @@ describe("The Chat, for someone who's just watching", () => {
   });
 });
 
+/**
+ * Opens a phone signed in as this person, on their You tab, once its live connection is up (it has had a copy of the
+ * Game over it): an event sent before then would never reach it, as it wouldn't a real phone that wasn't open yet.
+ */
+async function watching(phone: Api, id: string) {
+  let copies = 0;
+  const watch = phone.watch.bind(phone);
+  phone.watch = (gameId, onGame, ...rest) => watch(gameId, (g) => (onGame(g), copies++), ...rest);
+  openApp(phone, `/games/${id}`);
+  await onTab(/^you$/i);
+  await screen.findByRole("tab", { name: /^you$/i });
+  await expect.poll(() => copies).toBeGreaterThan(0);
+}
+
 describe("A signed-in Guest already watching, when the Host puts their email on the guest list", () => {
   it("becomes that Player at once, without reloading, when the Host adds them with it", async () => {
     const { signedIn, host, id } = await underway();
     const gus = await signedIn("gus@example.com");
-    openApp(gus, `/games/${id}`);
-    await onTab(/^you$/i);
-    await screen.findByRole("tab", { name: /^you$/i });
+    await watching(gus, id);
     expect(screen.queryByText(/you're playing as/i)).not.toBeInTheDocument();
 
     expect(await host.addGuest(id, "Gus", "gus@example.com")).toEqual({ ok: true });
@@ -69,9 +82,7 @@ describe("A signed-in Guest already watching, when the Host puts their email on 
   it("becomes that Player at once when the Host gives a Player already on the Roster their email", async () => {
     const { signedIn, host, id } = await underway();
     const ann = await signedIn("ann@example.com");
-    openApp(ann, `/games/${id}`);
-    await onTab(/^you$/i);
-    await screen.findByRole("tab", { name: /^you$/i });
+    await watching(ann, id);
 
     expect(await host.setPlayerEmail(id, "ann", "ann@example.com")).toEqual({ ok: true });
 

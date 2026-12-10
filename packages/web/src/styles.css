@@ -4245,3 +4245,8 @@ label.check.gift-promise-box input {
   margin: 0 0 8px;
   font-size: 0.9em;
 }
+
+/* "Hide Frozen (N)" beside the Sort buttons on a phone's Gifts (GamePage.tsx). */
+.gift-order .chip-toggle {
+  margin-left: auto;
+}

@@ -112,3 +112,46 @@ describe("Stars on the demo page", () => {
     expect(createApi(fetch, { storage, demoPlayer: "ann" }).stars("demo1")).toEqual(["g2"]);
   });
 });
+
+describe("Stars on a Gift that's Frozen", () => {
+  /** Socks, Mug and Candle opened; one Steal Freezes a Gift. */
+  async function oneStealEach() {
+    const server = await startServer({ draw: drawInOrder });
+    const host = await server.signedIn("host@example.com");
+    const id = await host.createGame({ options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 1 } });
+    for (const name of ["Ann", "Bob", "Cat", "Dan"]) await host.command(id, { type: "AddPlayer", playerId: name.toLowerCase(), name });
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Socks" });
+    await host.command(id, { type: "OpenGift", playerId: "bob", giftId: "g2", name: "Mug" });
+    await host.command(id, { type: "OpenGift", playerId: "cat", giftId: "g3", name: "Candle" });
+    return { ...server, host, id, user: userEvent.setup() };
+  }
+
+  it("lets it sink below the Starred Gifts still to be stolen during play, and keeps its Star", async () => {
+    const { origin, host, id, user } = await oneStealEach();
+    openApp(browser(origin), `/games/${id}`);
+    await screen.findByRole("listitem", { name: "Candle" });
+    await user.click(starButton("Socks"));
+    await user.click(starButton("Candle"));
+    expect(giftOrder()).toEqual(["Socks", "Candle", "Mug"]);
+
+    await host.command(id, { type: "Steal", playerId: "dan", giftId: "g1" }); // Socks: Frozen with Dan
+
+    await waitFor(() => expect(giftOrder()).toEqual(["Candle", "Socks", "Mug"]));
+    expect(starButton("Socks")).toHaveAttribute("aria-pressed", "true");
+  });
+
+  it("floats it back up with the other Starred Gifts once the Game is over", async () => {
+    const { origin, host, id, user } = await oneStealEach();
+    await host.command(id, { type: "Steal", playerId: "dan", giftId: "g1" });
+    openApp(browser(origin), `/games/${id}`);
+    await screen.findByRole("listitem", { name: "Candle" });
+    await user.click(starButton("Socks"));
+    await user.click(starButton("Candle"));
+    expect(giftOrder()).toEqual(["Candle", "Socks", "Mug"]);
+
+    await host.command(id, { type: "EndGame" });
+
+    await waitFor(() => expect(giftOrder()).toEqual(["Socks", "Candle", "Mug"]));
+  });
+});
