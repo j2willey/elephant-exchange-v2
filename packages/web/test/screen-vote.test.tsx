@@ -45,6 +45,18 @@ describe("The vote on the big screen", () => {
     expect(screen.getByText(/3 votes cast/i)).toBeInTheDocument();
   });
 
+  it("ranks the live tally from most votes to fewest, ties in the order the Gifts were opened", async () => {
+    const { votes } = await votingOnTheBigScreen();
+    await screen.findByText(/vote for the worst gift/i);
+
+    await votes("g3", "g3", "g2", "g1");
+
+    await waitFor(async () => expect(within(await tally()).getByRole("listitem", { name: "Candle" })).toHaveTextContent(/2 votes/i));
+    const order = () => within(screen.getByRole("list", { name: /votes so far/i })).getAllByRole("listitem").map((li) => li.getAttribute("aria-label"));
+    // Candle leads; Socks and Mug have one each, so Socks (opened first) comes before Mug.
+    await waitFor(() => expect(order()).toEqual(["Candle", "Socks", "Mug"]));
+  });
+
   it("keeps the counts to itself under Hidden, though it says how many have voted", async () => {
     const { host, id, votes } = await votingOnTheBigScreen();
     await host.setVoteDisplay(id, "hidden");
