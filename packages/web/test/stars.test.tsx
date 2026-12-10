@@ -2,6 +2,7 @@ import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
+import { createApi } from "../src/api.js";
 import { browser, drawInOrder, openApp, startServer } from "./harness.js";
 
 /** A Game in play with Socks, Mug and Candle opened, in that order. */
@@ -88,5 +89,26 @@ describe("Stars", () => {
 
     await waitFor(() => expect(screen.getByRole("listitem", { name: "Candle" })).toBeInTheDocument());
     expect(screen.queryByRole("button", { name: /star/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("Stars on the demo page", () => {
+  it("are each sample phone's own: a demo Player's Stars don't touch the Host's or another demo Player's in the same Game", () => {
+    // The Host console and the sample phones are frames of one browser, so they share its storage.
+    const kept = new Map<string, string>();
+    const storage = { getItem: (key: string) => kept.get(key) ?? null, setItem: (key: string, value: string) => void kept.set(key, value) };
+    const host = createApi(fetch, { storage });
+    const ann = createApi(fetch, { storage, demoPlayer: "ann" });
+    const bob = createApi(fetch, { storage, demoPlayer: "bob" });
+
+    host.setStars("demo1", ["g1"]);
+    ann.setStars("demo1", ["g2"]);
+    bob.setStars("demo1", ["g3", "g1"]);
+
+    expect(host.stars("demo1")).toEqual(["g1"]);
+    expect(ann.stars("demo1")).toEqual(["g2"]);
+    expect(bob.stars("demo1")).toEqual(["g3", "g1"]);
+    // The same made-up Player, opened again, finds their Stars.
+    expect(createApi(fetch, { storage, demoPlayer: "ann" }).stars("demo1")).toEqual(["g2"]);
   });
 });
