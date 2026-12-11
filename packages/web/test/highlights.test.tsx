@@ -62,7 +62,7 @@ describe("The night's highlights, on the big screen", () => {
     const quotes = items.filter((t) => t?.startsWith("Gus: “"));
     expect(quotes[0]).toBe("Gus: “Nobody wants the fish. Everybody wants the fish.”"); // the most laughed at first
     expect(items).toContain("Ann's pitch for Singing fish: IT SINGS");
-    expect(items).toContain("Singing fish: Stolen 1 time, the most of the night");
+    expect(items).toContain("Singing fish: Stolen 1 time, the most of the night. Opened by Ann → Stolen by Bob");
     expect(items.join(" ")).not.toMatch(/something the host hid/i);
   });
 
@@ -114,6 +114,7 @@ describe("The night's highlights page, for everyone after the party", () => {
     expect(quotes[0]).toHaveTextContent("Nobody wants the fish. Everybody wants the fish."); // the most laughed at first
     expect(screen.getByRole("region", { name: /the pitches/i })).toHaveTextContent(/IT SINGS.*Ann's pitch for Singing fish/);
     expect(screen.getByRole("region", { name: /the night in numbers/i })).toHaveTextContent(/stolen 1 time/i);
+    expect(screen.getByRole("region", { name: /the night in numbers/i })).toHaveTextContent("Opened by Ann → Stolen by Bob");
     expect(screen.getByRole("main")).not.toHaveTextContent(/something the host hid/i);
   });
 

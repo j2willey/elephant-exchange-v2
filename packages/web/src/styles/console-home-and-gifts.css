@@ -386,6 +386,9 @@
 .viewer-top .link {
   font-size: 1.4rem;
 }
+.viewer-journey {
+  margin: 0 0 8px;
+}
 .viewer-photo {
   display: block;
   width: 100%;

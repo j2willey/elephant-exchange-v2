@@ -160,6 +160,13 @@
   color: var(--muted);
 }
 
+/* The most-stolen Gift's trail, under its fact. */
+.hl-journey {
+  margin: 0.4em 0 0;
+  font-size: clamp(0.8rem, min(4cqi, 8cqh), 1.8rem);
+  text-wrap: balance;
+}
+
 .hl-quote,
 .hl-tagline,
 .hl-fact {
@@ -227,6 +234,10 @@
 .hp-facts strong {
   font-size: 1.15rem;
   color: var(--brand-text);
+}
+
+.hp-journey {
+  font-size: 0.95rem;
 }
 
 .hp-quotes blockquote {

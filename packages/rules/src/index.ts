@@ -92,6 +92,17 @@ interface Gift {
   /** Who opened it; names a Gift opened without a name ("Ann's gift"), even after it's stolen. */
   openedBy: PlayerId;
   steals: number;
+  /** Its chain of custody, oldest first: derived from the Picks, so it replays from any log and goes back with an Undo. */
+  history: GiftStep[];
+}
+
+/**
+ * One step in a Gift's journey: opened, stolen, put back on the table in the Final Round ("returned", by the Player
+ * who put it back), or taken from the table. By Player id, so it always shows their current name.
+ */
+export interface GiftStep {
+  kind: "opened" | "stolen" | "returned" | "taken";
+  playerId: PlayerId;
 }
 
 export type Phase = "setup" | "playing" | "finalRound" | "ended";
@@ -294,7 +305,12 @@ export function evolve(state: GameState, event: Event): GameState {
  * one, or takes one from the table: they never hold two. Anyone else taking a Gift holds none, so nothing moves.
  */
 function putBack(gifts: Gift[], playerId: PlayerId): Gift[] {
-  return gifts.map((g) => (g.holderId === playerId ? { ...g, holderId: null } : g));
+  return gifts.map((g) => (g.holderId === playerId ? returned(g, playerId) : g));
+}
+
+/** A Gift back on the table, put there by the Player who held it. */
+function returned(gift: Gift, playerId: PlayerId): Gift {
+  return { ...gift, holderId: null, history: [...gift.history, { kind: "returned", playerId }] };
 }
 
 function apply(state: GameState, event: Event): GameState {
@@ -330,7 +346,7 @@ function apply(state: GameState, event: Event): GameState {
         lastPick: { kind: "open", playerId: event.playerId, giftId: event.giftId },
         active: state.active.filter((id) => id !== event.playerId),
         takenFrom: without(state.takenFrom, event.playerId),
-        gifts: [...putBack(state.gifts, event.playerId), { id: event.giftId, name: event.name, description: event.description ?? "", holderId: event.playerId, openedBy: event.playerId, steals: 0 }],
+        gifts: [...putBack(state.gifts, event.playerId), { id: event.giftId, name: event.name, description: event.description ?? "", holderId: event.playerId, openedBy: event.playerId, steals: 0, history: [{ kind: "opened", playerId: event.playerId }] }],
         leftoverGifts: state.phase === "finalRound" ? state.leftoverGifts - 1 : state.leftoverGifts,
         picks: state.picks + 1,
       });
@@ -344,9 +360,9 @@ function apply(state: GameState, event: Event): GameState {
         takenFrom: { ...without(state.takenFrom, event.playerId), [event.fromPlayerId]: event.giftId },
         gifts: state.gifts.map((g) =>
           g.id === event.giftId
-            ? { ...g, holderId: event.playerId, steals: g.steals + 1 }
+            ? { ...g, holderId: event.playerId, steals: g.steals + 1, history: [...g.history, { kind: "stolen", playerId: event.playerId }] }
             : g.holderId === event.playerId
-              ? { ...g, holderId: null } // a Final Round stealer's own Gift goes back on the table
+              ? returned(g, event.playerId) // a Final Round stealer's own Gift goes back on the table
               : g,
         ),
         picks: state.picks + 1,
@@ -360,7 +376,9 @@ function apply(state: GameState, event: Event): GameState {
         lastPick: { kind: "takeReturned", playerId: event.playerId, giftId: event.giftId },
         active: state.active.filter((id) => id !== event.playerId),
         takenFrom: without(state.takenFrom, event.playerId),
-        gifts: putBack(state.gifts, event.playerId).map((g) => (g.id === event.giftId ? { ...g, holderId: event.playerId } : g)),
+        gifts: putBack(state.gifts, event.playerId).map((g) =>
+          g.id === event.giftId ? { ...g, holderId: event.playerId, history: [...g.history, { kind: "taken", playerId: event.playerId }] } : g,
+        ),
         picks: state.picks + 1,
       });
     case "GiftDescribed": {
@@ -526,10 +544,10 @@ function giftLabel(state: GameState, giftId: GiftId): string {
   return opener ? `${opener}'s gift` : `Gift ${i + 1}`;
 }
 
-/** Opened Gifts in the order opened. A null holder is a Returned Gift; `named` is false until someone names it. */
+/** Opened Gifts in the order opened, each with its journey. A null holder is a Returned Gift; `named` is false until someone names it. */
 export function gifts(
   state: GameState,
-): { id: GiftId; name: string; named: boolean; description: string; holderId: PlayerId | null; steals: number; frozen: boolean }[] {
+): { id: GiftId; name: string; named: boolean; description: string; holderId: PlayerId | null; steals: number; frozen: boolean; history: GiftStep[] }[] {
   return state.gifts.map((g) => ({
     id: g.id,
     name: giftLabel(state, g.id),
@@ -538,6 +556,7 @@ export function gifts(
     holderId: g.holderId,
     steals: g.steals,
     frozen: isFrozen(state, g.id),
+    history: g.history.map((step) => ({ ...step })),
   }));
 }
 

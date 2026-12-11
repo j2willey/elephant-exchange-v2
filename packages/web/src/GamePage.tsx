@@ -28,6 +28,7 @@ import { BeforeTheParty } from "./HostTips.js";
 import { UndoButton } from "./Undo.js";
 import { AskingToPlayPanel, AskToPlay, CopyInvitation, GiftPromise, knownIn, useWatching, useWelcomeReturn, Welcome, WelcomeForm, WhenWhere } from "./Welcome.js";
 import { GiftPostsViewer, showGift } from "./GiftPosts.js";
+import { GiftJourney, journeyLine } from "./GiftJourney.js";
 import { DemoHint } from "./Demo.js";
 import { InviteQr } from "./InviteQr.js";
 
@@ -1029,6 +1030,7 @@ export function Gifts({
                 </button>
               ))}
               {g.description && editing !== g.id && <span className="gift-desc">{g.description}</span>}
+              <GiftJourney game={game} gift={g} />
               {onEdit && editing === g.id && (
                 <EditGift
                   gift={g.named ? g : { ...g, name: "" }}
@@ -1075,7 +1077,7 @@ export function Gifts({
           </li>
         ))}
       </ul>
-      {viewed && <GiftPostsViewer giftName={viewed.name} posts={about(viewed.id)} onClose={() => setViewing(null)} />}
+      {viewed && <GiftPostsViewer giftName={viewed.name} journey={journeyLine(game, viewed)} posts={about(viewed.id)} onClose={() => setViewing(null)} />}
     </section>
   );
 }

@@ -920,8 +920,8 @@ describe("Gifts on view", () => {
     );
 
     expect(gifts(state)).toEqual([
-      { id: "g1", name: "Socks", named: true, description: "", holderId: "bob", steals: 1, frozen: true },
-      { id: "g2", name: "Mug", named: true, description: "", holderId: "ann", steals: 0, frozen: false },
+      { id: "g1", name: "Socks", named: true, description: "", holderId: "bob", steals: 1, frozen: true, history: [{ kind: "opened", playerId: "ann" }, { kind: "stolen", playerId: "bob" }] },
+      { id: "g2", name: "Mug", named: true, description: "", holderId: "ann", steals: 0, frozen: false, history: [{ kind: "opened", playerId: "ann" }] },
     ]);
   });
 });
@@ -1146,5 +1146,90 @@ describe("Check-in", () => {
       draw,
     );
     expect(decide(state, { type: "Undo" }, draw)).toMatchObject({ code: "NothingToUndo" });
+  });
+});
+
+describe("A Gift's journey", () => {
+  const journey = (state: GameState, giftId: string) => gifts(state).find((g) => g.id === giftId)!.history;
+
+  it("records who opened it, then each Steal, in order", () => {
+    const state = play(
+      { activeSlots: 1, maxSteals: 3 },
+      [
+        ...addPlayers("ann", "bob", "cat", "dev"),
+        { type: "StartGame" },
+        { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Mug" },
+        { type: "Steal", playerId: "bob", giftId: "g1" },
+        { type: "OpenGift", playerId: "ann", giftId: "g2", name: "Socks" },
+        { type: "Steal", playerId: "cat", giftId: "g1" },
+      ],
+      scriptedDraw(["ann", "bob", "cat", "dev"]),
+    );
+    expect(journey(state, "g1")).toEqual([
+      { kind: "opened", playerId: "ann" },
+      { kind: "stolen", playerId: "bob" },
+      { kind: "stolen", playerId: "cat" },
+    ]);
+  });
+
+  it("records a Gift put back on the table in the Final Round, and taken from it", () => {
+    const draw = scriptedDraw(["ann", "bob", "cat"]);
+    const state = play(
+      { activeSlots: 1, maxSteals: 3 },
+      [
+        ...addPlayers("ann", "bob", "cat"),
+        { type: "StartGame" },
+        { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Socks" },
+        { type: "OpenGift", playerId: "bob", giftId: "g2", name: "Lava Lamp" },
+        { type: "OpenGift", playerId: "cat", giftId: "g3", name: "Mug" },
+        { type: "StartFinalRound", finalists: 1, leftoverGifts: 0 },
+        { type: "Steal", playerId: "ann", giftId: "g3" }, // Ann's Socks go back on the table
+        { type: "TakeReturnedGift", playerId: "cat", giftId: "g1" },
+      ],
+      draw,
+    );
+    expect(journey(state, "g1")).toEqual([
+      { kind: "opened", playerId: "ann" },
+      { kind: "returned", playerId: "ann" },
+      { kind: "taken", playerId: "cat" },
+    ]);
+    expect(journey(state, "g3")).toEqual([
+      { kind: "opened", playerId: "cat" },
+      { kind: "stolen", playerId: "ann" },
+    ]);
+  });
+
+  it("names the Players by id, so a rename shows in it", () => {
+    const state = play(
+      { activeSlots: 1, maxSteals: 3 },
+      [
+        ...addPlayers("ann", "bob", "cat"),
+        { type: "StartGame" },
+        { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Mug" },
+        { type: "Steal", playerId: "bob", giftId: "g1" },
+        { type: "RenamePlayer", playerId: "bob", name: "Robert" },
+      ],
+      scriptedDraw(["ann", "bob", "cat"]),
+    );
+    expect(journey(state, "g1")).toEqual([
+      { kind: "opened", playerId: "ann" },
+      { kind: "stolen", playerId: "bob" },
+    ]);
+    expect(roster(state).find((p) => p.id === "bob")!.name).toBe("Robert");
+  });
+
+  it("drops the Steal that's undone", () => {
+    const state = play(
+      { activeSlots: 1, maxSteals: 3 },
+      [
+        ...addPlayers("ann", "bob", "cat"),
+        { type: "StartGame" },
+        { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Mug" },
+        { type: "Steal", playerId: "bob", giftId: "g1" },
+        { type: "Undo" },
+      ],
+      scriptedDraw(["ann", "bob", "cat"]),
+    );
+    expect(journey(state, "g1")).toEqual([{ kind: "opened", playerId: "ann" }]);
   });
 });
