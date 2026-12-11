@@ -56,6 +56,111 @@ export function canSee(viewer: Viewer, p: Pick<PostRow, "status" | "email">): bo
   return viewer.staff || p.status === "visible" || (viewer.email !== undefined && p.email === viewer.email);
 }
 
+type Emoji = (typeof REACTIONS)[number];
+type Reaction = { emoji: Emoji; count: number; mine: boolean };
+type Quote = { id: string; author: string; text: string; photo: ReturnType<typeof photoOf> } | { id: string; removed: true };
+
+/** A Post as a viewer gets it from `list`. */
+export interface FeedEntry {
+  id: string;
+  author: string;
+  giftId: string | null;
+  text: string;
+  photo: ReturnType<typeof photoOf>;
+  status: PostRow["status"];
+  createdAt: number;
+  mine: boolean;
+  reactions: Reaction[];
+  replyTo: Quote | null;
+  replies: number;
+  pitchFor: string | null;
+  tagline: string | null;
+  bumpedAt: number | null;
+  authorMuted?: boolean;
+  authorMutedSeconds?: number | null;
+}
+
+const quoteOf = (gameId: string, o: PostRow): Quote => ({ id: o.id, author: o.author, text: o.text, photo: photoOf(gameId, o) });
+
+function entryOf(gameId: string, p: PostRow, email: string | undefined, reactions: Reaction[], replyTo: Quote | null, replies: number): FeedEntry {
+  return {
+    id: p.id,
+    author: p.author,
+    giftId: p.giftId,
+    text: p.text,
+    photo: photoOf(gameId, p),
+    status: p.status,
+    createdAt: p.createdAt.getTime(),
+    mine: p.email === email,
+    reactions,
+    replyTo,
+    replies,
+    // A part of its Gift's Pitch: whose part it is, its headline, and when it was last sent again.
+    pitchFor: p.pitchFor,
+    tagline: p.tagline,
+    bumpedAt: p.bumpedAt?.getTime() ?? null,
+  };
+}
+
+/**
+ * A Game's Feed read from the database, with what every viewer shares worked out once per change: each Post's
+ * Reaction counts (in the order they're offered), who reacted with what, the visible Posts and their quotes, each
+ * Post's count of replies everyone sees, and the whole list as a watcher who isn't signed in sees it.
+ */
+interface Shared {
+  rows: PostRow[];
+  reactionTotals: Map<string, { emoji: Emoji; count: number }[]>;
+  /** Per email, their Reactions as `${postId}\n${emoji}`. */
+  reactionsByEmail: Map<string, Set<string>>;
+  /** Per Post, who reacted to it. */
+  reactedPosts: Map<string, Set<string>>;
+  visibleById: Map<string, PostRow>;
+  visibleQuotes: Map<string, Quote>;
+  visibleReplies: Map<string, number>;
+  /** Whoever has a Post that isn't visible (Pending or Hidden): they see more than everyone does. */
+  unseenBy: Set<string>;
+  publicList: FeedEntry[];
+}
+
+function share(gameId: string, rows: PostRow[], reactions: (typeof postReactions.$inferSelect)[]): Shared {
+  const counts = new Map<string, Map<string, number>>();
+  const reactionsByEmail = new Map<string, Set<string>>();
+  const reactedPosts = new Map<string, Set<string>>();
+  for (const r of reactions) {
+    const tally = counts.get(r.postId) ?? new Map<string, number>();
+    tally.set(r.emoji, (tally.get(r.emoji) ?? 0) + 1);
+    counts.set(r.postId, tally);
+    const mine = reactionsByEmail.get(r.email) ?? new Set<string>();
+    mine.add(`${r.postId}\n${r.emoji}`);
+    reactionsByEmail.set(r.email, mine);
+    const who = reactedPosts.get(r.postId) ?? new Set<string>();
+    who.add(r.email);
+    reactedPosts.set(r.postId, who);
+  }
+  const reactionTotals = new Map<string, { emoji: Emoji; count: number }[]>();
+  for (const [postId, tally] of counts)
+    reactionTotals.set(
+      postId,
+      REACTIONS.flatMap((emoji) => {
+        const count = tally.get(emoji);
+        return count ? [{ emoji, count }] : [];
+      }),
+    );
+
+  const visibleRows = rows.filter((p) => p.status === "visible");
+  const visibleById = new Map(visibleRows.map((p) => [p.id, p]));
+  const visibleQuotes = new Map(visibleRows.map((p) => [p.id, quoteOf(gameId, p)]));
+  const visibleReplies = new Map<string, number>();
+  for (const p of visibleRows) if (p.replyTo) visibleReplies.set(p.replyTo, (visibleReplies.get(p.replyTo) ?? 0) + 1);
+  const unseenBy = new Set(rows.filter((p) => p.status !== "visible").map((p) => p.email));
+
+  const publicReactions = (postId: string): Reaction[] => (reactionTotals.get(postId) ?? []).map((t) => ({ ...t, mine: false }));
+  const publicList = visibleRows.map((p) =>
+    entryOf(gameId, p, undefined, publicReactions(p.id), p.replyTo ? (visibleQuotes.get(p.replyTo) ?? { id: p.replyTo, removed: true as const }) : null, visibleReplies.get(p.id) ?? 0),
+  );
+  return { rows, reactionTotals, reactionsByEmail, reactedPosts, visibleById, visibleQuotes, visibleReplies, unseenBy, publicList };
+}
+
 /**
  * A Game's Feed: its Posts (replies and Pitch parts among them) and Reactions, as each viewer may see them.
  *
@@ -76,23 +181,24 @@ export function createFeed(deps: {
   signalMs: number;
 }) {
   const { db, now, store, photos, signal, signalMs } = deps;
-  const feeds = new Map<string, { rows: PostRow[]; reactions: (typeof postReactions.$inferSelect)[] }>();
+  const feeds = new Map<string, Shared>();
   /** Games whose signal waits out signalMs, and whether the Feed changed again meanwhile. */
   const waits = new Map<string, { again: boolean; timer: ReturnType<typeof setTimeout> }>();
 
-  function feedOf(id: string) {
+  function feedOf(id: string): Shared {
     let feed = feeds.get(id);
     if (!feed) {
-      feed = {
-        rows: db
+      feed = share(
+        id,
+        db
           .select()
           .from(posts)
           .where(eq(posts.gameId, id))
           // A Pitch sent again goes back to the top.
           .orderBy(desc(sql`coalesce(${posts.bumpedAt}, ${posts.createdAt})`), desc(sql`${posts}.rowid`))
           .all(),
-        reactions: db.select().from(postReactions).where(eq(postReactions.gameId, id)).all(),
-      };
+        db.select().from(postReactions).where(eq(postReactions.gameId, id)).all(),
+      );
       feeds.set(id, feed);
     }
     return feed;
@@ -123,51 +229,42 @@ export function createFeed(deps: {
     waits.set(id, wait);
   }
 
-  /** The Feed as this viewer may see it, newest (or most recently pitched again) first. */
-  function list(id: string, viewer: Viewer) {
+  /**
+   * The Feed as this viewer may see it, newest (or most recently pitched again) first. Built from the shared copy:
+   * a watcher who isn't signed in gets its ready-made list as is, and a guest with nothing Pending or Hidden of
+   * their own gets it with only their own Posts and Reactions marked. Anyone else (the Staff, a guest with a Post
+   * that waits or was hidden) has their own Posts and quotes worked out.
+   */
+  function list(id: string, viewer: Viewer): FeedEntry[] {
     const { email, staff } = viewer;
     const feed = feedOf(id);
-    const rows = feed.rows.filter((p) => canSee(viewer, p));
-    // Every Reaction in the Game, tallied per Post in the order they're offered, with the viewer's own marked.
-    const tallies = new Map<string, Map<string, { count: number; mine: boolean }>>();
-    for (const r of feed.reactions) {
-      const tally = tallies.get(r.postId) ?? new Map<string, { count: number; mine: boolean }>();
-      const t = tally.get(r.emoji) ?? { count: 0, mine: false };
-      tally.set(r.emoji, { count: t.count + 1, mine: t.mine || r.email === email });
-      tallies.set(r.postId, tally);
-    }
-    const reactionsOf = (postId: string) =>
-      REACTIONS.flatMap((emoji) => {
-        const t = tallies.get(postId)?.get(emoji);
-        return t ? [{ emoji, ...t }] : [];
+    if (!staff && email === undefined) return feed.publicList;
+    const mineReacted = email === undefined ? undefined : feed.reactionsByEmail.get(email);
+    const reactionsOf = (postId: string): Reaction[] =>
+      (feed.reactionTotals.get(postId) ?? []).map((t) => ({ emoji: t.emoji, count: t.count, mine: mineReacted?.has(`${postId}\n${t.emoji}`) ?? false }));
+
+    if (!staff && !feed.unseenBy.has(email!)) {
+      // Only visible Posts, so the shared quotes and reply counts hold; only this guest's own marks differ.
+      return feed.publicList.map((entry) => {
+        const mine = feed.visibleById.get(entry.id)!.email === email;
+        const reacted = mineReacted !== undefined && entry.reactions.length > 0 && feed.reactedPosts.get(entry.id)?.has(email!);
+        return mine || reacted ? { ...entry, mine, reactions: reacted ? reactionsOf(entry.id) : entry.reactions } : entry;
       });
+    }
+
+    const rows = feed.rows.filter((p) => canSee(viewer, p));
     // A reply quotes the Post it answers, if this viewer may see that Post; otherwise it's shown as removed.
-    // Each Post counts its replies that everyone can see.
     const seenById = new Map(rows.map((p) => [p.id, p]));
-    const replies = new Map<string, number>();
-    for (const p of rows) if (p.replyTo && p.status === "visible") replies.set(p.replyTo, (replies.get(p.replyTo) ?? 0) + 1);
     const mutedPeople = staff ? deps.muted.mutedIn(id) : new Map<string, number | null>();
-    const quote = (replyTo: string | null) => {
+    const quote = (replyTo: string | null): Quote | null => {
       if (!replyTo) return null;
+      const visible = feed.visibleQuotes.get(replyTo);
+      if (visible) return visible;
       const o = seenById.get(replyTo);
-      return o ? { id: o.id, author: o.author, text: o.text, photo: photoOf(id, o) } : { id: replyTo, removed: true as const };
+      return o ? quoteOf(id, o) : { id: replyTo, removed: true as const };
     };
     return rows.map((p) => ({
-      id: p.id,
-      author: p.author,
-      giftId: p.giftId,
-      text: p.text,
-      photo: photoOf(id, p),
-      status: p.status,
-      createdAt: p.createdAt.getTime(),
-      mine: p.email === email,
-      reactions: reactionsOf(p.id),
-      replyTo: quote(p.replyTo),
-      replies: replies.get(p.id) ?? 0,
-      // A part of its Gift's Pitch: whose part it is, its headline, and when it was last sent again.
-      pitchFor: p.pitchFor,
-      tagline: p.tagline,
-      bumpedAt: p.bumpedAt?.getTime() ?? null,
+      ...entryOf(id, p, email, reactionsOf(p.id), quote(p.replyTo), feed.visibleReplies.get(p.id) ?? 0),
       // For the Host and Co-hosts: whether its poster is muted, so they can unmute from here, and for a mute for a
       // while, the seconds left (null: until unmuted).
       ...(staff ? { authorMuted: mutedPeople.has(p.email), authorMutedSeconds: mutedPeople.get(p.email) ?? null } : {}),
