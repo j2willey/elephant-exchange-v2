@@ -49,9 +49,9 @@ export function WatchScreen() {
               <EndOfGame game={game} posts={posts} />
             ) : game.phase === "setup" ? (
               <section className="card now">
-                <p className="big">{game.checkIn.open ? "Check in on your phone" : "Waiting for the Host to start"}</p>
+                <p className="big">{checkingIn(game) ? "Check in on your phone" : "Waiting for the Host to start"}</p>
                 <p className="muted">
-                  {game.checkIn.open ? `${players - game.checkIn.waiting.length} of ${players} checked in so far` : `${players} ${players === 1 ? "player" : "players"} so far`}
+                  {checkingIn(game) ? `${players - game.checkIn.waiting.length} of ${players} checked in so far` : `${players} ${players === 1 ? "player" : "players"} so far`}
                 </p>
               </section>
             ) : (
@@ -558,10 +558,18 @@ function LatestPosts({ game, posts }: { game: GameView; posts: Post[] }) {
 
 /** The QR code for following along; `big` fills the screen, for when the Host puts it up on its own. */
 /** How to join: the QR code and the link. Big, it fills the screen; `waiting` adds how many are in before the start. */
-/** Before the start: how many have checked in once check-in is open, or how many have signed up. */
+/**
+ * Before the start, whether to ask guests to check in: once the Host opens check-in in a Game made for later, or while
+ * anyone from a Right-now Game's guest list has yet to say they brought their gift.
+ */
+function checkingIn(game: GameView): boolean {
+  return game.checkIn.open || game.checkIn.waiting.length > 0;
+}
+
+/** Before the start: how many have checked in while check-in is on, or how many have signed up. */
 function waitingLine(game: GameView): string {
   const players = game.players.length;
-  if (game.checkIn.open) return `Check in on your phone · ${players - game.checkIn.waiting.length} of ${players} checked in so far`;
+  if (checkingIn(game)) return `Check in on your phone · ${players - game.checkIn.waiting.length} of ${players} checked in so far`;
   return `Waiting for the Host to start · ${players} ${players === 1 ? "player" : "players"} so far`;
 }
 
