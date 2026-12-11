@@ -68,13 +68,9 @@ export function Landing() {
         <img className="landing-medallion" src={medallion} width={640} height={640} alt="" />
         <p className="landing-tagline">Keep the whole room in your White Elephant gift swap.</p>
         <p className="landing-lede">
-          In a big room, half the party can't see what was just opened or who has it. Your party already has the gifts
-          and the tradition; Elephant Exchange adds a big screen: from a laptop plugged
-          into a TV or projector, every opened gift, who has it and how many times it's been stolen goes up for the whole
-          room. Everyone can see what's been opened and who's holding it, on the big screen or on their own phone, so
-          people decide from their seats and turns move faster. Guests are welcome to follow along on their own phones
-          too, keeping up with the gifts and sharing photos and comments. No phone? No problem: the big screen shows
-          everyone everything.
+          One laptop adds a big screen to your swap: the whole room sees each opened gift, its holder and steals left,
+          so people decide from their seats and turns move faster. Guests are welcome to follow along and post photos on
+          phones, which are optional.
         </p>
         {hasHosted() ? (
           // Back again, having hosted from this browser: hosting first, as on a signed-in Host's home.
