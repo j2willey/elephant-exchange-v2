@@ -2,7 +2,7 @@ import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { drawInOrder, onTab, openApp, startServer } from "./harness.js";
+import { browser, drawInOrder, onTab, openApp, startServer } from "./harness.js";
 
 /** Laptop or phone: the test browser has no screen size of its own. */
 function screenWidth(wide: boolean) {
@@ -155,6 +155,56 @@ describe("A Game made for right now", () => {
     openApp(ann, `/games/${id}`);
     await screen.findByText(/waiting for the host to start/i);
     expect(ask()).not.toBeInTheDocument();
+  });
+});
+
+describe("The big screen, in a Game made for right now with a guest list", () => {
+  /** Ann signed up on her phone; Bob is on the Host's guest list and hasn't yet said he brought his gift. */
+  async function officeSwap() {
+    const server = await startServer({ draw: drawInOrder });
+    const host = await server.signedIn("host@example.com");
+    const id = await host.createGame({ name: "Office swap", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3, rosterMode: "self" } });
+    const ann = await server.signedIn("ann@example.com");
+    await ann.join(id, "Ann");
+    await host.addGuest(id, "Bob", "bob@example.com");
+    const bob = await server.signedIn("bob@example.com");
+    return { ...server, host, bob, id };
+  }
+
+  it("asks guests to check in on the QR code while someone on the list hasn't, then goes back to waiting", async () => {
+    const { host, bob, id, origin } = await officeSwap();
+    const { checkIn } = (await host.game(id))!;
+    expect(checkIn.open).toBe(false);
+    expect(checkIn.waiting).toHaveLength(1);
+    openApp(browser(origin), `/games/${id}/screen`);
+
+    expect(await screen.findByText(/check in on your phone · 1 of 2 checked in so far/i)).toBeInTheDocument();
+    expect(screen.queryByText(/waiting for the host to start/i)).not.toBeInTheDocument();
+
+    await bob.checkIn(id, true);
+    expect(await screen.findByText(/waiting for the host to start · 2 players so far/i)).toBeInTheDocument();
+    expect(screen.queryByText(/check in on your phone/i)).not.toBeInTheDocument();
+  });
+
+  it("asks the same on the Gifts view before the start", async () => {
+    const { host, bob, id, origin } = await officeSwap();
+    await host.setScreen(id, "gifts");
+    openApp(browser(origin), `/games/${id}/screen`);
+
+    expect(await screen.findByText("Check in on your phone")).toBeInTheDocument();
+    expect(screen.getByText("1 of 2 checked in so far")).toBeInTheDocument();
+
+    await bob.checkIn(id, true);
+    expect(await screen.findByText("Waiting for the Host to start")).toBeInTheDocument();
+    expect(screen.getByText("2 players so far")).toBeInTheDocument();
+  });
+
+  it("just waits when nobody on the list is still to confirm", async () => {
+    const { host, id, origin } = await lunchSwap({ later: false });
+    expect((await host.game(id))!.checkIn.waiting).toEqual([]);
+    openApp(browser(origin), `/games/${id}/screen`);
+
+    expect(await screen.findByText(/waiting for the host to start · 3 players so far/i)).toBeInTheDocument();
   });
 });
 
