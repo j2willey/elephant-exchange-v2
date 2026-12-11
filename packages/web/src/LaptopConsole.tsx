@@ -5,7 +5,7 @@ import { RenameButton } from "./Rename.js";
 import { GiftMedia } from "./GiftPosts.js";
 import { StaffMark } from "./Cohosts.js";
 import { GuestMarksLegend, PlayerEmail, SendInvitations } from "./GuestList.js";
-import { useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { renderSVG } from "uqr";
 import type { Command } from "@elephant/rules";
@@ -91,6 +91,17 @@ export function LaptopConsole({
   const stealableCount = pickable.filter((g) => g.id !== blocked).length;
   const listed = stealing === null ? game.gifts : pickable.filter((g) => matchesFilter(filter, g.name, g.holderId === null ? "" : nameOf(g.holderId)));
 
+  // Escape cancels a steal in progress, as Cancel does, unless a dialog is open to take it.
+  const cancelling = stealing !== null && opening === null && editing === null && !inviting;
+  useEffect(() => {
+    if (!cancelling) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setStealer(null);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [cancelling]);
+
   function startSteal(playerId: string) {
     setFilter("");
     setStealer(playerId);
@@ -133,7 +144,7 @@ export function LaptopConsole({
     game.gifts.length === 0 ? (
       <p className="muted">No gifts opened yet.</p>
     ) : stealing !== null && listed.length === 0 ? (
-      <p className="muted">No gifts match.</p>
+      <p className="muted">{filter.trim() !== "" ? "No gifts match." : "No gifts can be stolen right now."}</p>
     ) : (
       <ul className="lc-gifts">
         {listed.map((g) => {
@@ -285,7 +296,7 @@ export function LaptopConsole({
               {stealing && (
                 <>
                   <p className="lc-note">Pick the Gift {nameOf(stealing)} takes.</p>
-                  <GiftFilter value={filter} onChange={setFilter} />
+                  <GiftFilter value={filter} onChange={setFilter} autoFocus />
                   {hiddenCount > 0 && (
                     <p className="muted lc-showing">
                       Showing {stealableCount} stealable {stealableCount === 1 ? "gift" : "gifts"}

@@ -7,8 +7,18 @@ export function matchesFilter(query: string, ...texts: string[]): boolean {
   return q === "" || texts.some((t) => t.toLowerCase().includes(q));
 }
 
-/** The filter box, labelled for the Gift or holder it matches. */
-export function GiftFilter({ value, onChange, className }: { value: string; onChange: (value: string) => void; className?: string }) {
+/** The filter box, labelled for the Gift or holder it matches. `autoFocus` only where picking a Steal on a laptop. */
+export function GiftFilter({
+  value,
+  onChange,
+  className,
+  autoFocus,
+}: {
+  value: string;
+  onChange: (value: string) => void;
+  className?: string;
+  autoFocus?: boolean;
+}) {
   return (
     <input
       type="search"
@@ -17,6 +27,7 @@ export function GiftFilter({ value, onChange, className }: { value: string; onCh
       placeholder="Filter gifts or holders…"
       autoComplete="off"
       maxLength={100}
+      autoFocus={autoFocus}
       value={value}
       onChange={(e) => onChange(e.target.value)}
     />
