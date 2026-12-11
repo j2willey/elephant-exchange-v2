@@ -312,6 +312,24 @@ button.link {
   font-weight: 400;
 }
 
+/* Call next and Skip asking first, in place of the button, on the Host's phone and laptop. */
+.confirm-inline {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+  padding: 6px 10px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface));
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+}
+
+.confirm-inline button.secondary {
+  min-height: 40px;
+  padding: 0 12px;
+}
+
 /* For a label that screen readers need but the placeholder already shows sighted people. */
 .visually-hidden {
   position: absolute;

@@ -2,7 +2,7 @@ import { useWatchers, Watching } from "./Watching.js";
 import { GiftFilter, matchesFilter } from "./GiftFilter.js";
 import { Pacing } from "./Pacing.js";
 import { Reconnecting } from "./Reconnecting.js";
-import { CallNextHint, canCallNext, CheckInAsk, CheckInList, LeavePlayers, LeftPanel, StartControls } from "./CheckIn.js";
+import { CallNextButton, CallNextHint, canCallNext, CheckInAsk, CheckInList, LeavePlayers, LeftPanel, SkipButton, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
 import { MyName, NamesToApprove, RenameButton } from "./Rename.js";
@@ -93,11 +93,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
                   Remove
                 </button>
               )}
-              {runs && canCallNext(game, p.id) && (
-                <button className="link" aria-label={`Call ${p.name} next`} onClick={() => send({ type: "CallNext", playerId: p.id })}>
-                  Call next
-                </button>
-              )}
+              {runs && canCallNext(game, p.id) && <CallNextButton game={game} playerId={p.id} name={p.name} send={send} />}
             </li>
           ))}
         </ol>
@@ -887,9 +883,9 @@ function Turn({
       )}
       <div className="inline">
         {!final && (
-          <button className="link" onClick={() => send({ type: "Skip", playerId })}>
+          <SkipButton game={game} playerId={playerId} name={name} send={send} className="link">
             Skip {name}
-          </button>
+          </SkipButton>
         )}
         {game.clock.turnSeconds > 0 && (
           <button className="link" aria-label={`Reset ${name}'s timer`} onClick={() => void resetTimer()}>

@@ -117,6 +117,43 @@ describe("The Host console on a laptop", () => {
   });
 });
 
+describe("Call next and Skip on a laptop", () => {
+  it("asks before calling someone next; Cancel leaves the draw alone", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat", "Dot"]);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "mug", name: "Mug" });
+    openApp(host, `/games/${id}`);
+
+    await user.click(within(await row("Dot")).getByRole("button", { name: "Call Dot next" }));
+    const ask = within(await row("Dot")).getByRole("group", { name: /call dot up next/i });
+    expect(ask).toHaveTextContent("Call Dot up next? (closes Undo)");
+    await user.click(within(ask).getByRole("button", { name: /cancel/i }));
+    expect((await host.game(id))!.onDeck).toEqual(["cat"]);
+
+    await user.click(within(await row("Dot")).getByRole("button", { name: "Call Dot next" }));
+    await user.click(within(await row("Dot")).getByRole("button", { name: /yes, call next/i }));
+    await waitFor(async () => expect((await host.game(id))!.onDeck[0]).toBe("dot"));
+  });
+
+  it("skips in one click with nothing to undo, and asks first when a Pick could still be undone", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat"]);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "mug", name: "Mug" });
+    openApp(host, `/games/${id}`);
+
+    await user.click(within(await row("Bob")).getByRole("button", { name: "Skip Bob" }));
+    const ask = within(await row("Bob")).getByRole("group", { name: /skip bob\?/i });
+    expect(ask).toHaveTextContent(/they'll be drawn again later; this closes undo/i);
+    await user.click(within(ask).getByRole("button", { name: /cancel/i }));
+    expect(screen.getByRole("button", { name: /undo/i })).toBeEnabled();
+    expect((await host.game(id))!.active).toEqual(["bob"]);
+
+    await user.click(within(await row("Bob")).getByRole("button", { name: "Skip Bob" }));
+    await user.click(within(await row("Bob")).getByRole("button", { name: /^skip$/i }));
+    await waitFor(async () => expect(within(await row("Cat")).getByRole("button", { name: /open/i })).toBeInTheDocument());
+  });
+});
+
 describe("Picking the Gift to steal on a laptop", () => {
   const filter = () => screen.queryByRole("searchbox", { name: /filter gifts or holders/i });
   const shownGifts = async () =>

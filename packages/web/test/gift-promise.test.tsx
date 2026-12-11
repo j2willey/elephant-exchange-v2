@@ -76,6 +76,7 @@ describe("Call next", () => {
     const game = (await host.game(id))!;
     const later = game.players.find((p) => !game.active.includes(p.id) && !game.onDeck.includes(p.id) && !game.checkIn.waiting.includes(p.id))!;
     await user.click(await screen.findByRole("button", { name: `Call ${later.name} next` }));
+    await user.click(await screen.findByRole("button", { name: /yes, call next/i }));
     await waitFor(async () => expect((await host.game(id))!.onDeck[0]).toBe(later.id));
   });
 });
