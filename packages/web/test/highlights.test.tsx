@@ -225,3 +225,77 @@ describe("Photos at a busy party", () => {
     expect(tv.container.querySelector(".hl-photo img")!.getAttribute("src")).toMatch(/\/photo\.jpg$/);
   });
 });
+
+describe("The night's superlatives", () => {
+  /**
+   * Ann and Bob joined on their phones; Cat and Dot were added by the Host. On Cat's turn, Cat steals the Fish from Ann
+   * and Ann the Mug from Bob, who opens a Hat; on Dot's turn, Dot steals the Mug from Ann and Ann the Fish from Cat,
+   * who opens a Lamp. Gus posts 2 Photos; Ann's pitch for the Fish gets 2 Reactions.
+   */
+  async function bigNight() {
+    const server = await startServer({ draw: drawInOrder });
+    const host = await server.signedIn("host@example.com");
+    const id = await host.createGame({ name: "Office swap", options: { ...RECOMMENDED_OPTIONS, rosterMode: "self", maxSteals: 3 } });
+    const ann = await server.signedIn("ann@example.com");
+    const bob = await server.signedIn("bob@example.com");
+    for (const [who, name] of [[ann, "Ann"], [bob, "Bob"]] as const) {
+      const joined = await who.join(id, name);
+      if (!joined.ok) throw new Error(joined.message);
+    }
+    for (const name of ["Cat", "Dot"]) await host.command(id, { type: "AddPlayer", playerId: name.toLowerCase(), name });
+    const players = (await host.game(id))!.players;
+    const idOf = (name: string) => players.find((p) => p.name === name)!.id;
+    const [a, b] = [idOf("Ann"), idOf("Bob")];
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: a, giftId: "fish", name: "Singing fish" });
+    await ann.setPitch(id, "fish", { tagline: "IT SINGS", text: "Batteries included." });
+    await host.command(id, { type: "OpenGift", playerId: b, giftId: "mug", name: "Mug" });
+    await host.command(id, { type: "Steal", playerId: "cat", giftId: "fish" });
+    await host.command(id, { type: "Steal", playerId: a, giftId: "mug" });
+    await host.command(id, { type: "OpenGift", playerId: b, giftId: "hat", name: "Hat" });
+    await host.command(id, { type: "Steal", playerId: "dot", giftId: "mug" });
+    await host.command(id, { type: "Steal", playerId: a, giftId: "fish" });
+    await host.command(id, { type: "OpenGift", playerId: "cat", giftId: "lamp", name: "Lamp" });
+
+    const gus = await server.signedIn("gus@example.com");
+    for (const text of ["Ann again", "The fish"]) await gus.post(id, { text, name: "Gus", photo: new File([jpeg], "p.jpg", { type: "image/jpeg" }) });
+    const pitch = (await host.posts(id)).find((p) => p.pitchFor)!.id;
+    await bob.react(id, pitch, "😂", true);
+    await gus.react(id, pitch, "😂", true);
+    await host.command(id, { type: "EndGame" });
+    return { ...server, host, id };
+  }
+  const numbers = () => screen.findByRole("region", { name: /the night in numbers/i });
+
+  it("show who was stolen from most, the longest Steal chain, the party photographer and the crowd favorite pitch", async () => {
+    const { id, origin } = await bigNight();
+    openApp(browser(origin), `/games/${id}/highlights`);
+
+    const facts = await numbers();
+    await waitFor(() => expect(facts).toHaveTextContent(/🎯 Most Wanted\s*Ann\s*Stolen from 2 times/));
+    expect(facts).toHaveTextContent(/🔥 Longest Steal Chain\s*2 steals in one turn\s*Singing fish and Mug/);
+    expect(facts).toHaveTextContent(/📸 Party Photographer\s*Gus\s*Posted 2 photos/);
+    expect(facts).toHaveTextContent(/🎤 Crowd Favorite Pitch\s*Ann's pitch for Singing fish\s*2 reactions/);
+    // The facts there already are stay.
+    expect(facts).toHaveTextContent(/stolen 2 times, the most of the night/i);
+  });
+
+  it("are in the big screen's slideshow too", async () => {
+    const { host, id, origin } = await bigNight();
+    await host.setScreen(id, "highlights");
+    openApp(browser(origin), `/games/${id}/screen`);
+
+    await waitFor(async () => expect(await allHighlights()).toContain("🎯 Most Wanted: Ann: Stolen from 2 times"));
+    // The Party Photographer comes from the Chat's Posts, which can arrive just after the Game itself.
+    await waitFor(async () => expect(await allHighlights()).toContain("📸 Party Photographer: Gus: Posted 2 photos"));
+  });
+
+  it("are left out of a quiet night that hasn't earned them", async () => {
+    const { id, origin } = await partyOver();
+    openApp(browser(origin), `/games/${id}/highlights`);
+
+    const facts = await numbers();
+    await waitFor(() => expect(facts).toHaveTextContent(/stolen 1 time/i));
+    expect(facts).not.toHaveTextContent(/most wanted|longest steal chain|party photographer|crowd favorite/i);
+  });
+});

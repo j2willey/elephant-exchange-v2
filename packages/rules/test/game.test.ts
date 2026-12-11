@@ -4,6 +4,7 @@ import {
   checkIn,
   decide,
   evolve,
+  gameAwards,
   gifts,
   newGame,
   holderOf,
@@ -1231,5 +1232,64 @@ describe("A Gift's journey", () => {
       scriptedDraw(["ann", "bob", "cat"]),
     );
     expect(journey(state, "g1")).toEqual([{ kind: "opened", playerId: "ann" }]);
+  });
+});
+
+describe("The night's awards", () => {
+  /**
+   * Ann opens Fish, Bob opens Mug; on Cat's turn, Cat steals Fish from Ann and Ann steals Mug from Bob, who opens a Hat
+   * (2 Steals in one turn); on Dot's turn, Dot steals Mug from Ann and Ann steals Fish from Cat, who opens a Lamp.
+   */
+  const night: Command[] = [
+    ...addPlayers("ann", "bob", "cat", "dot"),
+    { type: "StartGame" },
+    { type: "OpenGift", playerId: "ann", giftId: "fish", name: "Fish" },
+    { type: "OpenGift", playerId: "bob", giftId: "mug", name: "Mug" },
+    { type: "Steal", playerId: "cat", giftId: "fish" },
+    { type: "Steal", playerId: "ann", giftId: "mug" },
+    { type: "OpenGift", playerId: "bob", giftId: "hat", name: "Hat" },
+    { type: "Steal", playerId: "dot", giftId: "mug" },
+    { type: "Steal", playerId: "ann", giftId: "fish" },
+    { type: "OpenGift", playerId: "cat", giftId: "lamp", name: "Lamp" },
+  ];
+  const draw = () => scriptedDraw(["ann", "bob", "cat", "dot"]);
+
+  it("names who was stolen from most, and the longest run of Steals in one turn", () => {
+    const awards = gameAwards(play({ activeSlots: 1, maxSteals: 3 }, night, draw()));
+    expect(awards.mostStolenFrom).toEqual({ playerIds: ["ann"], count: 2 });
+    expect(awards.longestChain).toEqual({ count: 2, giftIds: ["fish", "mug"] });
+  });
+
+  it("names everyone tied for stolen from most", () => {
+    const awards = gameAwards(play({ activeSlots: 1, maxSteals: 3 }, night.slice(0, 10), draw()));
+    // So far: Ann stolen from once (Fish), Bob once (Mug): nobody twice.
+    expect(awards.mostStolenFrom).toBeNull();
+    const more = play({ activeSlots: 1, maxSteals: 3 }, [...night, { type: "EndGame" }], draw());
+    expect(gameAwards(more).mostStolenFrom).toEqual({ playerIds: ["ann"], count: 2 });
+
+    const tied = play(
+      { activeSlots: 1, maxSteals: 3 },
+      [
+        ...night.slice(0, 10),
+        { type: "Steal", playerId: "dot", giftId: "mug" }, // from Ann, a second time
+        { type: "Steal", playerId: "ann", giftId: "hat" }, // from Bob, a second time
+        { type: "OpenGift", playerId: "bob", giftId: "lamp", name: "Lamp" },
+      ],
+      draw(),
+    );
+    expect(gameAwards(tied).mostStolenFrom).toEqual({ playerIds: ["ann", "bob"], count: 2 });
+  });
+
+  it("takes back what an Undo takes back", () => {
+    const undone = play({ activeSlots: 1, maxSteals: 3 }, [...night.slice(0, 11), { type: "Undo" }], draw());
+    expect(gameAwards(undone).mostStolenFrom).toBeNull();
+
+    const chainUndone = play({ activeSlots: 1, maxSteals: 3 }, [...night.slice(0, 9), { type: "Undo" }], draw());
+    expect(gameAwards(chainUndone).longestChain).toBeNull();
+  });
+
+  it("names nothing for a quiet Game", () => {
+    const quiet = play({ activeSlots: 1, maxSteals: 3 }, night.slice(0, 7), draw());
+    expect(gameAwards(quiet)).toEqual({ mostStolenFrom: null, longestChain: null });
   });
 });

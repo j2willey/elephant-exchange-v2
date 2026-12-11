@@ -87,8 +87,9 @@ export function HighlightsPage() {
           <ul className="hp-facts">
             {facts.map((f) => (
               <li key={f.key}>
+                {f.label && <span className="hp-label">{f.label}</span>}
                 <strong>{f.title}</strong>
-                <span className="muted">{f.detail}</span>
+                {f.detail && <span className="muted">{f.detail}</span>}
                 {f.journey && <span className="hp-journey">{f.journey}</span>}
               </li>
             ))}

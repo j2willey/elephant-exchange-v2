@@ -240,6 +240,15 @@
   font-size: 0.95rem;
 }
 
+/* A superlative's name ("🎯 Most Wanted") above its winner. */
+.hp-label {
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--muted);
+}
+
 .hp-quotes blockquote {
   margin: 0;
   font-size: 1.15rem;

@@ -14,6 +14,7 @@ import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
   activePlayers,
   checkIn,
+  gameAwards,
   gifts,
   lastPick,
   leftoverGiftCount,
@@ -259,6 +260,8 @@ export function view(id: string, game: LoadedGame, now: Date) {
     lastPick: lastPick(state),
     /** Picks so far: every Gift opened, Steal made and Returned Gift taken. */
     picks: pickCount(state),
+    /** The night's factual awards (stolen from most, longest run of Steals in one turn), each null until earned. */
+    awards: gameAwards(state),
     /** When the Host started the Game (ms since 1970, the server's clock; compare with clock.now); null before. */
     startedAt,
     /** For each Victim, the Gift No Take-Backs keeps them from stealing straight back (by ids). */
