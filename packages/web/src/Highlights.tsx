@@ -8,7 +8,7 @@ export type Highlight =
   | { kind: "photo"; key: string; url: string; smallUrl: string; caption: string | null; by: string; gift: string | null }
   | { kind: "quote"; key: string; text: string; by: string; gift: string | null; reactions: Emoji[] }
   | { kind: "tagline"; key: string; tagline: string; by: string; gift: string }
-  | { kind: "fact"; key: string; title: string; detail: string; journey?: string };
+  | { kind: "fact"; key: string; title: string; detail: string; journey?: string; label?: string };
 
 /** Funny means reacted to: the most Reactions first, and short enough to read from across the room. */
 const MOST_QUOTES = 12;
@@ -51,10 +51,57 @@ export function highlightsOf(game: GameView, posts: Post[]): Highlight[] {
     });
   const worst = giftName(game.vote.status === "closed" ? game.vote.winner : null);
   if (worst) facts.push({ kind: "fact", key: "worst-gift", title: worst, detail: "Voted the Worst Gift" });
+  facts.push(...superlatives(game, shown));
   if (game.gifts.length > 0)
     facts.push({ kind: "fact", key: "the-night", title: `${game.players.length} players · ${game.gifts.length} gifts`, detail: `${shown.length} posts and ${photos.length} photos` });
 
   return [...photos, ...quotes, ...taglines, ...facts];
+}
+
+/** "Ann", "Ann and Bob", "Ann, Bob and Cat". */
+const listed = (names: string[]) => (names.length <= 1 ? (names[0] ?? "") : `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`);
+const times = (n: number) => `${n} ${n === 1 ? "time" : "times"}`;
+/** A Steal chain names its Gifts only while that's still short enough to read. */
+const MOST_CHAIN_GIFTS = 4;
+
+/**
+ * End-of-night superlatives, strictly factual and each only when earned (at least 2), so a small, quiet Game isn't
+ * cluttered with them: from the Game's awards and from Posts everyone could see.
+ */
+function superlatives(game: GameView, shown: Post[]): Highlight[] {
+  const out: Highlight[] = [];
+  const nameOf = (id: string) => game.players.find((p) => p.id === id)?.name ?? "Someone";
+  const giftName = (id: string | null) => game.gifts.find((g) => g.id === id)?.name ?? null;
+  // `?.`: a copy of a Game from before the awards were sent (a tab open across a deploy) has none.
+  const wanted = game.awards?.mostStolenFrom;
+  if (wanted && wanted.count >= 2) {
+    const each = wanted.playerIds.length > 1 ? " each" : "";
+    out.push({ kind: "fact", key: "most-wanted", label: "🎯 Most Wanted", title: listed(wanted.playerIds.map(nameOf)), detail: `Stolen from ${times(wanted.count)}${each}` });
+  }
+  const chain = game.awards?.longestChain;
+  if (chain && chain.count >= 2) {
+    const names = chain.giftIds.map(giftName).filter((n): n is string => n !== null);
+    out.push({
+      kind: "fact",
+      key: "longest-chain",
+      label: "🔥 Longest Steal Chain",
+      title: `${chain.count} steals in one turn`,
+      detail: names.length > 0 && names.length <= MOST_CHAIN_GIFTS ? listed(names) : "",
+    });
+  }
+  const photos = new Map<string, number>();
+  for (const p of shown) if (p.photo) photos.set(p.author, (photos.get(p.author) ?? 0) + 1);
+  const mostPhotos = Math.max(0, ...photos.values());
+  if (mostPhotos >= 2) {
+    const authors = [...photos].filter(([, n]) => n === mostPhotos).map(([author]) => author);
+    out.push({ kind: "fact", key: "photographer", label: "📸 Party Photographer", title: listed(authors), detail: `Posted ${mostPhotos} photos${authors.length > 1 ? " each" : ""}` });
+  }
+  const reactions = (p: Post) => p.reactions.reduce((n, r) => n + r.count, 0);
+  const favorite = shown.filter((p) => p.pitchFor && giftName(p.giftId)).sort((a, b) => reactions(b) - reactions(a))[0];
+  if (favorite && reactions(favorite) >= 2) {
+    out.push({ kind: "fact", key: "crowd-favorite", label: "🎤 Crowd Favorite Pitch", title: `${favorite.author}'s pitch for ${giftName(favorite.giftId)}`, detail: `${reactions(favorite)} reactions` });
+  }
+  return out;
 }
 
 /** Where a round's tiles go, on a 12-by-6 grid filling the screen; `big` slots go to Photos first. */
@@ -239,8 +286,9 @@ function Tile({ item }: { item: Highlight }) {
     case "fact":
       return (
         <>
+          {item.label && <p className="hl-label">{item.label}</p>}
           <p className="hl-fact">{item.title}</p>
-          <p className="hl-detail">{item.detail}</p>
+          {item.detail && <p className="hl-detail">{item.detail}</p>}
           {item.journey && <p className="hl-journey">{item.journey}</p>}
         </>
       );
@@ -256,6 +304,6 @@ function describe(h: Highlight): string {
     case "tagline":
       return `${h.by}'s pitch for ${h.gift}: ${h.tagline}`;
     case "fact":
-      return `${h.title}: ${h.detail}${h.journey ? `. ${h.journey}` : ""}`;
+      return `${h.label ? `${h.label}: ` : ""}${h.title}${h.detail ? `: ${h.detail}` : ""}${h.journey ? `. ${h.journey}` : ""}`;
   }
 }

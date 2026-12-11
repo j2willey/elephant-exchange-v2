@@ -64,6 +64,20 @@ describe("Commands over HTTP", () => {
     });
   });
 
+  it("shows the night's awards once earned: who was stolen from most, and the longest run of Steals", async () => {
+    const { app, id, send } = await setup(scriptedDraw(["ann", "bob", "cat"]));
+    for (const name of ["Ann", "Bob", "Cat"]) await send({ type: "AddPlayer", playerId: name.toLowerCase(), name });
+    await send({ type: "StartGame" });
+    await send({ type: "OpenGift", playerId: "ann", giftId: "g1", name: "Socks" });
+    expect(await (await app.request(`/api/games/${id}`)).json()).toMatchObject({ awards: { mostStolenFrom: null, longestChain: null } });
+
+    await send({ type: "OpenGift", playerId: "bob", giftId: "g2", name: "Mug" });
+    await send({ type: "Steal", playerId: "cat", giftId: "g1" });
+    await send({ type: "Steal", playerId: "ann", giftId: "g2" });
+
+    expect(await (await app.request(`/api/games/${id}`)).json()).toMatchObject({ awards: { mostStolenFrom: null, longestChain: { count: 2, giftIds: ["g1", "g2"] } } });
+  });
+
   it("opens a Gift with no name, to be named later, and still wants one when it's named", async () => {
     const { id, app, send } = await setup(scriptedDraw(["ann", "bob"]));
     await send({ type: "AddPlayer", playerId: "ann", name: "Ann" });

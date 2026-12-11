@@ -138,10 +138,17 @@ export interface GameState {
   beforeLastPick: GameState | null;
   /** The Pick that beforeLastPick would take back; null whenever beforeLastPick is. */
   lastPick: LastPick | null;
+  /**
+   * Runs of Steals still going, by the Player who must play next (the latest Victim): the Gifts stolen in that turn so
+   * far. A run ends when that Player opens, takes or keeps a Gift.
+   */
+  stealRuns: Record<PlayerId, GiftId[]>;
+  /** The longest run of Steals in one turn that has ended, first to reach that length; [] for none. */
+  longestRun: GiftId[];
 }
 
 export function newGame(settings: GameSettings): GameState {
-  return { settings, phase: "setup", checkIn: false, leftoverGifts: 0, players: [], called: [], active: [], onDeck: [], takenFrom: {}, gifts: [], picks: 0, beforeLastPick: null, lastPick: null };
+  return { settings, phase: "setup", checkIn: false, leftoverGifts: 0, players: [], called: [], active: [], onDeck: [], takenFrom: {}, gifts: [], picks: 0, beforeLastPick: null, lastPick: null, stealRuns: {}, longestRun: [] };
 }
 
 export function decide(state: GameState, command: Command, draw: DrawFn): Event[] | RuleError {
@@ -349,6 +356,7 @@ function apply(state: GameState, event: Event): GameState {
         gifts: [...putBack(state.gifts, event.playerId), { id: event.giftId, name: event.name, description: event.description ?? "", holderId: event.playerId, openedBy: event.playerId, steals: 0, history: [{ kind: "opened", playerId: event.playerId }] }],
         leftoverGifts: state.phase === "finalRound" ? state.leftoverGifts - 1 : state.leftoverGifts,
         picks: state.picks + 1,
+        ...endRun(state, event.playerId),
       });
     case "GiftStolen":
       return {
@@ -366,6 +374,8 @@ function apply(state: GameState, event: Event): GameState {
               : g,
         ),
         picks: state.picks + 1,
+        // The stealer's run (if a Victim stole on) passes to the Victim, one Steal longer.
+        stealRuns: { ...without(state.stealRuns, event.playerId), [event.fromPlayerId]: [...(state.stealRuns[event.playerId] ?? []), event.giftId] },
       };
     case "SettingsChanged":
       return moveUp({ ...state, settings: { ...state.settings, ...event.settings } });
@@ -380,6 +390,7 @@ function apply(state: GameState, event: Event): GameState {
           g.id === event.giftId ? { ...g, holderId: event.playerId, history: [...g.history, { kind: "taken", playerId: event.playerId }] } : g,
         ),
         picks: state.picks + 1,
+        ...endRun(state, event.playerId),
       });
     case "GiftDescribed": {
       const describe = (g: Gift): Gift => (g.id === event.giftId ? { ...g, name: event.name, description: event.description } : g);
@@ -396,7 +407,7 @@ function apply(state: GameState, event: Event): GameState {
     case "GameEnded":
       return { ...state, phase: "ended", active: [], onDeck: [] };
     case "GiftKept":
-      return moveUp({ ...state, active: state.active.filter((id) => id !== event.playerId) });
+      return moveUp({ ...state, active: state.active.filter((id) => id !== event.playerId), ...endRun(state, event.playerId) });
     case "PickUndone":
       // The Draws the Pick caused are undone with it; the redo gets a fresh Draw.
       return state.beforeLastPick ?? state;
@@ -423,6 +434,12 @@ function apply(state: GameState, event: Event): GameState {
         onDeck: state.onDeck.filter((id) => id !== event.playerId),
       });
   }
+}
+
+/** A Player who opens, takes or keeps a Gift ends the run of Steals that led to them; the longest so far is kept. */
+function endRun(state: GameState, playerId: PlayerId): Pick<GameState, "stealRuns" | "longestRun"> {
+  const run = state.stealRuns[playerId] ?? [];
+  return { stealRuns: without(state.stealRuns, playerId), longestRun: run.length > state.longestRun.length ? run : state.longestRun };
 }
 
 function without<V>(record: Record<PlayerId, V>, key: PlayerId): Record<PlayerId, V> {
@@ -558,6 +575,37 @@ export function gifts(
     frozen: isFrozen(state, g.id),
     history: g.history.map((step) => ({ ...step })),
   }));
+}
+
+/** Strictly factual awards for the end of the night, each only when earned (at least 2); null otherwise. */
+export interface GameAwards {
+  /** The Player or Players stolen from the most times. */
+  mostStolenFrom: { playerIds: PlayerId[]; count: number } | null;
+  /** The most Steals in a single turn (one stealing from the next, until someone opened a Gift), and the Gifts stolen. */
+  longestChain: { count: number; giftIds: GiftId[] } | null;
+}
+
+/**
+ * The night's awards, from the Gifts' journeys and the runs of Steals: derived from the log, so they replay from any
+ * Game and an Undo takes back what it undoes. A run still going (the Game ended mid-turn) counts too.
+ */
+export function gameAwards(state: GameState): GameAwards {
+  const stolenFrom = new Map<PlayerId, number>();
+  for (const gift of state.gifts) {
+    gift.history.forEach((step, i) => {
+      const from = gift.history[i - 1];
+      if (step.kind === "stolen" && from && from.kind !== "returned") stolenFrom.set(from.playerId, (stolenFrom.get(from.playerId) ?? 0) + 1);
+    });
+  }
+  const most = Math.max(0, ...stolenFrom.values());
+  // In Roster order, so a tie always lists the same way.
+  const playerIds = state.players.map((p) => p.id).filter((id) => stolenFrom.get(id) === most);
+
+  const run = Object.values(state.stealRuns).reduce((longest, r) => (r.length > longest.length ? r : longest), state.longestRun);
+  return {
+    mostStolenFrom: most >= 2 ? { playerIds, count: most } : null,
+    longestChain: run.length >= 2 ? { count: run.length, giftIds: [...new Set(run)] } : null,
+  };
 }
 
 /**
