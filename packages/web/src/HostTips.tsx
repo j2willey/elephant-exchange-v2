@@ -1,6 +1,6 @@
 /**
  * Jim's three things that make a gift swap go well, done before the party: set the Game up ahead of time, send the
- * link, and, if they like, bring a few extra gifts (optional). In the Host's Guide (linked from the front page) for Hosts to come, and on a new
+ * link, and bring a few extra gifts (optional, but recommended). In the Host's Guide (linked from the front page) for Hosts to come, and on a new
  * Game's console (BeforeTheParty) where a Host can act on them. Wording: the app adds to the party; phones are optional.
  */
 import { useEffect, useState, type ReactNode } from "react";
@@ -14,17 +14,21 @@ export const TIPS = [
   {
     icon: "📝",
     title: "Set up the Game ahead of time",
+    short: "Choose \"Later\", add when and where, and paste in your guest list.",
     body: "Create it a few days before the party, choosing \"Later\" for when the swap is, and add When & where (\"Fri Dec 12, 10 am · Conference room B\" or \"Sat Dec 20, 6 pm · Elks Lodge banquet room\"). Choose the settings for your crowd: a relaxed group may enjoy 3 or 4 Steals per gift and lots of back-and-forth, while 1 or 2 keeps it short when everyone needs to get back to work, or the room is big and the evening is long. Paste in the guest list now, so on the day you can start on time.",
   },
   {
     icon: "🔗",
     title: "Send the link",
+    short: "In your own email or team chat. Guests can sign up ahead if they'd like to.",
     body: "Send the Game's link to your guests: in your own email, your team chat or the department list. Guests who'd like to can open it on their phones ahead of time and sign up; they'll see when and where it starts, and the Game waits until you start it. On the day, open check-in as people arrive, well before you start: each one confirms on their phone that they brought their gift, so someone who left it at home watches instead of taking a gift from someone else.",
   },
   {
     icon: "🎁",
-    title: "Optional: bring 2 to 5 extra gifts",
-    body: "Not required, but a nice touch for a fun finish. Someone who chose with care (and maybe spent $40 against a $20 budget) can end up with the last-minute air freshener. After the Worst Gift Vote, let the holders of the worst gifts pick from the extras. And if someone forgot a gift, an extra one lets them play instead of watching from the sidelines.",
+    title: "Optional, but recommended: bring 2 to 5 extra gifts",
+    short:
+      "After the Worst Gift Vote, the holders of the worst gifts pick from the extras, so nobody goes home stuck with the one gift nobody wanted, and everyone leaves with a good memory of the swap. A spare also covers anyone who forgot.",
+    body: "Not required, but they're there so everyone has a good time. Someone who chose with care (and maybe spent $40 against a $20 budget) can end up with the last-minute air freshener. After the Worst Gift Vote, let the holders of the worst gifts pick from the extras, so nobody goes home stuck with the one gift nobody wanted, and everyone leaves with a good memory of the swap. And if someone forgot a gift, an extra one lets them play instead of watching from the sidelines.",
   },
 ] as const;
 
@@ -40,6 +44,24 @@ export function TipList({ actions = {} }: { actions?: Partial<Record<number, Rea
           <div>
             <strong>{t.title}.</strong> {t.body}
             {actions[i] && <div className="inline host-tip-actions">{actions[i]}</div>}
+          </div>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+/** The three in a sentence or two each, numbered: beside the sign-in form for someone about to host. */
+export function ShortTipList() {
+  return (
+    <ol className="host-tips-short">
+      {TIPS.map((t, i) => (
+        <li key={t.title}>
+          <span className="host-tip-number" aria-hidden="true">
+            {i + 1}
+          </span>
+          <div>
+            <strong>{t.title}.</strong> {t.short}
           </div>
         </li>
       ))}
@@ -127,23 +149,6 @@ export function OnTheDay() {
       </ol>
     </div>
   );
-}
-
-/** Remembered on this browser once someone has been signed in as a Host: the front page then leads with hosting. */
-const HOSTED_KEY = "ee-hosted";
-export function rememberHost() {
-  try {
-    localStorage.setItem(HOSTED_KEY, "1");
-  } catch {
-    // private browsing: they see the new visitor's front page
-  }
-}
-export function hasHosted(): boolean {
-  try {
-    return localStorage.getItem(HOSTED_KEY) === "1";
-  } catch {
-    return false;
-  }
 }
 
 /** Where Create a New Game goes: a signed-in Host's home has the form; anyone else signs in first, with the tips. */

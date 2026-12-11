@@ -179,7 +179,8 @@ describe("The Invite tab on a guest's phone", () => {
 
     await waitFor(() => expect(screen.queryByRole("tab", { name: /invite/i })).not.toBeInTheDocument());
     expect(screen.queryByRole("region", { name: /invite/i })).not.toBeInTheDocument();
-    expect(await tab(/gifts/i)).toHaveAttribute("aria-selected", "true");
+    // The tab bar loses Invite and selects Gifts in separate renders: wait for the second.
+    await waitFor(() => expect(screen.getByRole("tab", { name: /gifts/i })).toHaveAttribute("aria-selected", "true"));
   });
 });
 

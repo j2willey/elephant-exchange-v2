@@ -368,3 +368,128 @@ label.check.gift-promise-box input {
 .feed-head h2 {
   margin: 0;
 }
+
+/* The top bar's Sign in, signed out: a small outlined button, where people look for one. */
+.top-bar a.top-bar-sign-in {
+  min-height: 0;
+  padding: 6px 14px;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+/*
+ * Signing in to host (/login?host): on a laptop, the three things before the party over a holiday picture on the
+ * left and the sign-in form on the right, using the width; on a phone, one column with the form first.
+ */
+.page:has(.host-sign-in) {
+  max-width: 72rem;
+}
+.host-split {
+  display: grid;
+  gap: 16px;
+}
+.host-split-form {
+  align-content: start;
+}
+.sign-in-step {
+  justify-self: start;
+  margin: 0 0 4px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--brand-text);
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface));
+}
+.host-split-guide {
+  margin: 0;
+  padding: 8px 12px;
+  justify-self: center;
+  border-radius: 8px;
+  background: var(--surface);
+  font-size: 0.95rem;
+}
+.host-split-tips {
+  position: relative;
+  display: grid;
+  gap: 12px;
+  align-content: end;
+  padding: 24px 20px;
+  overflow: hidden;
+  color: #fff;
+  border-radius: var(--radius);
+  background-size: cover;
+  background-position: center;
+  box-shadow: 0 10px 36px rgb(0 0 0 / 18%);
+}
+.host-split-tips::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgb(30 8 10 / 45%), rgb(30 8 10 / 88%) 60%);
+}
+.host-split-tips > * {
+  position: relative;
+  margin: 0;
+}
+.host-split-tips h2 {
+  font-size: clamp(1.6rem, 3vw, 2.2rem);
+  color: #fff;
+}
+.host-split-sub {
+  font-size: 1.05rem;
+  opacity: 0.92;
+}
+.host-tips-short {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  list-style: none;
+}
+.host-tips-short li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+.host-tips-short strong {
+  display: block;
+}
+.host-tip-number {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  font-weight: 700;
+  background: rgb(255 255 255 / 20%);
+  border: 1.5px solid rgb(255 255 255 / 60%);
+}
+.host-split-tips .remind-me {
+  padding: 12px 14px;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--surface) 94%, transparent);
+  border-radius: 10px;
+}
+@media (min-width: 860px) {
+  .host-split {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    gap: 28px;
+    align-items: stretch;
+  }
+  /* The picture and the three on the left, the form on the right, though the form comes first for a screen reader. */
+  .host-split-tips {
+    grid-row: 1;
+    grid-column: 1;
+    min-height: 34rem;
+    padding: 40px 40px 32px;
+  }
+  .host-split-form {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: center;
+  }
+}
+.top-bar:has(.top-bar-sign-in) {
+  align-items: center;
+}

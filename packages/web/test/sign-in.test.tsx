@@ -15,7 +15,7 @@ describe("Signing in", () => {
     const { origin, sent } = await startServer();
     openApp(browser(origin), "/login");
     expect(await screen.findByLabelText(/email address/i)).toHaveAccessibleDescription(
-      /just your id here.*so we know it's you.*no password, no account, no newsletters.*unless you tick this box/i,
+      /just your id here, with no password to make or remember.*so we know it's you.*no newsletters.*unless you tick this box/i,
     );
 
     await askForLink("ann@example.com");

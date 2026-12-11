@@ -21,9 +21,10 @@ import { SignInForm, useSignedIn } from "./SignIn.js";
 import mark from "./assets/brand-mark.webp";
 import medallion from "./assets/medallion.webp";
 import { Backdrop } from "./Backdrop.js";
+import fireside from "./assets/looks/fireside.webp";
 import { HighlightsPage } from "./HighlightsPage.js";
 import { WatchScreen } from "./WatchScreen.js";
-import { rememberHost, TipList } from "./HostTips.js";
+import { ShortTipList, TipList } from "./HostTips.js";
 import { RemindMe } from "./RemindMe.js";
 import { forgetTourGame, isTourGame, staleTourGames } from "./demo-scripts/leftovers.js";
 
@@ -183,7 +184,7 @@ function TopBar() {
         // Signed out: the way back in, from any page (the front page's Create a New Game leads to the same place).
         pathname !== "/sign-in" &&
         pathname !== "/login" && (
-          <Link to="/login" className="sign-out">
+          <Link to="/login" className="button secondary-button top-bar-sign-in">
             Sign in
           </Link>
         )
@@ -273,7 +274,6 @@ function Home() {
   useEffect(() => {
     let current = true;
     api.session().then((s) => {
-      if (s && !s.visitor) rememberHost(); // back on the front page later, signed out: it leads with hosting
       if (current) setSession(s ?? null);
     });
     return () => {
@@ -460,14 +460,18 @@ function BeforeYouHost() {
   return (
     <section className="card before-you-host" aria-label="Before the party">
       <h2>Before the party</h2>
-      <p className="muted">Three tips that make the swap go well, best done a few days ahead. The last one is optional.</p>
+      <p className="muted">Three tips that make the swap go well, best done a few days ahead. The last one is optional, but recommended.</p>
       <TipList />
       <RemindMe />
     </section>
   );
 }
 
-/** Signing in to host, from the front page's Create a New Game and the top bar's Sign in: no password, an emailed link. */
+/**
+ * Signing in to host, from the front page's Create a New Game and the top bar's Sign in: no password, an emailed link.
+ * About to host (?host), it's two halves on a laptop: the three things before the party over a holiday picture on the
+ * left, the sign-in form on the right. On a phone the form comes first and the three follow it.
+ */
 function SignInPage() {
   const signedIn = useSignedIn();
   const [params] = useSearchParams();
@@ -479,19 +483,45 @@ function SignInPage() {
     if (signedIn === true) navigate(home, { replace: true });
   }, [signedIn, navigate, home]);
   if (signedIn !== false) return <p className="muted">Loading…</p>;
+  if (!hosting)
+    return (
+      <div className="stack">
+        <Backdrop />
+        <SignInForm heading="Sign in to host a Game" next={home} />
+        <NewHere />
+      </div>
+    );
   return (
-    <div className="stack">
+    <div className="stack host-sign-in">
       <Backdrop />
-      <SignInForm heading="Sign in to host a Game" next={home} />
-      {/* From a "Ready to host?" or "Create a New Game": about to host, so this is when the three things help. */}
-      {hosting && <BeforeYouHost />}
-      <section className="card">
-        <p className="muted">
-          New here? Signing in is all it takes to host a Game: no password, nothing to install. Going to a party
-          instead? <Link to="/join">Got a link from your host?</Link>
-        </p>
-      </section>
+      <div className="host-split">
+        <div className="host-split-form stack">
+          <SignInForm heading="Sign in to create a Game" next={home} step="Step 1 of 2 · then name your Game" />
+          <p className="host-split-guide">
+            New to hosting? <Link to="/guide">Read the Host's Guide</Link>
+          </p>
+        </div>
+        {/* About to host, so this is when the three things help: days before the party, not on the day. */}
+        <section className="host-split-tips" aria-label="Before the party" style={{ backgroundImage: `url(${fireside})` }}>
+          <h2>Host your swap</h2>
+          <p className="host-split-sub">Two minutes to set up. Best done a few days before the party.</p>
+          <ShortTipList />
+          <RemindMe />
+        </section>
+      </div>
+      <NewHere />
     </div>
+  );
+}
+
+function NewHere() {
+  return (
+    <section className="card">
+      <p className="muted">
+        New here? Signing in is all it takes to host a Game: no password, nothing to install. Going to a party instead?{" "}
+        <Link to="/join">Got a link from your host?</Link>
+      </p>
+    </section>
   );
 }
 

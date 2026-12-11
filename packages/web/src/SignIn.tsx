@@ -25,7 +25,7 @@ const linkMessages = {
 };
 
 /** Asks for an email address and sends a sign-in link; `next` is the page the link brings them back to. */
-export function SignInForm({ next, heading = "Sign in" }: { next?: string; heading?: string }) {
+export function SignInForm({ next, heading = "Sign in", step }: { next?: string; heading?: string; /** Where this is in a longer flow, above the heading. */ step?: string }) {
   const api = useApi();
   const [email, setEmail] = useState("");
   const [feedbackOk, setFeedbackOk] = useState(false);
@@ -57,6 +57,7 @@ export function SignInForm({ next, heading = "Sign in" }: { next?: string; headi
 
   return (
     <form className="card" onSubmit={submit}>
+      {step && <p className="sign-in-step">{step}</p>}
       <h2>{heading}</h2>
       <label htmlFor="email">Email address</label>
       <input
@@ -70,8 +71,9 @@ export function SignInForm({ next, heading = "Sign in" }: { next?: string; headi
         onChange={(e) => setEmail(e.target.value)}
       />
       <p id="why-email" className="muted hint why-email">
-        Your email is just your ID here: we send a link so we know it's you, and only you can run your Games or play as
-        you. No password, no account, no newsletters. We won't email you about anything else unless you tick this box:
+        Your email is just your ID here, with no password to make or remember: we send a link so we know it's you, and
+        only you can run your Games or play as you. No newsletters. We won't email you about anything else unless you
+        tick this box:
       </p>
       <label className="check">
         <input type="checkbox" checked={feedbackOk} onChange={(e) => setFeedbackOk(e.target.checked)} />
