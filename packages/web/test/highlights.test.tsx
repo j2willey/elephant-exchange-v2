@@ -274,8 +274,9 @@ describe("The night's superlatives", () => {
     const facts = await numbers();
     await waitFor(() => expect(facts).toHaveTextContent(/🎯 Most Wanted\s*Ann\s*Stolen from 2 times/));
     expect(facts).toHaveTextContent(/🔥 Longest Steal Chain\s*2 steals in one turn\s*Singing fish and Mug/);
-    expect(facts).toHaveTextContent(/📸 Party Photographer\s*Gus\s*Posted 2 photos/);
-    expect(facts).toHaveTextContent(/🎤 Crowd Favorite Pitch\s*Ann's pitch for Singing fish\s*2 reactions/);
+    // These two come from the Chat's Posts, which can arrive just after the Game itself.
+    await waitFor(() => expect(facts).toHaveTextContent(/📸 Party Photographer\s*Gus\s*Posted 2 photos/));
+    await waitFor(() => expect(facts).toHaveTextContent(/🎤 Crowd Favorite Pitch\s*Ann's pitch for Singing fish\s*2 reactions/));
     // The facts there already are stay.
     expect(facts).toHaveTextContent(/stolen 2 times, the most of the night/i);
   });

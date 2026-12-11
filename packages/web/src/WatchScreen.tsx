@@ -5,7 +5,8 @@ import { useParams } from "react-router";
 import { renderSVG } from "uqr";
 import type { GameView, Post, ScreenMode } from "./api.js";
 import { useApi } from "./ApiContext.js";
-import { Countdown } from "./Countdown.js";
+import { Countdown, useServerTime } from "./Countdown.js";
+import { playConfirm, playFrozen, playReveal, playTimesUp, playTurn, unlock } from "./chimes.js";
 import { Highlights } from "./Highlights.js";
 import { PostPhoto, QuoteCard, Reactions, useFeed } from "./Feed.js";
 import { ThemeLogo, useTheme } from "./theme.js";
@@ -28,6 +29,7 @@ export function WatchScreen() {
   return (
     <div className="screen">
       <Reconnecting connection={connection} corner />
+      <TvSound game={game} />
       <header className="screen-banner" role="banner">
         {/* An Organization's own logo where it has one; otherwise the app's badge. */}
         {game.theme.logoUrl ? <ThemeLogo theme={game.theme} className="screen-logo" /> : <img className="screen-medallion" src={medallion} width={640} height={640} alt="" />}
@@ -79,6 +81,96 @@ export function WatchScreen() {
         </div>
       )}
     </div>
+  );
+}
+
+const SOUND_KEY = "ee-tv-sound";
+
+/**
+ * Optional chimes for a big screen in a banquet hall: off unless the Host turns them on here (remembered on this
+ * screen). Only for what happens while the screen is up: never as the page opens, and never for an Undo.
+ */
+function TvSound({ game }: { game: GameView }) {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(SOUND_KEY) === "on";
+    } catch {
+      return false;
+    }
+  });
+  const sounding = useRef(on);
+  sounding.current = on;
+  const play = (chime: () => void) => {
+    if (sounding.current) chime();
+  };
+
+  // Left on from before: browsers start sound only after a tap or click, so wake it on the first one.
+  useEffect(() => {
+    if (!on) return;
+    const wake = () => unlock();
+    document.addEventListener("pointerdown", wake, { once: true });
+    return () => document.removeEventListener("pointerdown", wake);
+  }, [on]);
+
+  // A Gift just Frozen, the next Player up, or the vote revealed: from one copy of the Game to the next.
+  const before = useRef(game);
+  useEffect(() => {
+    const was = before.current;
+    before.current = game;
+    if (game === was) return;
+    // The vote is kept beside the Game's log, so its reveal doesn't move the Game's version on.
+    if (game.vote.status === "closed" && was.vote.status === "open") play(playReveal);
+    if (game.version <= was.version) return;
+    // An Undo takes a Pick back (and calls back whoever made it): nothing to celebrate.
+    if (game.picks < was.picks) return;
+    const pick = game.lastPick;
+    const frozen = pick !== null && game.picks > was.picks && pick.kind === "steal" && game.gifts.some((g) => g.id === pick.giftId && g.frozen);
+    if (frozen) play(playFrozen);
+    else if (game.active.some((id) => !was.active.includes(id))) play(playTurn);
+  }, [game]);
+
+  // Time's up: once a turn, as its countdown crosses zero while the screen watches (not if it was up already).
+  const serverNow = useServerTime(game.clock.now);
+  const left = useRef(new Map<string, number>());
+  const timing = game.clock.turnSeconds > 0 && (game.phase === "playing" || game.phase === "finalRound");
+  useEffect(() => {
+    if (!timing) return;
+    const check = () => {
+      const seen = new Map<string, number>();
+      for (const playerId of game.active) {
+        const startedAt = game.clock.startedAt[playerId];
+        if (startedAt === undefined) continue;
+        const turn = `${playerId}:${startedAt}`;
+        const now = game.clock.turnSeconds - Math.floor(Math.max(0, serverNow() - startedAt) / 1000);
+        const earlier = left.current.get(turn);
+        if (earlier !== undefined && earlier > 0 && now <= 0) play(playTimesUp);
+        seen.set(turn, now);
+      }
+      left.current = seen;
+    };
+    check();
+    const ticking = setInterval(check, 250);
+    return () => clearInterval(ticking);
+  }, [game, timing]);
+
+  return (
+    <button
+      type="button"
+      className="tv-sound"
+      aria-pressed={on}
+      onClick={() => {
+        const next = !on;
+        setOn(next);
+        try {
+          localStorage.setItem(SOUND_KEY, next ? "on" : "off");
+        } catch {
+          // Not remembered on this screen, but still on for now.
+        }
+        if (next && unlock()) playConfirm();
+      }}
+    >
+      {on ? "🔊 Sound on" : "🔇 Sound off"}
+    </button>
   );
 }
 
