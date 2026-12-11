@@ -1,5 +1,5 @@
 import { RECOMMENDED_OPTIONS } from "@elephant/rules";
-import { act, screen, waitFor } from "@testing-library/react";
+import { act, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { browser, drawInOrder, openApp, startServer } from "./harness.js";
 
@@ -122,5 +122,50 @@ describe("What just happened, on the big screen", () => {
     await act(() => vi.advanceTimersByTimeAsync(3500));
 
     await waitFor(() => expect(callout()).not.toBeInTheDocument());
+  });
+});
+
+describe("The Gift just picked, lit up on the Gift Board", () => {
+  const board = () => within(screen.getByRole("list", { name: /^gifts$/i }));
+  const row = (name: string) => board().getByRole("listitem", { name });
+  const lit = () => screen.queryAllByRole("listitem").filter((li) => li.dataset.spotlight === "true");
+
+  it("lights up a Gift just opened, while What just happened is up", async () => {
+    const { origin, host, id } = await started();
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Socks" });
+    await onTheScreen(origin, id);
+    await screen.findByRole("list", { name: /^gifts$/i });
+    expect(lit()).toHaveLength(0);
+
+    await host.command(id, { type: "OpenGift", playerId: "bob", giftId: "g2", name: "Lava Lamp" });
+
+    await waitFor(() => expect(row("Lava Lamp")).toHaveAttribute("data-spotlight", "true"));
+    expect(row("Lava Lamp")).toHaveClass("spotlight");
+    expect(row("Socks")).not.toHaveAttribute("data-spotlight");
+  });
+
+  it("lights up a Gift just stolen, and lets go when the Pick is undone", async () => {
+    const { origin, host, id } = await started();
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Yeti Tumbler" });
+    await onTheScreen(origin, id);
+
+    await host.command(id, { type: "Steal", playerId: "bob", giftId: "g1" });
+    await waitFor(() => expect(row("Yeti Tumbler")).toHaveAttribute("data-spotlight", "true"));
+
+    await host.command(id, { type: "Undo" });
+    await waitFor(() => expect(lit()).toHaveLength(0));
+  });
+
+  it("lets go after a few seconds, with What just happened", async () => {
+    const { origin, host, id } = await started();
+    vi.useFakeTimers({ shouldAdvanceTime: true, toFake: ["setTimeout", "clearTimeout"] });
+    await onTheScreen(origin, id);
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Espresso Machine" });
+    await waitFor(() => expect(row("Espresso Machine")).toHaveAttribute("data-spotlight", "true"));
+
+    await act(() => vi.advanceTimersByTimeAsync(6500));
+
+    await waitFor(() => expect(lit()).toHaveLength(0));
+    expect(callout()).not.toBeInTheDocument();
   });
 });
