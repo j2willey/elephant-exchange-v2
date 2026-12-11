@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { backup } from "./backup.js";
-import { and, asc, count, desc, eq, inArray, isNotNull, like, lte, sql } from "drizzle-orm";
+import { and, count, desc, eq, inArray, isNotNull, like, lte, sql } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, setCookie } from "hono/cookie";
 import {
@@ -37,6 +37,8 @@ import { adminRoutes } from "./admin-routes.js";
 import { createPeople } from "./people.js";
 import { peopleRoutes } from "./people-routes.js";
 import { invitationRoutes } from "./invitation-routes.js";
+import { authRoutes } from "./auth-routes.js";
+import { orgRoutes } from "./org-routes.js";
 import type * as Wire from "./wire.js";
 import { feedRoutes } from "./feed-routes.js";
 import { parseBody, photoSizeLimit } from "./http.js";
@@ -58,13 +60,9 @@ import { gameEvents, gameHosts, games, gameVisitors, openDb, organizations, post
 import {
   command,
   createGameBody,
-  feedbackBody,
-  gameOptions,
   gameOptionsEdit,
   gameOrgBody,
   gameThemeEdit,
-  linkRedemption,
-  linkRequest,
   visitBody,
   signalsBody,
   featureBody,
@@ -72,8 +70,6 @@ import {
   suggestionBody,
   contactBody,
   moderationBody,
-  orgBody,
-  orgEdit,
   timerBody,
   voteBody,
   voteDisplayBody,
@@ -456,31 +452,8 @@ export function createServer({
     }
   });
 
-  // Always 202, whether or not the address has been seen before, so this can't be used to find out who has an account.
-  app.post("/api/auth/link", async (c) => {
-    const body = await parseBody(c, linkRequest);
-    if (!body.ok) return body.res;
-    const token = auth.issueLink(body.data.email, clientIp(c), body.data.feedbackOk, cleanRef(body.data.ref));
-    if (!token) {
-      if (auth.linksToday() >= linkLimits.perDay) {
-        await quota.turnedAway(`the app's own cap of ${linkLimits.perDay} sign-in links a day (SIGNIN_LINKS_PER_DAY) was reached`);
-      }
-      return c.json({ error: "Too many sign-in links asked for; try again in a few minutes" }, 429);
-    }
-    // Someone who scanned a Game's QR code goes back to that Game once signed in.
-    const next = body.data.next ? `&next=${encodeURIComponent(body.data.next)}` : "";
-    // The link opens the web app's sign-in page, which redeems it with a POST. A GET that signed people in
-    // would be used up by email scanners (such as Outlook Safe Links) that open every link to check it.
-    try {
-      await mailer.sendSignInLink(body.data.email, `${baseUrl}/sign-in?token=${token}${next}`);
-    } catch (err) {
-      // Such as Resend's daily limit. Say so, rather than leave someone waiting for an email that isn't coming.
-      console.error("Couldn't send a sign-in link", err);
-      return c.json({ error: "We couldn't send the email just now; please try again in a minute" }, 503);
-    }
-    stats.countToday("signInEmails");
-    return c.body(null, 202);
-  });
+  // Signing in and out, the session, and the signed-in person's own settings (auth-routes.ts).
+  app.route("/", authRoutes({ auth, db, mailer, quota, stats, baseUrl, linkLimits, signedInAs, isAdmin, startSession, clientIp }));
 
   /**
    * A feature only the browser sees, used in a Game: pasting the roster (by its Host or a Co-host), or sharing a Post
@@ -648,15 +621,6 @@ export function createServer({
     return c.body(null, 204);
   });
 
-  app.post("/api/auth/verify", async (c) => {
-    const body = await parseBody(c, linkRedemption);
-    if (!body.ok) return body.res;
-    const session = auth.redeemLink(body.data.token);
-    if (!session) return c.json({ error: "This sign-in link is used or expired; ask for a new one" }, 401);
-    startSession(c, session.sessionToken, session.email, session.ref);
-    return c.json({ email: session.email });
-  });
-
   /** Signs someone in on this browser: the session cookie, and the statistics' count of people. */
   function startSession(c: Context, sessionToken: string, email: string, ref: string | null = null) {
     stats.recordPerson(email, now(), ref);
@@ -671,52 +635,6 @@ export function createServer({
 
   // Personal invitations from a guest list (ADR 0007).
   app.route("/", invitationRoutes({ access, auth, mailer, baseUrl, db, people, load, staffChanged, startSession, clientIp }));
-
-  app.get("/api/session", (c) => {
-    const email = signedInAs(c);
-    if (!email) return c.json({ error: "Not signed in" }, 401);
-    const me = db
-      .select({ feedbackOk: users.feedbackOk, tipNoteRead: users.tipNoteRead, myOptions: users.myOptions, alwaysMyOptions: users.alwaysMyOptions })
-      .from(users)
-      .where(eq(users.email, email))
-      .get();
-    const mine = me?.myOptions ? gameOptions.safeParse(JSON.parse(me.myOptions)) : null;
-    return c.json({
-      email,
-      feedbackOk: me?.feedbackOk ?? false,
-      tipNoteRead: me?.tipNoteRead ?? false,
-      admin: isAdmin(email),
-      // Trying the demo without signing in: demo Games only, until they sign in with their email.
-      visitor: isVisitor(email),
-      myOptions: mine?.success ? mine.data : null,
-      alwaysMyOptions: Boolean(mine?.success && me?.alwaysMyOptions),
-    } satisfies Wire.Session);
-  });
-
-  /** They've read and considered Jim's tip note: New Game stops showing it. Never unset. */
-  app.post("/api/me/tip-note-read", (c) => {
-    const email = signedInAs(c);
-    if (!email) return c.json({ error: "Sign in first" }, 401);
-    db.update(users).set({ tipNoteRead: true }).where(eq(users.email, email)).run();
-    return c.body(null, 204);
-  });
-
-  /** Whether it's OK to email the signed-in person to ask how it went. */
-  app.post("/api/me/feedback", async (c) => {
-    const email = signedInAs(c);
-    if (!email) return c.json({ error: "Sign in first" }, 401);
-    const body = await parseBody(c, feedbackBody);
-    if (!body.ok) return body.res;
-    db.update(users).set({ feedbackOk: body.data.ok }).where(eq(users.email, email)).run();
-    return c.body(null, 204);
-  });
-
-  app.post("/api/auth/sign-out", (c) => {
-    const token = getCookie(c, SESSION_COOKIE);
-    if (token) auth.endSession(token);
-    deleteCookie(c, SESSION_COOKIE, { path: "/" });
-    return c.body(null, 204);
-  });
 
   app.post("/api/games", async (c) => {
     const email = signedInAs(c);
@@ -893,64 +811,8 @@ export function createServer({
   // The Feed: its Posts, Pitches, Reactions, Photos and their moderation (feed-routes.ts).
   app.route("/", feedRoutes({ access, feed, photos, now, nameToPostAs: people.nameToPostAs, setMuted: people.setMuted, noteFeature: (id, feature) => stats.noteFeature(id, feature) }));
 
-  // Organizations: anyone signed in may create one, and is then its Organizer, the only one who can change it.
-  const orgView = (o: OrgTheme): Wire.MyOrg => ({
-    id: o.id,
-    name: o.name,
-    color: o.color,
-    page: o.page,
-    logoUrl: o.logo ? `/api/orgs/${o.id}/logo?v=${o.logo}` : null,
-    backgroundUrl: o.background ? `/api/orgs/${o.id}/background?v=${o.background}` : null,
-  });
-
-  app.post("/api/orgs", async (c) => {
-    const email = signedInAs(c);
-    if (!email || isVisitor(email)) return c.json({ error: "Sign in first" }, 401);
-    const body = await parseBody(c, orgBody);
-    if (!body.ok) return body.res;
-    const id = randomBytes(12).toString("base64url");
-    db.insert(organizations).values({ id, name: body.data.name, organizerEmail: email, createdAt: now() }).run();
-    stats.recordOrg(id);
-    return c.json({ id }, 201);
-  });
-
-  /** The Organizations the signed-in person is the Organizer of, oldest first. */
-  app.get("/api/orgs", (c) => {
-    const email = signedInAs(c);
-    if (!email) return c.json({ error: "Sign in first" }, 401);
-    const rows = db.select().from(organizations).where(eq(organizations.organizerEmail, email)).orderBy(asc(organizations.createdAt), asc(sql`${organizations}.rowid`)).all();
-    return c.json(rows.map((o) => orgView(o)));
-  });
-
-  app.patch("/api/orgs/:orgId", async (c) => {
-    const orgId = c.req.param("orgId");
-    const email = signedInAs(c);
-    if (!email) return c.json({ error: "Sign in first" }, 401);
-    const body = await parseBody(c, orgEdit);
-    if (!body.ok) return body.res;
-    if (!orgTheme(orgId)) return c.json({ error: "No such Organization" }, 404);
-    if (!organizes(orgId, email)) return c.json({ error: "Only its Organizer can change an Organization" }, 403);
-    if (Object.keys(body.data).length > 0) db.update(organizations).set(body.data).where(eq(organizations.id, orgId)).run();
-    orgChanged(orgId);
-    return c.json(orgView(orgTheme(orgId)!));
-  });
-
-  /** The Organizer deletes their Organization. Games that used its look keep going, in their own or the app's colors. */
-  app.delete("/api/orgs/:orgId", (c) => {
-    const orgId = c.req.param("orgId");
-    const email = signedInAs(c);
-    if (!email) return c.json({ error: "Sign in first" }, 401);
-    if (!orgTheme(orgId)) return c.json({ error: "No such Organization" }, 404);
-    if (!organizes(orgId, email)) return c.json({ error: "Only its Organizer can delete an Organization" }, 403);
-    stats.orgDeleted(orgId);
-    db.transaction((tx) => {
-      tx.update(games).set({ orgId: null }).where(eq(games.orgId, orgId)).run();
-      tx.delete(organizations).where(eq(organizations.id, orgId)).run();
-    });
-    for (const kind of ["logo", "background"] as const) themeImages.remove(`org-${orgId}`, kind);
-    store.orgChanged(orgId);
-    return c.body(null, 204);
-  });
+  // Organizations and their Theme images (org-routes.ts).
+  app.route("/", orgRoutes({ db, now, stats, store, themeImages, signedInAs, orgTheme, organizes, orgChanged, themeImage, changeThemeImage }));
 
   /** The file in a multipart upload's `image` field (checked by type, not `instanceof File`: see the Photo upload). */
   async function uploadedImage(c: Context): Promise<Uint8Array | undefined> {
@@ -980,28 +842,6 @@ export function createServer({
     if (!image) return c.json({ error: "That doesn't look like an image we can use" }, 400);
     themeImages.save(owner, kind, image);
     return { version: randomBytes(6).toString("base64url") };
-  }
-
-  app.get("/api/orgs/:orgId/:kind", (c) => {
-    const { orgId, kind } = c.req.param();
-    if (!isThemeImage(kind)) return c.json({ error: "Not found" }, 404);
-    return themeImage(c, `org-${orgId}`, kind, orgTheme(orgId)?.[kind]);
-  });
-
-  // The Organizer sets (PUT) or removes (DELETE) the Organization's logo or background.
-  for (const method of ["put", "delete"] as const) {
-    app.on(method.toUpperCase(), "/api/orgs/:orgId/:kind", photoSizeLimit, async (c) => {
-      const { orgId, kind } = c.req.param();
-      const email = signedInAs(c);
-      if (!email) return c.json({ error: "Sign in first" }, 401);
-      if (!isThemeImage(kind) || !orgTheme(orgId)) return c.json({ error: "Not found" }, 404);
-      if (!organizes(orgId, email)) return c.json({ error: "Only its Organizer can change an Organization" }, 403);
-      const changed = await changeThemeImage(c, method, `org-${orgId}`, kind);
-      if (changed instanceof Response) return changed;
-      db.update(organizations).set({ [kind]: changed.version }).where(eq(organizations.id, orgId)).run();
-      orgChanged(orgId);
-      return c.json(orgView(orgTheme(orgId)!));
-    });
   }
 
   app.get("/api/games/:id/theme/:kind", (c) => {
