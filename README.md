@@ -107,6 +107,8 @@ When developing, sign-in links are printed to the server log instead of being em
 | `MAX_SCREENS` | Screens connected at once past which new Games are asked to try again in a few minutes (parties under way carry on) | `6000` |
 | `MAX_LAG_MS` | Event-loop delay (99th percentile, over 5 seconds) past which new Games are likewise turned away for now | `300` |
 | `SERVER_TAG` | The tag at the front of every new Game's id (`a.…`), naming the server that holds it, so Games could one day be spread over several servers (`docs/scale-plan.md`). 1–8 lowercase letters or digits | `a` |
+| `OVERFLOW_URL` | Break-glass scaling: where a Host turned away as too busy can start their party instead (an overflow server, such as `https://party2.elephantexchange.app`). The busy message then offers a link there | unset: just "try again in a few minutes" |
+| `PEER_URLS` | The other servers by tag, comma-separated `tag=https://host` pairs (`b=https://party2.elephantexchange.app`). A link to a Game whose id starts with a peer's tag redirects there, and the app, asked to open one, goes there too. Pairs that don't make sense are skipped with a warning at startup | unset: none |
 
 In Docker, the data settings point into the `/data` volume.
 

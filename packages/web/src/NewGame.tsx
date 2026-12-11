@@ -2,6 +2,7 @@ import { RECOMMENDED_OPTIONS, type GameOptions } from "@elephant/rules";
 import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { BUSY_MESSAGE, ServerBusy, type MyOrg, type NewGameRequest, type Session } from "./api.js";
+import { OverflowLink } from "./OverflowLink.js";
 import { useApi } from "./ApiContext.js";
 import { fromDraft, GameOptionFields, optionsInWords, toDraft, type OptionDraft } from "./GameOptionFields.js";
 
@@ -43,6 +44,7 @@ export function NewGame({
   const [always, setAlways] = useState(session.alwaysMyOptions);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [overflow, setOverflow] = useState<string | undefined>(undefined);
 
   useEffect(() => {
     if (!open) return;
@@ -79,6 +81,7 @@ export function NewGame({
       navigate(`/games/${id}`);
     } catch (e) {
       setFailed(e instanceof ServerBusy ? BUSY_MESSAGE : "The Game couldn't be created. Please try again.");
+      setOverflow(e instanceof ServerBusy ? e.overflowUrl : undefined);
       setBusy(false);
     }
   }
@@ -247,6 +250,7 @@ export function NewGame({
       {failed && (
         <p className="error" role="alert">
           {failed}
+          <OverflowLink url={overflow} />
         </p>
       )}
     </form>

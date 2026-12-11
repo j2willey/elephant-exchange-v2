@@ -51,9 +51,30 @@ export type ThemeImage = "logo" | "background";
 /** A change to Theme colors: a color sets that part, null hands it back (to the Organization, or the app). */
 /** The server turned a new Game away for now, to keep the parties under way smooth (see the overload guard). */
 export class ServerBusy extends Error {
-  constructor() {
+  /** @param overflowUrl Where the party can be started instead: an overflow server, if this one has one. */
+  constructor(readonly overflowUrl?: string) {
     super("The server is too busy for a new Game right now");
   }
+}
+
+/** The link offered beside BUSY_MESSAGE when there's an overflow server. */
+export const OVERFLOW_LINK = "You can start your party on our overflow server instead →";
+
+/** An http(s) address, or undefined for anything else (so nothing like javascript: is ever followed). */
+export function webAddress(value: unknown): string | undefined {
+  if (typeof value !== "string") return undefined;
+  try {
+    const { protocol } = new URL(value);
+    return protocol === "https:" || protocol === "http:" ? value : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The ServerBusy a 503 answer stands for, with the overflow server it names, if a safe one. */
+async function busyFrom(res: Response): Promise<ServerBusy> {
+  const body = (await res.json().catch(() => null)) as { overflowUrl?: unknown } | null;
+  return new ServerBusy(webAddress(body?.overflowUrl));
 }
 
 /** What a Host is told when their new Game is turned away for now. */
@@ -159,6 +180,8 @@ export interface ApiOptions {
   build?: string;
   /** Loads the page afresh; window.location.reload when left out. */
   reload?: () => void;
+  /** Leaves for another address (a Game another server holds); window.location.replace when left out. */
+  redirect?: (url: string) => void;
 }
 
 /** The build this page is running: the hash in its main script's name (index-<hash>.js), as the server works it out. */
@@ -432,7 +455,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
      */
     async startVisitor(): Promise<void> {
       const res = await postJson("/api/demo/visitor");
-      if (res.status === 503) throw new ServerBusy();
+      if (res.status === 503) throw await busyFrom(res);
       if (!res.ok) throw new Error(`starting the demo failed: ${res.status}`);
       reportVisitorSignals();
     },
@@ -571,7 +594,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
         ...(demo && demoStart ? { demoStart } : {}),
         ...(later ? { later } : {}),
       });
-      if (res.status === 503) throw new ServerBusy();
+      if (res.status === 503) throw await busyFrom(res);
       if (res.status !== 201) throw new Error(`creating a Game failed: ${res.status}`);
       return ((await res.json()) as { id: string }).id;
     },
@@ -586,7 +609,14 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     /** The Game, or undefined if there's no such Game. */
     async game(id: string): Promise<GameView | undefined> {
       const res = await fetchFn(`/api/games/${encodeURIComponent(id)}`);
-      if (res.status === 404) return undefined;
+      if (res.status === 404) {
+        // A Game another server holds (its id's tag names it): go there, and stay loading meanwhile.
+        const body = (await res.json().catch(() => null)) as { redirect?: unknown } | null;
+        const elsewhere = webAddress(body?.redirect);
+        if (!elsewhere) return undefined;
+        (options.redirect ?? ((url: string) => window.location.replace(url)))(elsewhere);
+        return new Promise<never>(() => {});
+      }
       if (!res.ok) throw new Error(`loading the Game failed: ${res.status}`);
       return (await res.json()) as GameView;
     },

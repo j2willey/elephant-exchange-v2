@@ -26,6 +26,10 @@ services:
       ALERT_NTFY_URL: ${ALERT_NTFY_URL:-}
       # The tag at the front of new Games' ids, naming this server: a, b, ... (docs/scale-plan.md, "One server per Game").
       SERVER_TAG: ${SERVER_TAG:-a}
+      # Break-glass scaling, both optional and inert when empty: where a Host turned away as too busy can start their
+      # party instead, and the other servers by tag (b=https://party2.elephantexchange.app), so their Games' links go there.
+      OVERFLOW_URL: ${OVERFLOW_URL:-}
+      PEER_URLS: ${PEER_URLS:-}
       # The overload guard and the Feed signal (set from the load test). The defaults match main.ts's: never leave
       # one blank, since a blank becomes 0 (MAX_SCREENS 0 would turn every new Game away).
       MAX_SCREENS: ${MAX_SCREENS:-6000}

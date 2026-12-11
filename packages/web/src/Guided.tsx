@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import { BUSY_MESSAGE, ServerBusy, type GameView } from "./api.js";
+import { OverflowLink } from "./OverflowLink.js";
 import { useApi } from "./ApiContext.js";
 import { LAPTOP_WIDTH, ScaledFrame, TV_WIDTH } from "./Demo.js";
 import type { Bubble, DemoScript } from "./demo-scripts/format.js";
@@ -45,6 +46,7 @@ function Guided({ script }: { script: DemoScript }) {
   /** The bubble shows once the step's actions have landed (after its pauseMs). */
   const [ready, setReady] = useState(false);
   const [broken, setBroken] = useState<string | null>(null);
+  const [overflow, setOverflow] = useState<string | undefined>(undefined);
   const [drift, setDrift] = useState<string | null>(null);
   /** While a Back, a jump or Restart replays the swap up to a step: how far it's got. */
   const [catchingUp, setCatchingUp] = useState<{ done: number; total: number } | null>(null);
@@ -70,6 +72,7 @@ function Guided({ script }: { script: DemoScript }) {
     } catch (e) {
       setAutoplay(false);
       setBroken(e instanceof ScriptError ? `The tour stopped at ${e.message}` : e instanceof ServerBusy ? BUSY_MESSAGE : "The tour couldn't go on. Press ↺ Restart to try again.");
+      setOverflow(e instanceof ServerBusy ? e.overflowUrl : undefined);
     } finally {
       setCatchingUp(null);
       if (runner.current !== r) return; // the page closed, or its tour started over (React's second mount)
@@ -218,6 +221,7 @@ function Guided({ script }: { script: DemoScript }) {
         {broken && (
           <p className="error" role="alert">
             {broken}
+            <OverflowLink url={overflow} />
           </p>
         )}
         {drift && (
