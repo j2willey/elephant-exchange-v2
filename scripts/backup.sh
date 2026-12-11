@@ -8,9 +8,8 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 keep=14
 
-# The compiled backup.js; an image from before the server was compiled (after a roll back) has only the source.
-file=$(docker compose exec -T -e BACKUP_DIR=/data/backups -e BACKUP_KEEP=$keep app sh -c \
-  'if [ -f packages/server/dist/backup.js ]; then exec node packages/server/dist/backup.js; else exec node --import tsx packages/server/src/backup.ts; fi')
+# The compiled backup.js: the image runs plain Node, with no tsx and no TypeScript source (see the Dockerfile).
+file=$(docker compose exec -T -e BACKUP_DIR=/data/backups -e BACKUP_KEEP=$keep app node packages/server/dist/backup.js)
 mkdir -p backups
 docker compose cp "app:$file" backups/ 2>/dev/null
 
