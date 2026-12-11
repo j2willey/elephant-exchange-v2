@@ -6,7 +6,7 @@ import { Backdrop } from "./Backdrop.js";
 import { ConfirmDelete } from "./ConfirmDelete.js";
 import { LOOKS, type Look } from "./looks.js";
 
-/** The app's own colors, shown in a color picker when a Theme leaves that part unset. Kept in step with styles.css. */
+/** The app's own colors, shown in a color picker when a Theme leaves that part unset. Kept in step with styles/base.css. */
 export const APP_COLORS = { color: "#b3202e", page: "#f6f4f1" };
 
 /**

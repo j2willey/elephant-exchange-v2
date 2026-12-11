@@ -1,0 +1,231 @@
+/* The Guide's keys, the home screen's welcome, the footer, Organizations and the admin's visitors. */
+
+/* A key to press, in the Guide. */
+kbd {
+  padding: 0 0.35em;
+  font: 600 0.85em var(--font);
+  border: 1px solid var(--line);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  background: var(--surface);
+}
+
+/* The home screen's welcome: the medallion beside a holiday hello. */
+.home-welcome {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.home-welcome h2 {
+  margin: 0 0 4px;
+  font-size: 1.6rem;
+}
+
+.home-welcome p {
+  margin: 0;
+}
+
+.home-medallion {
+  flex: none;
+  width: clamp(84px, 22vw, 120px);
+  height: auto;
+  filter: drop-shadow(0 4px 10px rgb(0 0 0 / 25%));
+}
+
+/* The foot of the app's own pages: a way to reach Jim. */
+.site-footer {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 24px;
+  margin: 24px auto 8px;
+  padding: 10px 16px;
+  width: fit-content;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+.contact-form input[type="email"] {
+  max-width: 24rem;
+}
+
+/*
+ * The signed-in home screen: one column, a little wider than the other pages on a laptop. Its heading carries the
+ * app's name and Sign out, in place of the bar the other pages have.
+ */
+.page:has(.home-hero) {
+  max-width: 44rem;
+}
+
+.home-hero {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+}
+
+.home-hero > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.home-title {
+  margin: 0 0 4px;
+  font-size: clamp(1.15rem, 5vw, 1.9rem);
+  color: var(--page-heading);
+}
+
+.home-hero p {
+  margin: 0;
+}
+
+/* On a phone, a smaller medallion leaves room for the name and the hello. */
+@media (max-width: 30rem) {
+  .home-hero {
+    gap: 12px;
+    padding: 14px;
+  }
+
+  .home-hero .home-medallion {
+    width: 56px;
+    align-self: flex-start;
+  }
+}
+
+.home-hero .sign-out {
+  align-self: flex-start;
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+/* Create a New Game and Try a Demo: side by side, the same size. Whichever is opened takes the whole row for its form. */
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.home-actions > * {
+  flex: 1 1 12rem;
+}
+
+.home-actions > form {
+  flex-basis: 100%;
+}
+
+.home-actions > button {
+  padding-block: 14px;
+  font-size: 1.05rem;
+}
+
+.home-guide,
+.home-foot {
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+.home-foot {
+  display: grid;
+  gap: 8px;
+  font-size: 0.95rem;
+}
+
+.home-foot p,
+.home-foot .signed-in-as {
+  margin: 0;
+}
+
+/* Organizations, folded away at the foot of Your Games. */
+.my-orgs {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+}
+
+.my-orgs summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.my-orgs > section {
+  display: grid;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* The visitors table: many columns of small numbers, so the headers wrap onto a few lines and the columns stay
+   narrow enough to fit the page without scrolling (it still scrolls on a phone). Numbers line up on the right. */
+.admin .visitor-table th {
+  white-space: normal;
+  vertical-align: bottom;
+  min-width: 4em;
+  max-width: 6.5em;
+  font-size: 0.85rem;
+  line-height: 1.2;
+}
+.admin .visitor-table th,
+.admin .visitor-table td {
+  padding: 8px 6px;
+}
+.admin .visitor-table th:not(:first-child),
+.admin .visitor-table td:not(:first-child) {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The admin's Stats page: unique visitors a day (Visitors.tsx). One series in the accent color, recessive grid. */
+/* On a phone the chart keeps a readable size and scrolls sideways within the card, as the tables do. */
+.visitor-scroll {
+  overflow-x: auto;
+  margin: 16px 0 12px;
+}
+.visitor-chart {
+  position: relative;
+  min-width: 480px;
+}
+.visitor-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  overflow: visible;
+}
+.visitor-grid line {
+  stroke: var(--line);
+  stroke-width: 1;
+}
+.visitor-grid text,
+.visitor-day {
+  fill: var(--muted);
+  font-size: 11px;
+}
+.visitor-bar {
+  fill: var(--brand);
+  stroke: var(--brand);
+  stroke-width: 0;
+}
+.visitor-bar.active {
+  opacity: 0.8;
+}
+.visitor-value {
+  fill: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+}
+.visitor-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.12);
+  font-size: 0.85rem;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 1;
+}

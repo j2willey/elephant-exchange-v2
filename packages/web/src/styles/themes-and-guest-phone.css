@@ -1,0 +1,228 @@
+/* Theme settings and ready-made looks, the console's links, and a guest's phone with its tab bar. */
+
+/* Theme settings */
+.color-row,
+.image-field {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.color-row input[type="color"] {
+  width: 64px;
+  height: 40px;
+  padding: 2px;
+}
+
+.image-preview {
+  max-width: 100%;
+  max-height: 120px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  object-fit: contain;
+}
+
+/* Ready-made looks: a grid of pictures, two or three across on a phone, more on a laptop. */
+.looks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+button.look {
+  display: grid;
+  width: 100%;
+  min-height: 0;
+  padding: 0;
+  overflow: hidden;
+  text-align: left;
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+}
+
+button.look img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  object-fit: cover;
+}
+
+.look-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px;
+}
+
+.look-swatch {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  border: 1px solid rgb(0 0 0 / 0.25);
+  border-radius: 50%;
+}
+
+.look-swatch + .look-swatch {
+  margin-left: -8px;
+}
+
+.look-swatch:last-of-type {
+  margin-right: 4px;
+}
+
+button.look[aria-pressed="true"] {
+  border-color: var(--brand-text);
+  box-shadow: 0 0 0 2px var(--brand-text);
+}
+
+/* The Game's own links, on the Host's console: in a row that wraps on a phone. */
+.game-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 20px;
+}
+
+.settings-link,
+.back {
+  font-weight: 600;
+}
+
+/* A guest's phone: one panel at a time, and a tab bar always in reach at the bottom. */
+.guest {
+  display: grid;
+  gap: 16px;
+  /* Room for the tab bar, so the last card isn't hidden behind it. */
+  padding-bottom: calc(88px + env(safe-area-inset-bottom));
+}
+
+.guest-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.guest-head h2 {
+  margin: 0;
+  font-size: 1.25rem;
+  color: var(--page-heading);
+}
+
+.guest-head .theme-logo {
+  max-height: 40px;
+}
+
+.tabbar {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  display: grid;
+  grid-auto-columns: 1fr;
+  grid-auto-flow: column;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+.tabbar button {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-height: 60px;
+  padding: 8px 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+  background: transparent;
+  border-radius: 0;
+}
+
+.tabbar button span {
+  font-size: 1.4rem;
+  line-height: 1;
+}
+
+/* The tab you're on: tinted, with the brand's line along its top. */
+.tabbar button[aria-selected="true"] {
+  color: var(--brand-text);
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface));
+  box-shadow: inset 0 3px 0 var(--brand);
+}
+
+/*
+ * It's this Player's turn: a dot on the You tab, from whichever tab they're on. Only a dot, so it never looks like
+ * the tab that's selected (the status bar at the top turns the brand color too).
+ */
+.tabbar button.alert span {
+  position: relative;
+}
+
+.tabbar button.alert span::after {
+  position: absolute;
+  top: -2px;
+  right: -8px;
+  width: 12px;
+  height: 12px;
+  content: "";
+  background: var(--brand);
+  border: 2px solid var(--surface);
+  border-radius: 50%;
+}
+
+.your-turn {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--brand-ink);
+  background: var(--brand);
+}
+
+/* Who's up, pinned to the top of a guest's phone; it turns the brand color when it's their turn. */
+.statusbar {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  display: grid;
+  gap: 2px;
+  margin: 0 -16px;
+  padding: 10px 16px;
+  font-size: 1rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+}
+
+.statusbar p {
+  margin: 0;
+}
+
+/* "(up next)" after On deck: quieter than the names, but on the bar's own color, not the page's muted gray. */
+.statusbar .muted {
+  color: inherit;
+  opacity: 0.8;
+}
+
+.statusbar.mine {
+  color: var(--brand-ink);
+  background: var(--brand);
+}
+
+/* A checkbox with its words beside it (not above, as other labels are). */
+label.check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 400;
+}
+
+label.check input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+}

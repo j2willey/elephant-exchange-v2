@@ -1,0 +1,168 @@
+/* The welcome screen, guest-list marks, the Host's tips (and their handwriting font), demo hints and Mute. */
+
+/* The welcome screen on a Game's link (Welcome.tsx): no tab bar under it, so no room kept for one. */
+.guest.welcome {
+  padding-bottom: 24px;
+}
+
+.welcome-intro {
+  margin: 0;
+}
+
+.when-where {
+  flex-basis: 100%;
+  margin: -4px 0 0;
+  font-weight: 600;
+}
+
+/* Beside a name on the consoles: whether someone on the guest list is in yet (GuestList.tsx). */
+.guest-mark {
+  display: inline-block;
+  padding: 0 8px;
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--muted);
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.guest-mark.joined {
+  color: #1d6b35;
+}
+
+/* Jim's three tips for before the party (HostTips.tsx): the front page, the Host's Guide and a new Game's console. */
+.host-tips {
+  display: grid;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.host-tips li {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.host-tip-icon {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.host-tip-actions {
+  margin-top: 6px;
+}
+
+/* "Remind me" under the three tips (RemindMe.tsx): the party's date and a calendar file. */
+.remind-me {
+  margin: 12px 0 8px;
+}
+.remind-me label {
+  display: block;
+  font-weight: 600;
+  margin-bottom: 4px;
+}
+.remind-me input[type="date"] {
+  width: auto;
+}
+.remind-me .hint {
+  margin: 4px 0 0;
+}
+
+/*
+ * How it works sketch (HowItWorksSketch.tsx): hand-drawn, in Kalam (SIL Open Font License, assets/fonts/Kalam-OFL.txt,
+ * cut down to Latin). Wide layout side by side; on a phone, the stacked one.
+ */
+@font-face {
+  font-family: "EE Sketch";
+  src: url("../assets/fonts/kalam-regular.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "EE Sketch";
+  src: url("../assets/fonts/kalam-bold.woff2") format("woff2");
+  font-weight: 700;
+  font-display: swap;
+}
+.how-sketch {
+  margin: 4px 0 16px;
+  padding: 8px;
+  background: #fffdf7;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  font-family: "EE Sketch", "Comic Sans MS", cursive;
+}
+.how-sketch svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.how-sketch-tall {
+  display: none !important;
+  max-width: 460px;
+  margin: 0 auto;
+}
+@media (max-width: 640px) {
+  .how-sketch-wide {
+    display: none !important;
+  }
+  .how-sketch-tall {
+    display: block !important;
+  }
+}
+
+/* Try a Demo: the guided tour's link, a full-width button like the demo game's below it. */
+.demo-tour .button {
+  display: block;
+  text-align: center;
+}
+
+/* The front page's link to the guided tour, playing by itself. */
+.landing-watch {
+  margin: 0;
+  font-size: 1.05rem;
+}
+.landing-watch a {
+  font-weight: 600;
+}
+
+/* Atop a demo Game the visitor runs: they're the Host, and what to press now. One flowing line, not the card's grid. */
+.demo-hint {
+  display: block;
+  margin: 0 0 12px;
+  padding: 12px 16px;
+  border-left: 4px solid var(--brand);
+  line-height: 1.5;
+}
+.demo-hint-watch {
+  white-space: nowrap;
+}
+.demo-hint-watch a {
+  font-weight: 600;
+}
+
+/* The Mute form's "For how long": its choices in a row. */
+.mute-length {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.mute-length legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+/* A Host's question on a Post (Mute, Delete for good) opens on a row of its own under the buttons. */
+.post > .inline:has(> .mute-form) {
+  flex-wrap: wrap;
+}
+.inline > .mute-form {
+  flex-basis: 100%;
+}

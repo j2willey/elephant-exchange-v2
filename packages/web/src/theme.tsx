@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import type { Theme } from "./api.js";
 
-/** The app's own look, which a Theme's parts replace. Kept in step with :root in styles.css. */
+/** The app's own look, which a Theme's parts replace. Kept in step with :root in styles/base.css. */
 const APP = { color: "#b3202e", page: "#f6f4f1", surface: "#ffffff", ink: "#1d1d1f" };
 
 const channels = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
@@ -34,7 +34,7 @@ export function readableOn(color: string, background: string) {
   return toHex(towards);
 }
 
-/** The CSS variables a Theme sets; parts left unset aren't set, so the app's own (from styles.css) show. */
+/** The CSS variables a Theme sets; parts left unset aren't set, so the app's own (from styles/base.css) show. */
 export function themeVariables(theme: Theme): Record<string, string> {
   const color = theme.color ?? APP.color;
   const page = theme.page ?? APP.page;

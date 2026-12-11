@@ -1,0 +1,181 @@
+/* Posts in the Feed: replies, Reactions and Photos. */
+
+/* A reply's quote of the Post it answers: a small card, left-ruled, a line or two at most. */
+.quote {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin: 0;
+  padding: 6px 10px;
+  font: inherit;
+  font-size: 0.9rem;
+  font-weight: 400;
+  text-align: left;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--line) 35%, transparent);
+  border: 0;
+  border-left: 3px solid var(--line);
+  border-radius: 6px;
+  min-height: 0;
+}
+
+.quote.removed {
+  font-style: italic;
+}
+
+.quote-text {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.quote-photo {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 4px;
+}
+
+.post:focus {
+  outline: 2px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.post-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.reply-form {
+  padding: 8px 0 0 12px;
+  border-left: 3px solid var(--line);
+}
+
+/* A Post's Reactions: small rounded chips, the viewer's own in the brand colour; the picker opens beside them. */
+.reactions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.reaction {
+  padding: 2px 10px;
+  font-size: 0.9rem;
+  font-weight: 400;
+  color: inherit;
+  background: transparent;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  min-height: 32px;
+}
+
+.reaction.mine {
+  border-color: var(--brand);
+  background: color-mix(in srgb, var(--brand) 18%, transparent);
+}
+
+.reaction.add {
+  color: var(--muted);
+}
+
+.reaction-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  flex-basis: 100%;
+}
+
+.reaction-picker button {
+  font-size: 1.5rem;
+  padding: 4px 8px;
+  min-height: 44px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: 999px;
+}
+
+/* An icon of our own (the leg lamp), lined up with the emoji around it. */
+.glyph {
+  vertical-align: -0.2em;
+}
+
+.reaction-picker button[aria-pressed="true"] {
+  border-color: var(--brand);
+}
+
+/* A Post's Photo fills the Feed's width; width/height attributes keep its shape while it loads. */
+.post-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 70vh;
+  object-fit: contain;
+  background: var(--line);
+  border-radius: var(--radius);
+}
+
+/* Under a Gift, just a thumbnail. */
+.gift-photo {
+  display: block;
+  width: 96px;
+  height: auto;
+  margin-top: 4px;
+  border-radius: 8px;
+}
+
+/* The file input is hidden; its label is the big, tappable button. */
+.photo-pick {
+  justify-self: start;
+  padding: 10px 16px;
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.photo-pick:has(+ input:focus-visible) {
+  outline: 3px solid var(--brand);
+  outline-offset: 2px;
+}
+
+.photo-to-post {
+  display: grid;
+  gap: 4px;
+  justify-items: start;
+}
+
+.photo-to-post img {
+  max-width: 160px;
+  max-height: 160px;
+  border-radius: 8px;
+}
+
+.badge {
+  margin-left: 8px;
+  padding: 2px 8px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--brand-ink);
+  background: var(--brand);
+  border-radius: 999px;
+}
+
+/*
+ * The watch screen (the scoreboard), laid out as v1's: read from across a room, so everything is larger. On a wide
+ * screen it fills the window exactly: a banner, then who's up and the Gift board on the left, and the Posts and the
+ * join code down the right, so the code never scrolls out of sight. The board scrolls itself (WatchScreen.tsx).
+ */
+.page:has(.screen) {
+  max-width: none;
+  padding: 16px 24px;
+}
+
+.page:has(.screen) > .top-bar {
+  display: none;
+}
