@@ -14,6 +14,33 @@ function screenWidth(wide: boolean) {
 }
 afterEach(() => vi.unstubAllGlobals());
 
+/** A Self sign-up Game made for later: Ann, Bob and Cat signed up ahead from the link; only Ann has checked in. */
+async function laterSwap() {
+  const server = await startServer({ draw: drawInOrder });
+  const host = await server.signedIn("host@example.com");
+  const id = await host.createGame({ name: "Holiday lunch", later: true, options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3, rosterMode: "self" } });
+  const [ann, bob, cat] = await Promise.all(["ann", "bob", "cat"].map((n) => server.signedIn(`${n}@example.com`)));
+  await ann!.join(id, "Ann");
+  await bob!.join(id, "Bob");
+  await cat!.join(id, "Cat");
+  await host.openCheckIn(id);
+  await ann!.checkIn(id, true);
+  return { ...server, host, ann: ann!, bob: bob!, cat: cat!, id };
+}
+
+/** A Game made for right now: Ann signed up on her phone; Bob and Cat are on the Host's guest list and haven't confirmed. */
+async function rightNowGuestList() {
+  const server = await startServer({ draw: drawInOrder });
+  const host = await server.signedIn("host@example.com");
+  const id = await host.createGame({ name: "Office swap", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3, rosterMode: "self" } });
+  const ann = await server.signedIn("ann@example.com");
+  await ann.join(id, "Ann");
+  await host.addGuest(id, "Bob", "bob@example.com");
+  await host.addGuest(id, "Cat", "cat@example.com");
+  const bob = await server.signedIn("bob@example.com");
+  return { ...server, host, ann, bob, id };
+}
+
 async function hosting(maxSteals = 1, players = ["Ann", "Bob", "Cat"]) {
   const server = await startServer({ draw: drawInOrder });
   const host = await server.signedIn("host@example.com");
@@ -72,6 +99,28 @@ for (const [console, wide] of [
 
       await pacingSays("Turn 1 of 3 · 0 picks · 0 min");
       expect(pacing()).not.toHaveTextContent(/frozen/i);
+    });
+
+    it("counts only the Players who checked in, in a Game made for later, and adds a late check-in", async () => {
+      const { host, bob, id } = await laterSwap();
+      expect((await host.game(id))!.checkIn.waiting).toHaveLength(2);
+      await host.command(id, { type: "StartGame" });
+      openApp(host, `/games/${id}`);
+      await pacingSays("Turn 1 of 1 · 0 picks · 0 frozen · 0 min");
+
+      await bob.checkIn(id, true);
+      await pacingSays("Turn 1 of 2 · 0 picks");
+    });
+
+    it("counts only the guest-list Players who confirmed, in a Game made for right now", async () => {
+      const { host, bob, id } = await rightNowGuestList();
+      expect((await host.game(id))!.checkIn.waiting).toHaveLength(2);
+      await host.command(id, { type: "StartGame" });
+      openApp(host, `/games/${id}`);
+      await pacingSays("Turn 1 of 1 · 0 picks · 0 frozen · 0 min");
+
+      await bob.checkIn(id, true);
+      await pacingSays("Turn 1 of 2 · 0 picks");
     });
 
     it("says Final Round in place of the Turn, and goes once the Game is over", async () => {
