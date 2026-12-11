@@ -7,7 +7,7 @@ import { Link, useLocation, useNavigate } from "react-router";
 import medallion from "./assets/medallion.webp";
 import { Backdrop } from "./Backdrop.js";
 import party from "./assets/landing-party.webp";
-import { hasHosted, HOST_SIGN_IN, TipList } from "./HostTips.js";
+import { HOST_SIGN_IN, TipList } from "./HostTips.js";
 import { RemindMe } from "./RemindMe.js";
 import { HowItWorksSketch } from "./HowItWorksSketch.js";
 
@@ -72,44 +72,22 @@ export function Landing() {
           so people decide from their seats and turns move faster. Guests are welcome to follow along and post photos on
           phones, which are optional.
         </p>
-        {hasHosted() ? (
-          // Back again, having hosted from this browser: hosting first, as on a signed-in Host's home.
-          <>
-            <div className="landing-ctas">
-              <Link to="/login" className="button">
-                Create a New Game
-              </Link>
-              <Link to="/try" className="button secondary-button">
-                <span aria-hidden="true">▶ </span>Try a Demo
-              </Link>
-            </div>
-            <p className="landing-watch">
-              <Link to={TOUR}>
-                <span aria-hidden="true">▶ </span>Watch a swap play out
-              </Link>{" "}
-              <span className="muted">(about five minutes, pause any time)</span>
-            </p>
-          </>
-        ) : (
-          // New here: watch a swap first, then press the buttons yourself, and only then host.
-          <>
-            <div className="landing-ctas">
-              <Link to={TOUR} className="button">
-                <span aria-hidden="true">▶ </span>Watch a swap play out
-              </Link>
-              <Link to="/try" className="button secondary-button">
-                Try a Demo
-              </Link>
-            </div>
-            <p className="landing-watch muted">
-              The swap plays by itself, about five minutes; pause any time. Then run a practice one yourself.
-            </p>
-            <p className="landing-ready">
-              Ready to host? <Link to={HOST_SIGN_IN}>Create a New Game</Link>, ideally a few days before the party so
-              guests can sign up ahead.
-            </p>
-          </>
-        )}
+        {/* Hosting is the main action, on a button; the demo beside it; watching a swap a link just under them. */}
+        <div className="landing-ctas">
+          <Link to={HOST_SIGN_IN} className="button">
+            Create a New Game
+          </Link>
+          <Link to="/try" className="button secondary-button">
+            Try a Demo
+          </Link>
+        </div>
+        <p className="landing-watch">
+          <Link to={TOUR}>
+            <span aria-hidden="true">▶ </span>Watch a swap play out
+          </Link>{" "}
+          <span className="muted">(about five minutes, pause any time)</span>
+        </p>
+        <p className="landing-ready muted">Best created a few days before the party, so guests can sign up ahead.</p>
         <p className="landing-party-link">
           <strong>Invited to a swap?</strong> Bring one wrapped gift; there's nothing else to do.{" "}
           <a href="#invited">More for guests</a> · <Link to="/join">Have your game's link?</Link>

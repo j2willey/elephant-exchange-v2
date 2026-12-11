@@ -19,7 +19,7 @@ describe("The landing page", () => {
     expect(within(hero).getByRole("link", { name: /have your game's link/i })).toHaveAttribute("href", "/join");
     expect(hero).toHaveTextContent(/invited to a swap\? bring one wrapped gift; there's nothing else to do/i);
     // When to host, said where the decision is made: a few days ahead, not the morning of.
-    expect(hero).toHaveTextContent(/create a new game, ideally a few days before the party/i);
+    expect(hero).toHaveTextContent(/best created a few days before the party, so guests can sign up ahead/i);
     expect(screen.getByRole("region", { name: /how it works/i })).toHaveTextContent(/create a game a few days ahead/i);
     expect(within(hero).getByRole("link", { name: /more for guests/i })).toHaveAttribute("href", "#invited");
 
@@ -104,52 +104,51 @@ describe("The landing page", () => {
     expect(screen.getByRole("link", { name: /about elephant exchange/i })).toHaveAttribute("href", "/about");
   });
 
-  it("leads a new visitor with watching a swap, then trying the demo, with hosting a quieter link after", async () => {
+  it("leads with Create a New Game on a button, Try a Demo beside it, and watching a swap a link under them", async () => {
     const { origin } = await startServer();
     openApp(browser(origin));
     const hero = await screen.findByRole("region", { name: /what it is/i });
-    const buttons = within(hero).getAllByRole("link", { name: /watch a swap|demo|new game/i });
-    expect(buttons.map((b) => [b.textContent, b.classList.contains("button"), b.classList.contains("secondary-button")])).toEqual([
-      ["▶ Watch a swap play out", true, false],
+    const ways = within(hero).getAllByRole("link", { name: /watch a swap|demo|new game/i });
+    expect(ways.map((b) => [b.textContent, b.classList.contains("button"), b.classList.contains("secondary-button")])).toEqual([
+      ["Create a New Game", true, false],
       ["Try a Demo", true, true],
-      ["Create a New Game", false, false],
+      ["▶ Watch a swap play out", false, false],
     ]);
-    expect(buttons[0]).toHaveAttribute("href", "/guided/happy-path?autoplay");
-    expect(within(hero).getByText(/ready to host\?/i)).toBeInTheDocument();
+    expect(ways[0]).toHaveAttribute("href", "/login?host");
+    expect(ways[2]).toHaveAttribute("href", "/guided/happy-path?autoplay");
+    expect(hero).toHaveTextContent(/about five minutes, pause any time/i);
   });
 
-  it("leads with Create a New Game for someone who has hosted from this browser, as on a signed-in Host's home", async () => {
-    const { origin, signedIn } = await startServer();
-    const host = await signedIn("host@example.com");
-    openApp(host);
+  it("leads a signed-in Host's home with Create a New Game, Try a Demo beside it", async () => {
+    const { signedIn } = await startServer();
+    openApp(await signedIn("host@example.com"));
     await screen.findByRole("button", { name: /^create a new game$/i });
     const home = screen.getAllByRole("button", { name: /^(create a new game|try a demo)$/i });
     expect(home.map((b) => [b.textContent, b.classList.contains("secondary")])).toEqual([
       ["▶ Create a New Game", false],
       ["Try a Demo", true],
     ]);
-    cleanup();
-
-    // Signed out again, on the same browser.
-    openApp(browser(origin));
-    const hero = await screen.findByRole("region", { name: /what it is/i });
-    const back = within(hero).getAllByRole("link", { name: /new game|demo/i });
-    expect(back.map((b) => [b.textContent, b.classList.contains("secondary-button")])).toEqual([
-      ["Create a New Game", false],
-      ["▶ Try a Demo", true],
-    ]);
-    expect(back[0]).toHaveAttribute("href", "/login");
-    expect(within(hero).getByRole("link", { name: /watch a swap play out/i })).toBeInTheDocument();
   });
 
-  it("shows the three things before the party to someone signing in to host, not to someone just signing in", async () => {
+  it("has Sign in on a button in the top bar for someone signed out", async () => {
+    const { origin } = await startServer();
+    openApp(browser(origin));
+    await screen.findByRole("region", { name: /what it is/i });
+    const signIn = screen.getByRole("link", { name: /^sign in$/i });
+    expect(signIn).toHaveAttribute("href", "/login");
+    expect(signIn).toHaveClass("button", "secondary-button");
+  });
+
+  it("shows the three things before the party, in short, beside the form for someone signing in to host, not to someone just signing in", async () => {
     const { origin } = await startServer();
     openApp(browser(origin), "/login?host");
-    await screen.findByRole("heading", { name: /sign in to host a game/i });
+    await screen.findByRole("heading", { name: /sign in to create a game/i });
+    expect(screen.getByText(/step 1 of 2/i)).toBeInTheDocument();
     const tips = screen.getByRole("region", { name: /before the party/i });
-    for (const thing of [/set up the game ahead of time/i, /send the link/i, /bring 2 to 5 extra gifts/i]) expect(within(tips).getByText(thing)).toBeInTheDocument();
-    expect(tips).toHaveTextContent(/3 or 4 steals.*1 or 2/i);
-    expect(tips).toHaveTextContent(/open check-in as people arrive/i);
+    for (const thing of [/set up the game ahead of time/i, /send the link/i, /optional, but recommended: bring 2 to 5 extra gifts/i]) expect(within(tips).getByText(thing)).toBeInTheDocument();
+    expect(tips).toHaveTextContent(/nobody goes home stuck with the one gift nobody wanted.*good memory of the swap/i);
+    expect(within(tips).getByRole("group", { name: /remind me/i })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: /read the host's guide/i })).toHaveAttribute("href", "/guide");
     cleanup();
 
     openApp(browser(origin), "/login");
@@ -162,7 +161,7 @@ describe("The landing page", () => {
     openApp(browser(origin));
     await userEvent.setup().click(await screen.findByRole("link", { name: /^create a new game$/i }));
 
-    expect(await screen.findByRole("heading", { name: /sign in to host a game/i })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: /sign in to create a game/i })).toBeInTheDocument();
     expect(screen.getByLabelText(/email address/i)).toBeInTheDocument();
   });
 
