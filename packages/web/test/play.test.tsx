@@ -110,6 +110,26 @@ describe("Running the Game from the Host's phone", () => {
     expect(screen.getByText(/on deck/i)).toHaveTextContent(/on deck:\s*cat/i);
   });
 
+  it("asks before a Skip that would close Undo, and Cancel keeps the Pick undoable", async () => {
+    const user = await startedGame();
+    await openGift(user, "Ann", "Socks");
+    const undo = () => screen.getByRole("button", { name: /^undo/i });
+    await waitFor(() => expect(undo()).toBeEnabled());
+
+    await user.click(within(await turnOf("Bob")).getByRole("button", { name: /skip bob/i }));
+    const ask = screen.getByRole("group", { name: /skip bob\?/i });
+    expect(ask).toHaveTextContent("Skip Bob? (They'll be drawn again later; this closes Undo.)");
+
+    await user.click(within(ask).getByRole("button", { name: /cancel/i }));
+    expect(screen.queryByRole("group", { name: /skip bob\?/i })).not.toBeInTheDocument();
+    await upNowIs("Bob");
+    expect(undo()).toBeEnabled();
+
+    await user.click(within(await turnOf("Bob")).getByRole("button", { name: /skip bob/i }));
+    await user.click(within(screen.getByRole("group", { name: /skip bob\?/i })).getByRole("button", { name: /^skip$/i }));
+    await upNowIs("Cat");
+  });
+
   it("gives each active Player their own turn when several play at once", async () => {
     const user = await startedGame({ activeSlots: 2, maxSteals: 3 }, ["Ann", "Bob", "Cat", "Dan"]);
 

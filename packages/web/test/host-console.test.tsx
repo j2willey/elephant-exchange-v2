@@ -190,3 +190,43 @@ describe("Picking the Gift to steal on the Host's phone", () => {
     expect(within(turn).queryByRole("searchbox")).not.toBeInTheDocument();
   });
 });
+
+describe("Call next on the Host's phone", () => {
+  /** Ann is up and Bob on deck; Cat and Dot wait to be drawn. */
+  async function playing() {
+    const game = await hosting();
+    const { host, id } = game;
+    for (const name of ["Ann", "Bob", "Cat", "Dot"]) await host.command(id, { type: "AddPlayer", playerId: name.toLowerCase(), name });
+    await host.command(id, { type: "StartGame" });
+    return game;
+  }
+  const players = () => screen.findByRole("list", { name: /^players$/i });
+
+  it("asks before calling someone next, and Cancel leaves the draw alone", async () => {
+    const { host, id, user } = await playing();
+    openApp(host, `/games/${id}`);
+
+    await user.click(within(await players()).getByRole("button", { name: "Call Dot next" }));
+    const ask = screen.getByRole("group", { name: /call dot up next/i });
+    expect(ask).toHaveTextContent("Call Dot up next?");
+    expect(ask).not.toHaveTextContent(/closes undo/i);
+
+    await user.click(within(ask).getByRole("button", { name: /cancel/i }));
+    expect(screen.queryByRole("group", { name: /call dot up next/i })).not.toBeInTheDocument();
+    expect((await host.game(id))!.onDeck).toEqual(["bob"]);
+
+    await user.click(within(await players()).getByRole("button", { name: "Call Dot next" }));
+    await user.click(within(screen.getByRole("group", { name: /call dot up next/i })).getByRole("button", { name: /yes, call next/i }));
+    await waitFor(async () => expect((await host.game(id))!.onDeck[0]).toBe("dot"));
+  });
+
+  it("says it closes Undo when there's a Pick to undo", async () => {
+    const { host, id, user } = await playing();
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "socks", name: "Socks" });
+    openApp(host, `/games/${id}`);
+
+    await user.click(within(await players()).getByRole("button", { name: "Call Dot next" }));
+
+    expect(screen.getByRole("group", { name: /call dot up next/i })).toHaveTextContent("Call Dot up next? (closes Undo)");
+  });
+});

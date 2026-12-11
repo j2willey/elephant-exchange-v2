@@ -3,7 +3,7 @@
  * well before the start; everyone who signed up ahead confirms on their phone that they brought their gift. Only
  * those checked in are called, so nobody who forgot theirs takes a Gift from someone else.
  */
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import type { Command } from "@elephant/rules";
 import type { CommandResult, GameView, LeftPlayer, SharedGame, Viewer } from "./api.js";
 import { useApi } from "./ApiContext.js";
@@ -260,5 +260,100 @@ export function CallNextHint() {
       Each next Player is drawn at random from those not called yet. Someone who has to leave early? Call next puts
       them up next, ahead of the draw.
     </p>
+  );
+}
+
+/**
+ * Call next, on the Host's phone and laptop: a stray tap beside a name would push the wrong person to the front of On
+ * deck, so it asks first, inline, and says when it closes Undo (it clears the Pick that could be undone).
+ */
+export function CallNextButton({
+  game,
+  playerId,
+  name,
+  send,
+  title,
+}: {
+  game: GameView;
+  playerId: string;
+  name: string;
+  send: (command: Command) => unknown;
+  title?: string;
+}) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <button className="link" aria-label={`Call ${name} next`} title={title} onClick={() => setAsking(true)}>
+        Call next
+      </button>
+    );
+  }
+  const line = `Call ${name} up next?${game.lastPick !== null ? " (closes Undo)" : ""}`;
+  return (
+    <span role="group" aria-label={line} className="confirm-inline">
+      <span>{line}</span>
+      <button
+        className="secondary"
+        onClick={() => {
+          setAsking(false);
+          void send({ type: "CallNext", playerId });
+        }}
+      >
+        Yes, call next
+      </button>
+      <button className="link" onClick={() => setAsking(false)}>
+        Cancel
+      </button>
+    </span>
+  );
+}
+
+/**
+ * Skip, on the Host's phone and laptop: one tap while there's nothing to undo. With a Pick that could still be undone,
+ * it asks first, inline, since a Skip closes Undo: a Host never loses the Undo of a mistaken Pick to a quick Skip.
+ */
+export function SkipButton({
+  game,
+  playerId,
+  name,
+  send,
+  className,
+  title,
+  children,
+}: {
+  game: GameView;
+  playerId: string;
+  name: string;
+  send: (command: Command) => unknown;
+  className: string;
+  title?: string;
+  children: ReactNode;
+}) {
+  const [asking, setAsking] = useState(false);
+  const skip = () => void send({ type: "Skip", playerId });
+  if (!asking) {
+    return (
+      <button className={className} aria-label={`Skip ${name}`} title={title} onClick={() => (game.lastPick === null ? skip() : setAsking(true))}>
+        {children}
+      </button>
+    );
+  }
+  const line = `Skip ${name}? (They'll be drawn again later; this closes Undo.)`;
+  return (
+    <span role="group" aria-label={line} className="confirm-inline">
+      <span>{line}</span>
+      <button
+        className="secondary"
+        onClick={() => {
+          setAsking(false);
+          skip();
+        }}
+      >
+        Skip
+      </button>
+      <button className="link" onClick={() => setAsking(false)}>
+        Cancel
+      </button>
+    </span>
   );
 }

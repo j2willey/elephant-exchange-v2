@@ -1,5 +1,5 @@
 import { Watching } from "./Watching.js";
-import { CallNextHint, canCallNext, CheckInList, StartControls } from "./CheckIn.js";
+import { CallNextButton, CallNextHint, canCallNext, CheckInList, SkipButton, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { RenameButton } from "./Rename.js";
 import { GiftMedia } from "./GiftPosts.js";
@@ -426,9 +426,9 @@ function ParticipantRow({
                 😈 <span className="lc-act-text">Steal</span>
               </button>
               {!final && (
-                <button className="lc-act" aria-label={`Skip ${player.name}`} title="Skip" onClick={() => void send({ type: "Skip", playerId: player.id })}>
+                <SkipButton game={game} playerId={player.id} name={player.name} send={send} className="lc-act" title="Skip">
                   ⤵ <span className="lc-act-text">Skip</span>
-                </button>
+                </SkipButton>
               )}
               {game.clock.turnSeconds > 0 && (
                 <button className="lc-act" aria-label={`Reset ${player.name}'s timer`} title="Reset timer" onClick={() => void resetTimer()}>
@@ -447,9 +447,7 @@ function ParticipantRow({
             </button>
           )}
           {canCallNext(game, player.id) && (
-            <button className="link" aria-label={`Call ${player.name} next`} title="Has to leave early? Up next, ahead of the random draw" onClick={() => void send({ type: "CallNext", playerId: player.id })}>
-              Call next
-            </button>
+            <CallNextButton game={game} playerId={player.id} name={player.name} send={send} title="Has to leave early? Up next, ahead of the random draw" />
           )}
         </span>
       )}
