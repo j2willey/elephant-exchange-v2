@@ -4,6 +4,7 @@ import type { GameView } from "./api.js";
 import { useApi } from "./ApiContext.js";
 import { Glyph, useFeed } from "./Feed.js";
 import { Highlights, highlightsOf, type Highlight } from "./Highlights.js";
+import { journeyLine } from "./GiftJourney.js";
 import { ThemeLogo, useTheme } from "./theme.js";
 import { useLiveGame } from "./useLiveGame.js";
 
@@ -71,13 +72,21 @@ export function HighlightsPage() {
       <header className="card highlights-page-head">
         <ThemeLogo theme={game.theme} />
         <h2>{game.name}</h2>
+        {game.tagline && <p className="game-tagline">{game.tagline}</p>}
         <p className="muted">The night's highlights</p>
-        {all.length > 0 && (
+        {(all.length > 0 || game.gifts.length > 0) && (
           <div className="actions">
-            <button type="button" onClick={() => setPlaying(true)}>
-              ▶ Play the slideshow
+            {all.length > 0 && (
+              <>
+                <button type="button" onClick={() => setPlaying(true)}>
+                  ▶ Play the slideshow
+                </button>
+                <ShareHighlights game={game} />
+              </>
+            )}
+            <button type="button" className="secondary" onClick={() => window.print()}>
+              🖨️ Print / Save PDF
             </button>
-            <ShareHighlights game={game} />
           </div>
         )}
       </header>
@@ -96,6 +105,8 @@ export function HighlightsPage() {
           </ul>
         </section>
       )}
+
+      {game.gifts.length > 0 && <WhoWentHome game={game} />}
 
       {photos.length > 0 && (
         <section className="card" aria-label="Photos">
@@ -172,6 +183,43 @@ export function HighlightsPage() {
         </div>
       )}
     </div>
+  );
+}
+
+/**
+ * The keepsake's final results: every Gift opened, who went home with it, how many times it was stolen, and its
+ * journey if it changed hands. A table, so it reads down the page on a phone and prints cleanly.
+ */
+function WhoWentHome({ game }: { game: GameView }) {
+  const nameOf = (id: string | null) => (id === null ? "On the table" : (game.players.find((p) => p.id === id)?.name ?? "?"));
+  return (
+    <section className="card hp-results" aria-label="Who went home with what">
+      <h3>🎁 Who went home with what</h3>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Gift</th>
+            <th scope="col">Went home with</th>
+            <th scope="col">Steals</th>
+          </tr>
+        </thead>
+        <tbody>
+          {game.gifts.map((g) => (
+            <tr key={g.id}>
+              <td>
+                <strong>{g.name}</strong>
+                {(g.history ?? []).length > 1 && <span className="hp-results-journey">{journeyLine(game, g)}</span>}
+              </td>
+              <td>{nameOf(g.holderId)}</td>
+              <td>
+                {g.steals} {g.steals === 1 ? "steal" : "steals"}
+                {g.frozen && " ❄️"}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
   );
 }
 

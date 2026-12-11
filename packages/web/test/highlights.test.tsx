@@ -299,3 +299,32 @@ describe("The night's superlatives", () => {
     expect(facts).not.toHaveTextContent(/most wanted|longest steal chain|party photographer|crowd favorite/i);
   });
 });
+
+describe("The memory book on the highlights page", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("lists who went home with what: every Gift, its holder, its Steals and its journey", async () => {
+    const { id, origin } = await partyOver();
+    openApp(browser(origin), `/games/${id}/highlights`);
+
+    const results = await screen.findByRole("region", { name: /who went home with what/i });
+    expect(within(results).getByRole("heading", { name: /🎁 who went home with what/i })).toBeInTheDocument();
+    const fish = within(results).getByRole("row", { name: /singing fish/i });
+    expect(fish).toHaveTextContent(/singing fish/i);
+    expect(fish).toHaveTextContent("Bob");
+    expect(fish).toHaveTextContent(/1 steal\b/);
+    expect(fish).toHaveTextContent("Opened by Ann → Stolen by Bob");
+  });
+
+  it("prints, or saves as a PDF, from a button beside the slideshow and share", async () => {
+    const { id, origin } = await partyOver();
+    const print = vi.fn();
+    vi.spyOn(window, "print").mockImplementation(print);
+    const user = userEvent.setup();
+    openApp(browser(origin), `/games/${id}/highlights`);
+
+    await user.click(await screen.findByRole("button", { name: /🖨️ print \/ save pdf/i }));
+
+    expect(print).toHaveBeenCalledOnce();
+  });
+});
