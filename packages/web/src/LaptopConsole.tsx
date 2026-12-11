@@ -1,4 +1,4 @@
-import { Watching } from "./Watching.js";
+import { Headcount, Watching } from "./Watching.js";
 import { CallNextButton, CallNextHint, canCallNext, CheckInList, SkipButton, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { RenameButton } from "./Rename.js";
@@ -49,6 +49,7 @@ export function LaptopConsole({
   guestOf,
   guestList,
   watchers,
+  waitingRoom,
 }: {
   game: GameView;
   /** Whether a Player is the Host or a Co-host, marked beside their name. */
@@ -59,6 +60,8 @@ export function LaptopConsole({
   guestList: GuestListEntry[];
   /** Who's watching (signed in, not playing), shown under the Participants. */
   watchers: Watcher[];
+  /** How many are in the waiting room, asking to play. */
+  waitingRoom: number;
   send: (command: Command) => Promise<void>;
   /** In a Game made for later: opens check-in, before the start. */
   openCheckIn: () => Promise<void>;
@@ -256,6 +259,7 @@ export function LaptopConsole({
                 <UndoButton game={game} label="↩ Undo last pick" onUndo={() => void send({ type: "Undo" })} />
               )}
             </div>
+            <Headcount game={game} waiting={waitingRoom} watchers={watchers.length} />
             <Pacing game={game} />
             {game.phase === "finalRound" && (
               <p className="lc-note">
@@ -267,7 +271,7 @@ export function LaptopConsole({
             <CheckInList game={game} send={send} />
             {game.phase === "setup" && (
               <>
-                <StartControls game={game} send={send} openCheckIn={openCheckIn} />
+                <StartControls game={game} send={send} openCheckIn={openCheckIn} waitingRoom={waitingRoom} />
                 <p className="playbook-nudge">
                   📖 Before the party: the <Link to="/guide">Host's Guide</Link> explains how it all works.
                 </p>

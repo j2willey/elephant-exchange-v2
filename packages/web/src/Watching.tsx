@@ -66,3 +66,19 @@ export function Watching({ game, watchers }: { game: GameView; watchers: Watcher
     </details>
   );
 }
+
+/**
+ * For the Host and Co-hosts: the numbers that matter while people arrive. How many are Players, how many wait in the
+ * waiting room (a Game where the Host lets the Players in), and how many are watching.
+ */
+export function Headcount({ game, waiting, watchers }: { game: GameView; waiting: number; watchers: number }) {
+  if (game.role === null || game.phase === "ended") return null;
+  const players = game.players.length;
+  return (
+    <p className="headcount" aria-label="Headcount">
+      <span>🎁 {players} playing</span>
+      {game.rosterMode !== "self" && <span>⏳ {waiting} in the waiting room</span>}
+      <span>👓 {watchers} watching</span>
+    </p>
+  );
+}

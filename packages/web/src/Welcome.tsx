@@ -9,7 +9,7 @@
  */
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
-import type { GameView, SharedGame, Viewer } from "./api.js";
+import type { AskingToPlay, GameView, SharedGame, Viewer } from "./api.js";
 import { useApi } from "./ApiContext.js";
 import { ThemeLogo } from "./theme.js";
 
@@ -198,7 +198,7 @@ function giftWords(game: GameView): { box: string; hint: string } {
   const started = game.phase !== "setup";
   const ahead = game.later && !game.checkIn.open && !started;
   if (game.rosterMode !== "self")
-    return { box: "Yes, I brought a wrapped gift for the swap", hint: "The Host adds you as a Player with a tap. Meanwhile you can chat and post photos." };
+    return { box: "Yes, I brought a wrapped gift for the swap", hint: "You'll wait in the waiting room until the Host lets you in as a Player. Meanwhile you can chat and post photos." };
   if (ahead)
     return {
       box: "Yes, I'm bringing a wrapped gift for the swap",
@@ -432,7 +432,8 @@ export function AskToPlay({ game, accept }: { game: GameView; accept: Accept }) 
       {game.asking ? (
         <>
           <p>
-            <strong>You've asked to play.</strong> The Host will add you as a Player; this page updates by itself.
+            <strong>You're in the waiting room.</strong> You've asked to play, and the Host will let you in as a Player
+            soon. This page updates by itself. Meanwhile you can chat and post photos.
           </p>
           <button type="button" className="link" disabled={busy} onClick={() => void change(false)}>
             Take it back
@@ -440,7 +441,7 @@ export function AskToPlay({ game, accept }: { game: GameView; accept: Accept }) 
         </>
       ) : (
         <>
-          <p>You're following along as a guest. The Host adds the Players for this Game.</p>
+          <p>You're following along as a guest. The Host lets the Players in for this Game.</p>
           {name && (
             <>
               <GiftPromise game={game} checked={gift} onChange={setGift} />
@@ -455,30 +456,56 @@ export function AskToPlay({ game, accept }: { game: GameView; accept: Accept }) 
   );
 }
 
-/** For the Host and Co-hosts: who's asking to be added as a Player, each added with a tap, or not. */
-export function AskingToPlayPanel({ game, changes }: { game: GameView; changes: number }) {
+/** For the Host and Co-hosts: who's in the waiting room (asking to be added as a Player), kept current. */
+export function useAskingToPlay(game: GameView | null | "loading", changes: number): { asking: AskingToPlay[]; reload: () => void } {
   const api = useApi();
-  const [asking, setAsking] = useState<{ key: string; name: string }[]>([]);
+  const [asking, setAsking] = useState<AskingToPlay[]>([]);
   const [answered, setAnswered] = useState(0);
+  const ready = game !== null && game !== "loading";
+  const id = ready ? game.id : "";
+  const runs = ready && game.role !== null && game.rosterMode !== "self";
 
   useEffect(() => {
-    if (game.role === null || game.rosterMode === "self") return setAsking([]);
+    if (!runs) return setAsking([]);
     let current = true;
-    api.askingToPlay(game.id).then(
+    api.askingToPlay(id).then(
       (list) => current && setAsking(list),
       () => {}, // keep what we had
     );
     return () => {
       current = false;
     };
-  }, [api, game.id, game.role, game.rosterMode, changes, answered]);
+  }, [api, id, runs, changes, answered]);
 
+  return { asking, reload: () => setAnswered((n) => n + 1) };
+}
+
+/**
+ * For the Host and Co-hosts: the waiting room. Guests who say they brought a gift wait here until the Host or a
+ * Co-host lets them in, each with a tap or everyone at once, or says they're not playing.
+ */
+export function AskingToPlayPanel({ game, asking, reload }: { game: GameView; asking: AskingToPlay[]; reload: () => void }) {
+  const api = useApi();
+  const [busy, setBusy] = useState(false);
   if (asking.length === 0) return null;
-  const answer = (key: string, add: boolean) => void api.answerAsk(game.id, key, add).then(() => setAnswered((n) => n + 1));
+  const answer = (key: string, add: boolean) => void api.answerAsk(game.id, key, add).then(reload);
+  const everyone = async () => {
+    setBusy(true);
+    await api.letEveryoneIn(game.id);
+    setBusy(false);
+    reload();
+  };
   return (
-    <section className="card names-waiting" aria-label="Asking to play">
-      <h2>Asking to play</h2>
-      <p className="muted hint">They say they brought a gift.</p>
+    <section className="card names-waiting" aria-label="Waiting room">
+      <div className="waiting-head">
+        <h2>Waiting room ({asking.length})</h2>
+        {asking.length > 1 && (
+          <button type="button" disabled={busy} onClick={() => void everyone()}>
+            Let everyone in
+          </button>
+        )}
+      </div>
+      <p className="muted hint">They say they brought a gift. Not sure about someone? Ask them before you let them in.</p>
       <ul className="people">
         {asking.map((a) => (
           <li key={a.key} aria-label={a.name}>
@@ -486,10 +513,10 @@ export function AskingToPlayPanel({ game, changes }: { game: GameView; changes: 
               <strong>{a.name}</strong>
             </span>
             <span className="inline">
-              <button type="button" onClick={() => answer(a.key, true)}>
-                Add as Player
+              <button type="button" disabled={busy} onClick={() => answer(a.key, true)}>
+                Let in
               </button>
-              <button type="button" className="secondary" onClick={() => answer(a.key, false)}>
+              <button type="button" className="secondary" disabled={busy} onClick={() => answer(a.key, false)}>
                 Not playing
               </button>
             </span>

@@ -670,3 +670,27 @@ button.info {
   margin-top: -4px;
   font-size: 0.9rem;
 }
+
+/* The waiting room's heading, with Let everyone in beside it. */
+.waiting-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+
+/* For the Staff before and during the swap: how many are playing, waiting and watching. */
+.headcount {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 4px 0 8px;
+  font-weight: 600;
+}
+
+/* The Host's optional count of the gifts on the table, beside Start game. */
+.gift-count input {
+  width: 5em;
+  margin-left: 6px;
+}

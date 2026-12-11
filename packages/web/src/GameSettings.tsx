@@ -167,11 +167,11 @@ function GameOptions({ game, onSaved }: { game: GameView; onSaved: (game: Shared
           <legend>Who adds the Players?</legend>
           <label>
             <input type="radio" name="opt-roster" checked={rosterMode === "host"} onChange={() => setRosterMode("host")} />
-            I'll enter them
+            I'll enter them, or let them in from a waiting room
           </label>
           <label>
             <input type="radio" name="opt-roster" checked={rosterMode === "self"} onChange={() => setRosterMode("self")} />
-            Players sign up on their phones
+            Players sign up on their phones and go straight in
           </label>
         </fieldset>
         <label className="check">
