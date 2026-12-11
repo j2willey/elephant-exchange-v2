@@ -41,7 +41,7 @@ export const clock = {
 
 /** Starts the real server, in memory on a free port. Sign-in links are kept in `sent` instead of emailed. */
 export async function startServer(
-  { servePages, ...options }: { draw?: DrawFn; adminEmails?: string[]; build?: string; commit?: string; overload?: { maxScreens?: number }; servePages?: boolean } = {},
+  { servePages, ...options }: { draw?: DrawFn; adminEmails?: string[]; build?: string; commit?: string; overload?: { maxScreens?: number }; overflowUrl?: string; peerUrls?: Record<string, string>; servePages?: boolean } = {},
 ) {
   const sent: { email: string; url: string }[] = [];
   const invited: { email: string; url: string }[] = [];
@@ -143,7 +143,13 @@ async function toMultipart(form: FormData): Promise<{ body: Uint8Array; type: st
  */
 export function browser(
   origin: string,
-  { clockWrongBy = 0, demoPlayer, build, reload }: { clockWrongBy?: number; demoPlayer?: string; build?: string; reload?: () => void } = {},
+  {
+    clockWrongBy = 0,
+    demoPlayer,
+    build,
+    reload,
+    redirect,
+  }: { clockWrongBy?: number; demoPlayer?: string; build?: string; reload?: () => void; redirect?: (url: string) => void } = {},
 ): Api {
   const jar = new Map<string, string>();
   const fetchWithCookies: typeof fetch = (input, init) => {
@@ -184,6 +190,7 @@ export function browser(
     ...(demoPlayer === undefined ? {} : { demoPlayer }),
     ...(build === undefined ? {} : { build }),
     ...(reload === undefined ? {} : { reload }),
+    ...(redirect === undefined ? {} : { redirect }),
   });
 }
 

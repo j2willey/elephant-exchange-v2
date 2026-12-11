@@ -42,6 +42,7 @@ import { orgRoutes } from "./org-routes.js";
 import type * as Wire from "./wire.js";
 import { feedRoutes } from "./feed-routes.js";
 import { parseBody, photoSizeLimit } from "./http.js";
+import { isServerTag, peerOf, webAddress } from "./overflow.js";
 import { createGameStore, type LoadedGame, type OrgTheme } from "./game-store.js";
 import { createAuth, DEFAULT_LIMITS, logMailer, SESSION_LIFETIME_MS, type LinkLimits, type Mailer } from "./auth.js";
 import { cleanRef, createStats, isVisitor, VISITOR_DAYS, VISITOR_DOMAIN } from "./stats.js";
@@ -137,6 +138,16 @@ export interface ServerOptions {
    * lowercase letters or digits. Defaults to "a", the first server.
    */
   serverTag?: string;
+  /**
+   * Where a Host turned away as too busy can start their party instead: a break-glass overflow server (OVERFLOW_URL,
+   * see overflow.ts). Said in the "busy" answer; left out, the answer says only that it's busy.
+   */
+  overflowUrl?: string;
+  /**
+   * The other servers, by tag (PEER_URLS, see overflow.ts): a Game whose id starts with one of their tags is theirs,
+   * so its pages redirect there, and the app asking for it by id is told where it is. Left out, there are none.
+   */
+  peerUrls?: Readonly<Record<string, string>>;
   /** Where backup.ts writes the database's backups, so the System page can say when the last was taken. */
   backupsDir?: string;
   /**
@@ -296,13 +307,18 @@ export function createServer({
   commit,
   feedSignalMs = 0,
   serverTag = "a",
+  overflowUrl,
+  peerUrls = {},
   backupsDir,
   overload = {},
   emailQuota = {},
   alertPush,
   oursKey,
 }: ServerOptions) {
-  if (!/^[a-z0-9]{1,8}$/.test(serverTag)) throw new Error(`serverTag must be 1–8 lowercase letters or digits, not "${serverTag}"`);
+  if (!isServerTag(serverTag)) throw new Error(`serverTag must be 1–8 lowercase letters or digits, not "${serverTag}"`);
+  if (overflowUrl !== undefined && webAddress(overflowUrl) !== overflowUrl) throw new Error(`overflowUrl must be an http(s) address with no trailing slash, not "${overflowUrl}"`);
+  for (const [tag, url] of Object.entries(peerUrls))
+    if (!isServerTag(tag) || webAddress(url) !== url) throw new Error(`peerUrls must map tags to http(s) addresses with no trailing slash, not ${tag}=${url}`);
   const db = openDb(dbPath);
   const photosRoot = photosDir ?? mkdtempSync(join(tmpdir(), "elephant-photos-"));
   const photos = photoStore(photosRoot);
@@ -423,6 +439,9 @@ export function createServer({
     return lagging || (overload.maxScreens !== undefined && screens >= overload.maxScreens);
   }
 
+  /** The "too busy" answer, pointing to the overflow server if there is one. */
+  const busy = (c: Context) => c.json({ error: "busy", ...(overflowUrl ? { overflowUrl } : {}) }, 503);
+
   /** Set once listening: every screen watching a Game sits in a room named by the Game's id. */
   let io: SocketServer | undefined;
 
@@ -438,6 +457,14 @@ export function createServer({
 
   // Who is asking about a Game, worked out once per request: the demo page's sample phone (ADR 0004) and demo
   // visitors, who count as not signed in in a real Game (see access.ts).
+  // A Game another server holds (its id's tag names a peer), asked for by id when it isn't here: the app is told
+  // where it is, and goes there.
+  app.get("/api/games/:id", async (c, next) => {
+    const id = c.req.param("id");
+    const peer = peerOf(id, serverTag, peerUrls);
+    if (peer && !load(id)) return c.json({ error: "Game not found", redirect: `${peer}/games/${id}` }, 404);
+    return next();
+  });
   app.use("/api/games/:id", access.identify);
   app.use("/api/games/:id/*", access.identify);
 
@@ -551,7 +578,7 @@ export function createServer({
       if (ours && isVisitor(email)) signals.markOurs(email);
       return c.json({ email, visitor: isVisitor(email) });
     }
-    if (tooBusy()) return c.json({ error: "busy" }, 503);
+    if (tooBusy()) return busy(c);
     const ip = clientIp(c);
     const hourAgo = now().getTime() - 60 * 60_000;
     const recent = (visitorsFrom.get(ip) ?? []).filter((t) => t > hourAgo);
@@ -639,7 +666,7 @@ export function createServer({
   app.post("/api/games", async (c) => {
     const email = signedInAs(c);
     if (!email) return c.json({ error: "Sign in to create a Game" }, 401);
-    if (tooBusy()) return c.json({ error: "busy" }, 503);
+    if (tooBusy()) return busy(c);
     const body = await parseBody(c, createGameBody);
     if (!body.ok) return body.res;
     const { orgId } = body.data;
@@ -1034,6 +1061,13 @@ export function createServer({
     // Every other address is one of the app's own (a Game's link, the sign-in page): the app works out which.
     // Never cached, since it names the current build's files.
     const page = readFileSync(join(webRoot, "index.html"), "utf8");
+    // A Game another server holds: its pages are there, at the same address.
+    app.get("/games/:id/*", (c, next) => toPeer(c) ?? next());
+    app.get("/games/:id", (c, next) => toPeer(c) ?? next());
+    const toPeer = (c: Context) => {
+      const peer = peerOf(c.req.param("id") ?? "", serverTag, peerUrls);
+      return peer ? c.redirect(`${peer}${c.req.path}${new URL(c.req.url).search}`, 302) : undefined;
+    };
     app.get("*", (c) => {
       c.header("Cache-Control", "no-cache");
       // Our marker link (?ours=<key>, from the admin page) marks this browser as ours for a year; ?ours=off unmarks it.

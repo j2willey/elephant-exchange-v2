@@ -1,6 +1,7 @@
 import { dirname, join } from "node:path";
 import { ntfyPush, parseThreshold } from "./email-quota.js";
 import { resendMailer } from "./mailer.js";
+import { parseOverflowUrl, parsePeerUrls } from "./overflow.js";
 import { createServer } from "./server.js";
 
 // Settings come from the environment, so the same code runs on a laptop and on the droplet.
@@ -14,6 +15,13 @@ if (apiKey && !from) {
   process.exit(1);
 }
 if (!apiKey) console.warn("RESEND_API_KEY isn't set: sign-in links will be written to this log, not emailed");
+let overflowUrl: string | undefined;
+try {
+  overflowUrl = parseOverflowUrl(env["OVERFLOW_URL"]);
+} catch (err) {
+  console.error((err as Error).message);
+  process.exit(1);
+}
 const server = createServer({
   dbPath: env["DB_PATH"] ?? "elephant.db",
   photosDir: env["PHOTOS_DIR"] ?? "photos",
@@ -37,6 +45,10 @@ const server = createServer({
   // Where backup.ts puts the database's backups (scripts/backup.sh: /data/backups), for the admin's System page.
   backupsDir: env["BACKUP_DIR"] ?? join(dirname(env["DB_PATH"] ?? "elephant.db"), "backups"),
   ...(env["SERVER_TAG"] ? { serverTag: env["SERVER_TAG"] } : {}),
+  // Break-glass scaling (overflow.ts), both optional: where a Host turned away as too busy can start their party
+  // instead, and the other servers by tag (b=https://party2.elephantexchange.app), so links to their Games go there.
+  ...(overflowUrl ? { overflowUrl } : {}),
+  peerUrls: parsePeerUrls(env["PEER_URLS"]),
   ...(env["SIGNIN_LINKS_PER_DAY"] ? { limits: { perDay: Number(env["SIGNIN_LINKS_PER_DAY"]) } } : {}),
   // The Resend plan's limits, and when to tell the admins email volume is getting there (email-quota.ts): a count
   // ("10") or a share of the limit ("80%"). Once a day for the daily level, once a month for the monthly one.

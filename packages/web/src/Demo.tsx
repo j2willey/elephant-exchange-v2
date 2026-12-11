@@ -3,6 +3,7 @@ import { LAPTOP_WIDE } from "./screen-size.js";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { BUSY_MESSAGE, ServerBusy, type Api, type Emoji, type GameView } from "./api.js";
+import { OverflowLink } from "./OverflowLink.js";
 import { useApi } from "./ApiContext.js";
 import giftTable from "./assets/demo-gift-table.webp";
 import { HOST_SIGN_IN, HostYourOwn } from "./HostTips.js";
@@ -29,6 +30,7 @@ export function DemoGame({ startOpen = false }: { startOpen?: boolean }) {
   const [players, setPlayers] = useState("8");
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState<string | null>(null);
+  const [overflow, setOverflow] = useState<string | undefined>(undefined);
 
   if (!open) {
     return (
@@ -56,6 +58,7 @@ export function DemoGame({ startOpen = false }: { startOpen?: boolean }) {
       navigate(window.matchMedia?.(LAPTOP_WIDE).matches ? `/games/${id}/demo` : `/games/${id}`);
     } catch (e) {
       setFailed(e instanceof ServerBusy ? BUSY_MESSAGE : "The demo couldn't be created. Please try again.");
+      setOverflow(e instanceof ServerBusy ? e.overflowUrl : undefined);
       setBusy(false);
     }
   }
@@ -91,6 +94,7 @@ export function DemoGame({ startOpen = false }: { startOpen?: boolean }) {
         {failed && (
           <p className="error" role="alert">
             {failed}
+            <OverflowLink url={overflow} />
           </p>
         )}
         <button type="submit" className="secondary" disabled={busy}>
