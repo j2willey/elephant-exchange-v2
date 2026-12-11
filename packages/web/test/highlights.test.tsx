@@ -286,7 +286,8 @@ describe("The night's superlatives", () => {
     openApp(browser(origin), `/games/${id}/screen`);
 
     await waitFor(async () => expect(await allHighlights()).toContain("🎯 Most Wanted: Ann: Stolen from 2 times"));
-    expect(await allHighlights()).toContain("📸 Party Photographer: Gus: Posted 2 photos");
+    // The Party Photographer comes from the Chat's Posts, which can arrive just after the Game itself.
+    await waitFor(async () => expect(await allHighlights()).toContain("📸 Party Photographer: Gus: Posted 2 photos"));
   });
 
   it("are left out of a quiet night that hasn't earned them", async () => {
