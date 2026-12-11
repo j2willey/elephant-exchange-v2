@@ -1,7 +1,7 @@
 import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { browser, drawInOrder, openApp, startServer } from "./harness.js";
 
 /** A Self sign-up Game under way: Ann opened Socks, so Bob is up. */
@@ -103,7 +103,7 @@ describe("A guest's phone", () => {
 
     await userEvent.setup().click(await tab(/^you$/i));
 
-    expect(await screen.findByText(/it's your turn/i)).toBeInTheDocument();
+    expect(await screen.findByText("It's your turn!")).toBeInTheDocument();
     expect(screen.getByRole("status", { name: /who's up/i })).toHaveClass("mine");
   });
 
@@ -180,5 +180,87 @@ describe("The Invite tab on a guest's phone", () => {
     await waitFor(() => expect(screen.queryByRole("tab", { name: /invite/i })).not.toBeInTheDocument());
     expect(screen.queryByRole("region", { name: /invite/i })).not.toBeInTheDocument();
     expect(await tab(/gifts/i)).toHaveAttribute("aria-selected", "true");
+  });
+});
+
+describe("A heads-up banner on a guest's phone, from whichever tab they're on", () => {
+  /** Ann and Bob go first; Dee, on her phone, is third. */
+  async function deeIsThird() {
+    const server = await startServer({ draw: drawInOrder });
+    const host = await server.signedIn("host@example.com");
+    const id = await host.createGame({ name: "Troop swap", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3, rosterMode: "self" } });
+    for (const name of ["Ann", "Bob"]) await host.command(id, { type: "AddPlayer", playerId: name.toLowerCase(), name });
+    const dee = await server.signedIn("dee@example.com");
+    await dee.join(id, "Dee");
+    const deeId = (await host.game(id))!.players.find((p) => p.name === "Dee")!.id;
+    await host.command(id, { type: "StartGame" });
+    return { ...server, host, id, dee, deeId, user: userEvent.setup() };
+  }
+  const banner = () => screen.queryByRole("status", { name: /your turn/i });
+
+  afterEach(() => {
+    delete (navigator as { vibrate?: unknown }).vibrate;
+  });
+
+  it("says they're On Deck, then that it's their turn, on the Chat tab, and goes once they've picked", async () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true, writable: true });
+    const { host, id, dee, deeId, user } = await deeIsThird();
+    openApp(dee, `/games/${id}`);
+    await user.click(await tab(/chat/i));
+    await screen.findByRole("feed");
+    expect(banner()).not.toBeInTheDocument();
+
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "socks", name: "Socks" });
+    await waitFor(() => expect(banner()).toHaveTextContent(/heads up — you're on deck! get ready to pick next\./i));
+    expect(vibrate).toHaveBeenLastCalledWith(100);
+
+    await host.command(id, { type: "OpenGift", playerId: "bob", giftId: "mug", name: "Mug" });
+    await waitFor(() => expect(banner()).toHaveTextContent(/it's your turn! look up and pick a gift\./i));
+    expect(vibrate).toHaveBeenLastCalledWith([120, 60, 120]);
+    expect(await tab(/chat/i)).toHaveAttribute("aria-selected", "true");
+
+    await host.command(id, { type: "OpenGift", playerId: deeId, giftId: "hat", name: "Hat" });
+    await waitFor(() => expect(banner()).not.toBeInTheDocument());
+    expect(vibrate).toHaveBeenCalledTimes(2);
+  });
+
+  it("jumps to the Gifts from the banner, and offers no jump on the Gifts", async () => {
+    const { host, id, dee, user } = await deeIsThird();
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "socks", name: "Socks" });
+    openApp(dee, `/games/${id}`);
+    await user.click(await tab(/^post/i));
+
+    await waitFor(() => expect(banner()).toHaveTextContent(/on deck/i));
+    await user.click(within(banner()!).getByRole("button", { name: /go to gifts/i }));
+
+    expect(await tab(/gifts/i)).toHaveAttribute("aria-selected", "true");
+    expect(banner()).toHaveTextContent(/on deck/i);
+    expect(within(banner()!).queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("doesn't buzz when the page opens already on their turn", async () => {
+    const vibrate = vi.fn();
+    Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true, writable: true });
+    const { host, id, dee, user } = await deeIsThird();
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "socks", name: "Socks" });
+    await host.command(id, { type: "OpenGift", playerId: "bob", giftId: "mug", name: "Mug" });
+    openApp(dee, `/games/${id}`);
+    await user.click(await tab(/chat/i));
+
+    await waitFor(() => expect(banner()).toHaveTextContent(/it's your turn/i));
+    expect(vibrate).not.toHaveBeenCalled();
+  });
+
+  it("still shows on a phone that can't buzz", async () => {
+    const { host, id, dee, user } = await deeIsThird();
+    openApp(dee, `/games/${id}`);
+    await user.click(await tab(/chat/i));
+    await screen.findByRole("feed");
+    expect("vibrate" in navigator).toBe(false);
+
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "socks", name: "Socks" });
+
+    await waitFor(() => expect(banner()).toHaveTextContent(/on deck/i));
   });
 });
