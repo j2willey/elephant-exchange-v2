@@ -213,11 +213,13 @@ describe("A heads-up banner on a guest's phone, from whichever tab they're on", 
 
     await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "socks", name: "Socks" });
     await waitFor(() => expect(banner()).toHaveTextContent(/heads up — you're on deck! get ready to pick next\./i));
-    expect(vibrate).toHaveBeenLastCalledWith(100);
+    // The buzz comes from an effect just after the banner renders: wait for it rather than racing it.
+    await waitFor(() => expect(vibrate).toHaveBeenLastCalledWith(100));
 
     await host.command(id, { type: "OpenGift", playerId: "bob", giftId: "mug", name: "Mug" });
     await waitFor(() => expect(banner()).toHaveTextContent(/it's your turn! look up and pick a gift\./i));
-    expect(vibrate).toHaveBeenLastCalledWith([120, 60, 120]);
+    // The buzz comes from an effect just after the banner renders: wait for it rather than racing it.
+    await waitFor(() => expect(vibrate).toHaveBeenLastCalledWith([120, 60, 120]));
     expect(await tab(/chat/i)).toHaveAttribute("aria-selected", "true");
 
     await host.command(id, { type: "OpenGift", playerId: deeId, giftId: "hat", name: "Hat" });
