@@ -70,8 +70,7 @@ export function WatchScreen() {
                 </section>
               </div>
             )}
-            <LastMove game={game} />
-            {game.gifts.length > 0 && !(game.phase === "ended" && showsVote(game)) && <GiftBoard game={game} posts={posts} />}
+            <MoveAndBoard game={game} posts={posts} />
           </div>
           <aside className="screen-side">
             <LatestPosts game={game} posts={posts} />
@@ -116,10 +115,11 @@ function stillStands(game: GameView, pick: LastPick): boolean {
 const pickKey = (pick: GameView["lastPick"]) => (pick ? `${pick.kind}:${pick.playerId}:${pick.giftId}` : "");
 
 /**
- * A callout above the Gift Board for a few seconds after each Pick: the board re-sorts, and from the back of the room
- * it's easy to miss what just moved. Never for Picks made before the screen was opened; gone at once on an Undo.
+ * The Pick to call out for a few seconds after it's made: the board re-sorts, and from the back of the room it's easy
+ * to miss what just moved. Never for Picks made before the screen was opened; gone at once on an Undo. Null when
+ * there's nothing to call out.
  */
-function LastMove({ game }: { game: GameView }) {
+function useLastMove(game: GameView): LastPick | null {
   const [shown, setShown] = useState<LastPick | null>(null);
   const seen = useRef({ key: pickKey(game.lastPick), version: game.version });
   const live = game.phase === "playing" || game.phase === "finalRound";
@@ -140,7 +140,22 @@ function LastMove({ game }: { game: GameView }) {
     return () => clearTimeout(timer);
   }, [shown]);
 
-  if (!shown || !live) return null;
+  return shown && live ? shown : null;
+}
+
+/** What just happened, and the Gift Board with that Pick's Gift lit up for as long as the callout is up. */
+function MoveAndBoard({ game, posts }: { game: GameView; posts: Post[] }) {
+  const shown = useLastMove(game);
+  return (
+    <>
+      {shown && <LastMove game={game} shown={shown} />}
+      {game.gifts.length > 0 && !(game.phase === "ended" && showsVote(game)) && <GiftBoard game={game} posts={posts} spotlightGiftId={shown?.giftId ?? null} />}
+    </>
+  );
+}
+
+/** A callout above the Gift Board: the Pick just made, in a line to read from the back of the room. */
+function LastMove({ game, shown }: { game: GameView; shown: LastPick }) {
   return (
     <section className="card last-move" role="status" aria-label="What just happened">
       <p>{lastMoveLine(game, shown)}</p>
@@ -273,9 +288,9 @@ const byInterest = (a: Gift, b: Gift) => Number(a.frozen) - Number(b.frozen) || 
  * The Gifts as a table to read from across the room: each Gift with a Photo if someone posted one, who holds it,
  * and how many Steals it has left. When there are more than fit, it scrolls slowly through them and starts over.
  */
-function GiftBoard({ game, posts }: { game: GameView; posts: Post[] }) {
+function GiftBoard({ game, posts, spotlightGiftId = null }: { game: GameView; posts: Post[]; spotlightGiftId?: string | null }) {
   const scroller = useRef<HTMLDivElement>(null);
-  useAutoScroll(scroller);
+  useAutoScroll(scroller, spotlightGiftId);
   const holderName = (id: string | null) => (id === null ? "On the table" : (game.players.find((p) => p.id === id)?.name ?? "?"));
   // Posts come newest first, so this is the latest Photo of each Gift.
   const photoOf = (giftId: string) => posts.find((p) => p.giftId === giftId && p.status === "visible" && p.photo);
@@ -293,8 +308,14 @@ function GiftBoard({ game, posts }: { game: GameView; posts: Post[] }) {
         <ul className="board-list" aria-label="Gifts">
           {gifts.map((g) => {
             const photo = photoOf(g.id);
+            const lit = g.id === spotlightGiftId;
             return (
-              <li key={g.id} aria-label={g.name} className={g.frozen ? "board-row frozen" : "board-row"}>
+              <li
+                key={g.id}
+                aria-label={g.name}
+                className={["board-row", g.frozen && "frozen", lit && "spotlight"].filter(Boolean).join(" ")}
+                data-spotlight={lit ? "true" : undefined}
+              >
                 <span className="board-gift">
                   {photo ? <PostPhoto post={photo} className="board-photo" /> : photos && <span className="board-photo" aria-hidden="true" />}
                   <span className="board-name">
@@ -342,8 +363,11 @@ const PAGE_MS = 8000;
 /**
  * Scrolls a box slowly to its end whenever its content is taller than it, rests, then jumps back to the top and goes
  * again: the room sees every Gift without anyone touching the screen. Does nothing while everything fits.
+ * While a row is lit up (`spotlight`, the Gift just picked) it holds that row in view, then carries on from there.
  */
-function useAutoScroll(box: RefObject<HTMLElement | null>) {
+function useAutoScroll(box: RefObject<HTMLElement | null>, spotlight: string | null = null) {
+  const holding = useRef(spotlight);
+  holding.current = spotlight;
   useEffect(() => {
     const el = box.current;
     if (!el || typeof requestAnimationFrame !== "function") return;
@@ -362,6 +386,19 @@ function useAutoScroll(box: RefObject<HTMLElement | null>) {
         position = el.scrollTop = 0;
         restUntil = now + REST_MS;
         return;
+      }
+      if (holding.current) {
+        const row = el.querySelector<HTMLElement>('[data-spotlight="true"]');
+        if (row) {
+          // The lit row, about a third of the way down; the scrolling picks up from here once it's let go.
+          const top = row.getBoundingClientRect().top - el.getBoundingClientRect().top + el.scrollTop;
+          const target = Math.max(0, Math.min(room, top - el.clientHeight / 3));
+          const visible = top >= el.scrollTop && top + row.offsetHeight <= el.scrollTop + el.clientHeight;
+          if (!visible) position = el.scrollTop = target;
+          phase = position >= room ? "bottom" : "moving";
+          restUntil = now + REST_MS;
+          return;
+        }
       }
       if (now < restUntil) return;
       if (phase === "bottom") {
