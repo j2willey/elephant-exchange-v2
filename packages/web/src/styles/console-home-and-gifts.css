@@ -650,6 +650,20 @@ button.info {
   border-radius: 10px;
 }
 
+/* Narrow phones: a smaller bubble, close to the icon, so "9+" stays inside the Chat tab. */
+@media (max-width: 420px) {
+  .tabbar .tab-badge {
+    top: 3px;
+    left: calc(50% + 6px);
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    font-size: 0.7rem;
+    line-height: 18px;
+    border-radius: 9px;
+  }
+}
+
 /* Under a Gift dropdown: flip between A–Z by Gift and by holder. */
 .gift-sort {
   justify-self: start;
