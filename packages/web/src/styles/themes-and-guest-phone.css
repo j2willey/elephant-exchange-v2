@@ -212,6 +212,58 @@ button.look[aria-pressed="true"] {
   background: var(--brand);
 }
 
+/* Who's up and the turn banner under it, pinned together, so the banner stays in sight on any tab. */
+.guest-top {
+  position: sticky;
+  top: 0;
+  z-index: 10;
+  margin: 0 -16px;
+}
+
+.guest-top .statusbar {
+  position: static;
+  margin: 0;
+}
+
+/* The Player is On Deck or up: high contrast, on whichever tab they're on. */
+.turn-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 12px 16px;
+  font-size: 1.05rem;
+  font-weight: 700;
+  color: var(--ink);
+  background: color-mix(in srgb, var(--brand) 22%, var(--surface));
+  border-bottom: 3px solid var(--brand);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.15);
+}
+
+.turn-banner.turn {
+  color: var(--brand-ink);
+  background: var(--brand);
+  border-bottom-color: var(--brand-ink);
+}
+
+.turn-banner p {
+  flex: 1 1 12em;
+  margin: 0;
+}
+
+.turn-banner button {
+  min-height: 44px;
+  padding: 8px 14px;
+  color: var(--brand-ink);
+  background: var(--brand);
+  border: 2px solid var(--brand-ink);
+}
+
+.turn-banner.turn button {
+  color: var(--brand);
+  background: var(--brand-ink);
+}
+
 /* A checkbox with its words beside it (not above, as other labels are). */
 label.check {
   display: flex;

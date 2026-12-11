@@ -378,7 +378,19 @@ function GuestView({
 
   return (
     <div className="guest">
-      <StatusBar game={game} mine={myTurn} />
+      <div className="guest-top">
+        <StatusBar game={game} mine={myTurn} />
+        <TurnBanner
+          game={game}
+          myTurn={myTurn}
+          onDeck={onDeck}
+          onGifts={tab === "gifts"}
+          toGifts={() => {
+            setTab("gifts");
+            window.scrollTo?.(0, 0);
+          }}
+        />
+      </div>
       <header className="guest-head">
         <ThemeLogo theme={game.theme} />
         <h2>{game.name}</h2>
@@ -553,6 +565,50 @@ function useUnreadPosts(gameId: string, posts: Post[], looking: boolean): number
  * Who's up and who's on deck, pinned to the top of a guest's phone. One row when 1 or 2 take a turn at once;
  * with more, Up now and On deck get a row each so the names have room.
  */
+/**
+ * A Player's turn is close: a banner under who's up, on whichever tab they're on, so a guest reading the Chat or
+ * posting doesn't miss it. A short buzz when it starts, where the phone can (not when the page opens on it).
+ */
+function TurnBanner({
+  game,
+  myTurn,
+  onDeck,
+  onGifts,
+  toGifts,
+}: {
+  game: GameView;
+  myTurn: boolean;
+  onDeck: boolean;
+  onGifts: boolean;
+  toGifts: () => void;
+}) {
+  const playing = game.phase === "playing" || game.phase === "finalRound";
+  const kind = !playing ? null : myTurn ? "turn" : onDeck ? "deck" : null;
+  const was = useRef(kind);
+  useEffect(() => {
+    const before = was.current;
+    was.current = kind;
+    if (kind === null || kind === before) return;
+    if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
+    try {
+      navigator.vibrate(kind === "turn" ? [120, 60, 120] : 100);
+    } catch {
+      // A phone that refuses to buzz still shows the banner.
+    }
+  }, [kind]);
+  if (kind === null) return null;
+  return (
+    <section role="status" aria-live="polite" aria-label="Your turn" className={`turn-banner ${kind}`}>
+      <p>{kind === "turn" ? "🎉 It's your turn! Look up and pick a gift." : "🔔 Heads up — you're On Deck! Get ready to pick next."}</p>
+      {!onGifts && (
+        <button type="button" onClick={toGifts}>
+          Go to Gifts
+        </button>
+      )}
+    </section>
+  );
+}
+
 function StatusBar({ game, mine }: { game: GameView; mine: boolean }) {
   const names = (ids: string[]) => ids.map((id) => game.players.find((p) => p.id === id)?.name ?? "?").join(", ") || "nobody";
   const final = game.phase === "finalRound" ? "Final Round · " : "";
