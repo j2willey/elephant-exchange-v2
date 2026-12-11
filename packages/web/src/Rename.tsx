@@ -63,8 +63,9 @@ function RenameForm({
 
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (await api.rename(gameId, who, next.trim(), locked)) onDone();
-    else setError("That didn't work. Please try again.");
+    const renamed = await api.rename(gameId, who, next.trim(), locked);
+    if (renamed.ok) onDone();
+    else setError(renamed.message);
   }
 
   return (
@@ -115,7 +116,9 @@ export function MyName({ game, onChanged }: { game: GameView; onChanged: (myName
       api.setGuestName(name);
       onChanged(result === "ok" ? { name, locked: false, pending: null } : { name: current ?? null, locked: false, pending: name });
     } else {
-      setError(result === "locked" ? "Your Host set this name, so it can't be changed." : "That didn't work. Please try again.");
+      setError(
+        typeof result === "object" ? result.taken : result === "locked" ? "Your Host set this name, so it can't be changed." : "That didn't work. Please try again.",
+      );
     }
   }
 
@@ -162,6 +165,7 @@ export function NamesToApprove({ game, changes }: { game: GameView; changes: num
   const api = useApi();
   const [pending, setPending] = useState<PendingName[]>([]);
   const [asked, setAsked] = useState(0);
+  const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     let current = true;
@@ -178,6 +182,11 @@ export function NamesToApprove({ game, changes }: { game: GameView; changes: num
   return (
     <section className="card names-waiting" aria-label="Names to approve">
       <h2>Names to approve</h2>
+      {error && (
+        <p className="error" role="alert">
+          {error}
+        </p>
+      )}
       <ul className="people">
         {pending.map((p) => (
           <li key={p.key} aria-label={p.wants}>
@@ -186,7 +195,16 @@ export function NamesToApprove({ game, changes }: { game: GameView; changes: num
               <span className="muted"> (shown as {p.shown} for now)</span>
             </span>
             <span className="inline">
-              <button type="button" onClick={() => void api.approveName(game.id, p.key).then(() => setAsked((n) => n + 1))}>
+              <button
+                type="button"
+                onClick={() =>
+                  void api.approveName(game.id, p.key).then((done) => {
+                    // Someone else took that name meanwhile: rename them instead (add an initial).
+                    setError(done.ok ? null : done.message);
+                    setAsked((n) => n + 1);
+                  })
+                }
+              >
                 Approve
               </button>
               <RenameButton gameId={game.id} who={{ key: p.key }} name={p.wants} label="✏️ Rename" onDone={() => setAsked((n) => n + 1)} />

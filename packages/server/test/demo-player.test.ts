@@ -118,9 +118,10 @@ describe("A demo Game's made-up Players as people", () => {
     expect(staff.staff).toEqual([{ playerId: "ann", role: "cohost" }]);
   });
 
-  it("get different stand-ins when two share a name", async () => {
+  it("get different stand-ins when two names read the same in an email", async () => {
     const { app, id, host, command } = await setup();
-    await command({ type: "AddPlayer", playerId: "ann2", name: "Ann" });
+    // Two Anns aren't allowed (names must differ to the ear), but "A. Nn" and "Ann" both make "ann@".
+    await command({ type: "AddPlayer", playerId: "ann2", name: "A. Nn" });
     expect((await people(app, id, host)).map((p) => p.hint).filter((h) => h.startsWith("an"))).toEqual(["an…@example.com", "an…@example.com"]);
   });
 

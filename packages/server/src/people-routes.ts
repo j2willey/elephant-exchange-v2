@@ -4,7 +4,7 @@ import type { Access } from "./access.js";
 import type { Feed } from "./feed.js";
 import type { LoadedGame } from "./game-store.js";
 import { parseBody } from "./http.js";
-import type { People } from "./people.js";
+import type { People, PeopleRefusal } from "./people.js";
 import { approveNameBody, askAnswerBody, checkInBody, cohostBody, guestBody, joinBody, personBody, playerEmailBody, renameBody } from "./schemas.js";
 import type * as Wire from "./wire.js";
 
@@ -66,6 +66,7 @@ export function peopleRoutes<Result extends object>(deps: {
     const body = await parseBody(c, approveNameBody);
     if (!body.ok) return body.res;
     const no = people.approve(id, body.data.key);
+    if (no?.refused === "NameTaken") return c.json({ code: no.refused, message: no.message }, 409);
     return no ? c.json({ error: no.message }, 404) : c.body(null, 204);
   });
 
@@ -77,6 +78,7 @@ export function peopleRoutes<Result extends object>(deps: {
     if (!body.ok) return body.res;
     const changed = people.changeMyName(id, email, body.data.name);
     if (changed === "locked") return c.json({ code: "NameLocked", message: "Your Host set this name" }, 409);
+    if (typeof changed === "object") return c.json({ code: changed.refused, message: changed.message }, 409);
     staffChanged(id); // the Staff's list of who's watching shows the new name
     return c.body(null, changed === "held" ? 202 : 204); // 202: accepted, waiting for approval
   });
@@ -88,17 +90,19 @@ export function peopleRoutes<Result extends object>(deps: {
     if (!body.ok) return body.res;
     const game = load(id); // the latest copy, read after the body: see GameAccess.game
     const { playerId, postId, key, name, locked } = body.data;
+    let no: PeopleRefusal | null;
     if (key !== undefined) {
-      const no = people.renameByKey(id, key, name, locked);
-      if (no) return c.json({ error: no.message }, 404);
+      no = people.renameByKey(id, key, name, locked);
     } else if (playerId !== undefined) {
       if (!roster(game.state).some((p) => p.id === playerId)) return c.json({ error: "No such Player in this Game" }, 404);
-      people.rename(id, { playerId }, name, locked);
+      no = people.rename(id, { playerId }, name, locked);
     } else {
       const by = feed.posterOf(id, postId!);
       if (!by) return c.json({ error: "No such Post in this Game" }, 404);
-      people.rename(id, { email: by }, name, locked);
+      no = people.rename(id, { email: by }, name, locked);
     }
+    if (no?.refused === "NameTaken") return c.json({ code: no.refused, message: no.message }, 409);
+    if (no) return c.json({ error: no.message }, 404);
     return c.body(null, 204);
   });
 
@@ -209,6 +213,7 @@ export function peopleRoutes<Result extends object>(deps: {
     const body = await parseBody(c, askAnswerBody);
     if (!body.ok) return body.res;
     const answered = people.answerAsk(id, body.data.key, body.data.add);
+    if ("refused" in answered && answered.refused === "NameTaken") return c.json({ code: answered.refused, message: answered.message }, 409);
     if ("refused" in answered) return c.json({ error: answered.message }, 404);
     staffChanged(id);
     return c.body(null, 204);
@@ -217,9 +222,9 @@ export function peopleRoutes<Result extends object>(deps: {
   // Everyone in the waiting room at once.
   routes.post("/api/games/:id/asking/all", access.need("staff", "Only the Host and Co-hosts can add Players"), (c) => {
     const { id } = c.var.access;
-    const added = people.answerAllAsks(id);
+    const { added, stayed } = people.answerAllAsks(id);
     staffChanged(id);
-    return c.json({ added });
+    return c.json({ added, stayed });
   });
 
   routes.get("/api/games/:id/staff", access.need("staff", "Only the Host and Co-hosts"), (c) => {

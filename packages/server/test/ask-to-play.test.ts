@@ -55,7 +55,7 @@ describe("Asking to play, in a Host-entered Game", () => {
 
     expect((await app.request(`/api/games/${id}/asking/all`, post({}, eve))).status).toBe(403);
     const res = await app.request(`/api/games/${id}/asking/all`, post({}, host));
-    expect(await res.json()).toEqual({ added: 2 });
+    expect(await res.json()).toEqual({ added: 2, stayed: [] });
     expect(await listed()).toEqual([]);
     expect((await game(host)).players.map((p) => p.name).sort()).toEqual(["Eve", "Fay"]);
     expect((await game(fay)).me).not.toBeNull();

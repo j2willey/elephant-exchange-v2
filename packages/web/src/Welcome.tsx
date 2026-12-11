@@ -11,6 +11,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { useLocation, useNavigate } from "react-router";
 import type { AskingToPlay, GameView, SharedGame, Viewer } from "./api.js";
 import { useApi } from "./ApiContext.js";
+import { RenameButton } from "./Rename.js";
 import { ThemeLogo } from "./theme.js";
 
 type Accept = (game: SharedGame | null, viewer?: Partial<Viewer>) => void;
@@ -322,7 +323,8 @@ export function PlayOrWatch({ game, accept }: { game: GameView; accept: Accept }
 async function finishJoining(api: ReturnType<typeof useApi>, game: GameView, as: "player" | "guest", name: string, accept: Accept): Promise<string | null> {
   const gameId = game.id;
   if (as === "player" && game.rosterMode !== "self") {
-    if (!(await api.askToPlay(gameId, name))) return "That didn't work. Please try again.";
+    const asked = await api.askToPlay(gameId, name);
+    if (!asked.ok) return asked.message;
     api.setGuestName(name);
     const now = await api.game(gameId);
     if (now) accept(null, { myName: now.myName, asking: now.asking, me: now.me });
@@ -339,6 +341,7 @@ async function finishJoining(api: ReturnType<typeof useApi>, game: GameView, as:
   }
   const changed = await api.changeMyName(gameId, name);
   if (changed === "failed") return "That didn't work. Please try again.";
+  if (typeof changed === "object") return changed.taken;
   if (changed === "locked") return "Your Host set your name.";
   api.setGuestName(name);
   accept(null, { myName: changed === "ok" ? { name, locked: false, pending: null } : { name: null, locked: false, pending: name } });
@@ -417,14 +420,17 @@ export function AskToPlay({ game, accept }: { game: GameView; accept: Accept }) 
   const api = useApi();
   const [busy, setBusy] = useState(false);
   const [gift, setGift] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const name = game.myName?.name ?? game.myName?.pending ?? api.guestName();
   if (game.phase === "ended") return <p className="card muted">You followed along as a guest.</p>;
 
   async function change(ask: boolean) {
     setBusy(true);
-    const done = ask ? await api.askToPlay(game.id, name) : await api.stopAsking(game.id);
+    const done = ask ? await api.askToPlay(game.id, name) : { ok: await api.stopAsking(game.id), message: "That didn't work. Please try again." };
     setBusy(false);
-    if (done) accept(null, { asking: ask });
+    // Someone else here goes by their name: they change it (on this tab) and ask again.
+    setError(done.ok ? null : done.message);
+    if (done.ok) accept(null, { asking: ask });
   }
 
   return (
@@ -448,6 +454,11 @@ export function AskToPlay({ game, accept }: { game: GameView; accept: Accept }) 
               <button type="button" className="secondary" disabled={busy || !gift} onClick={() => void change(true)}>
                 🎁 Ask the Host to add me
               </button>
+              {error && (
+                <p className="error" role="alert">
+                  {error}
+                </p>
+              )}
             </>
           )}
         </>
@@ -487,12 +498,19 @@ export function useAskingToPlay(game: GameView | null | "loading", changes: numb
 export function AskingToPlayPanel({ game, asking, reload }: { game: GameView; asking: AskingToPlay[]; reload: () => void }) {
   const api = useApi();
   const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   if (asking.length === 0) return null;
-  const answer = (key: string, add: boolean) => void api.answerAsk(game.id, key, add).then(reload);
+  const answer = (key: string, add: boolean) =>
+    void api.answerAsk(game.id, key, add).then((done) => {
+      setNote(done.ok ? null : done.message);
+      reload();
+    });
   const everyone = async () => {
     setBusy(true);
-    await api.letEveryoneIn(game.id);
+    const done = await api.letEveryoneIn(game.id);
     setBusy(false);
+    // Anyone whose name someone else goes by stays, marked, to rename and let in.
+    setNote(done && done.stayed.length > 0 ? `Still waiting, to tell apart from someone with the same name: ${done.stayed.join(", ")}. Rename them (add an initial), then let them in.` : null);
     reload();
   };
   return (
@@ -506,14 +524,21 @@ export function AskingToPlayPanel({ game, asking, reload }: { game: GameView; as
         )}
       </div>
       <p className="muted hint">They say they brought a gift. Not sure about someone? Ask them before you let them in.</p>
+      {note && (
+        <p className="error" role="alert">
+          {note}
+        </p>
+      )}
       <ul className="people">
         {asking.map((a) => (
           <li key={a.key} aria-label={a.name}>
             <span className="person">
               <strong>{a.name}</strong>
+              {a.clash && <span className="muted hint"> · Needs an initial: {a.clash}</span>}
             </span>
             <span className="inline">
-              <button type="button" disabled={busy} onClick={() => answer(a.key, true)}>
+              <RenameButton gameId={game.id} who={{ key: a.key }} name={a.name} label="✏️ Rename" onDone={reload} />
+              <button type="button" disabled={busy || a.clash !== null} onClick={() => answer(a.key, true)}>
                 Let in
               </button>
               <button type="button" className="secondary" disabled={busy} onClick={() => answer(a.key, false)}>

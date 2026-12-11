@@ -29,6 +29,7 @@ import { InviteQr } from "./InviteQr.js";
 import { GuestView, JoinPanel } from "./GuestView.js";
 import { FinalRoundPanel, Turn } from "./TurnCard.js";
 import { useStars, Gifts } from "./GiftsList.js";
+import { NameOrderToggle, playersAtoZ, rosterClash, useNameOrder } from "./PlayerNames.js";
 export { Gifts } from "./GiftsList.js";
 
 /** `gameId`: the Game to show, when it isn't the one in the address (the front page's sample phone). */
@@ -45,6 +46,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   const [error, setError] = useState<string | null>(null);
   // The Game's QR code over a Host's phone console, for someone in the room to scan.
   const [showingQr, setShowingQr] = useState(false);
+  const [order, setOrder] = useNameOrder();
   const stars = useStars(id);
   const [posts, reloadFeed] = useFeed(id, feedChanges);
   const wide = useWideScreen();
@@ -84,26 +86,29 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
       {game.players.length === 0 ? (
         <p className="muted">No players yet.</p>
       ) : (
-        <ol className="roster" aria-label="Players">
-          {game.players.map((p) => (
-            <li key={p.id}>
-              <span data-name>{p.name}</span> <StaffMark role={staffRole(p.id)} />
-              {runs && <RenameButton gameId={game.id} who={{ playerId: p.id }} name={p.name} />}
-              {runs && <PlayerEmail gameId={game.id} playerId={p.id} name={p.name} entry={guestOf(p.id)} />}
-              {runs && game.phase === "setup" && (
-                <button className="link" aria-label={`Remove ${p.name}`} onClick={() => send({ type: "RemovePlayer", playerId: p.id })}>
-                  Remove
-                </button>
-              )}
-              {runs && canCallNext(game, p.id) && <CallNextButton game={game} playerId={p.id} name={p.name} send={send} />}
-            </li>
-          ))}
-        </ol>
+        <>
+          {runs && game.players.length > 3 && <NameOrderToggle order={order} onChange={setOrder} setup={game.phase === "setup"} />}
+          <ol className="roster" aria-label="Players">
+            {(order === "az" ? playersAtoZ(game.players) : game.players).map((p) => (
+              <li key={p.id}>
+                <span data-name>{p.name}</span> <StaffMark role={staffRole(p.id)} />
+                {runs && <RenameButton gameId={game.id} who={{ playerId: p.id }} name={p.name} />}
+                {runs && <PlayerEmail gameId={game.id} playerId={p.id} name={p.name} entry={guestOf(p.id)} />}
+                {runs && game.phase === "setup" && (
+                  <button className="link" aria-label={`Remove ${p.name}`} onClick={() => send({ type: "RemovePlayer", playerId: p.id })}>
+                    Remove
+                  </button>
+                )}
+                {runs && canCallNext(game, p.id) && <CallNextButton game={game} playerId={p.id} name={p.name} send={send} />}
+              </li>
+            ))}
+          </ol>
+        </>
       )}
       {runs && game.phase === "playing" && game.players.some((p) => canCallNext(game, p.id)) && <CallNextHint />}
       {runs && game.players.some((p) => guestOf(p.id)) && <GuestMarksLegend />}
       {runs && <Watching game={game} watchers={watchers} />}
-      {runs && game.phase !== "ended" && <AddPlayer onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}
+      {runs && game.phase !== "ended" && <AddPlayer players={game.players} onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}
       {runs && game.phase === "setup" && <RosterPaste gameId={game.id} roster={game.players.map((p) => p.name)} onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}
       {runs && <SendInvitations game={game} list={guestList} />}
       {runs && <CheckInList game={game} send={send} />}
@@ -372,37 +377,49 @@ function Settings({ game }: { game: GameView }) {
 }
 
 /** Quick entry: the box clears and keeps focus, so the Host can type the next name straight away. */
-function AddPlayer({ onAdd }: { onAdd: (name: string) => Promise<void> }) {
+function AddPlayer({ players, onAdd }: { players: readonly { name: string }[]; onAdd: (name: string) => Promise<void> }) {
   const [name, setName] = useState("");
+  const [clash, setClash] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
 
   async function submit(e: FormEvent) {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
+    // A name already playing stays in the box, with why, for the Host to add an initial.
+    const taken = rosterClash(players, trimmed);
+    setClash(taken);
+    if (taken) return;
     setName("");
     input.current?.focus();
     await onAdd(trimmed);
   }
 
   return (
-    <form className="inline" onSubmit={submit}>
-      <label htmlFor="player-name" className="visually-hidden">
-        Player's name
-      </label>
-      <input
-        id="player-name"
-        ref={input}
-        placeholder="Player's name"
-        autoComplete="off"
-        autoCapitalize="words"
-        maxLength={100}
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-      />
-      <button type="submit" disabled={!name.trim()}>
-        Add player
-      </button>
-    </form>
+    <>
+      <form className="inline" onSubmit={submit}>
+        <label htmlFor="player-name" className="visually-hidden">
+          Player's name
+        </label>
+        <input
+          id="player-name"
+          ref={input}
+          placeholder="Player's name"
+          autoComplete="off"
+          autoCapitalize="words"
+          maxLength={100}
+          value={name}
+          onChange={(e) => setName(e.target.value)}
+        />
+        <button type="submit" disabled={!name.trim()}>
+          Add player
+        </button>
+      </form>
+      {clash && (
+        <p className="error" role="alert">
+          {clash}
+        </p>
+      )}
+    </>
   );
 }

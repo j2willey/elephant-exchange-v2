@@ -1,12 +1,12 @@
 import { createHash, randomBytes } from "node:crypto";
-import type { Command } from "@elephant/rules";
+import { nameKey, type Command } from "@elephant/rules";
 import { and, desc, eq, isNotNull, sql } from "drizzle-orm";
 import { DEMO_ACTOR, type Role } from "./access.js";
 import { gameHosts, gameNames, gamePlayers, gameVisitors, invitations, postReactions, posts, votes, type Db, type Tx } from "./db.js";
 import type { PendingName, Person } from "./wire.js";
 
 /** Why People said no: no such person (or Player) here, or a change that can't be made. */
-export type PeopleRefusal = { refused: "NotFound" | "Invalid" | "AlreadyJoined"; message: string };
+export type PeopleRefusal = { refused: "NotFound" | "Invalid" | "AlreadyJoined" | "NameTaken"; message: string };
 const refuse = (refused: PeopleRefusal["refused"], message: string): PeopleRefusal => ({ refused, message });
 
 /** A stable, opaque name for a person in a Game, so the Co-hosts panel never needs their email. */
@@ -16,6 +16,9 @@ export const emailHint = (email: string) => {
   const at = email.lastIndexOf("@");
   return `${email.slice(0, Math.min(2, at))}…${email.slice(at)}`;
 };
+
+/** How to make a Name that clashes different: an initial for a first name, more of the last name otherwise. */
+const tellApart = (typed: string) => (/\s/.test(typed.trim()) ? "use more of the last name" : `add a last initial, like ${typed.trim()} W.`);
 
 /** What others see in place of a name that's waiting for approval. */
 export const WAITING_PLAYER = "New player";
@@ -166,6 +169,39 @@ export function createPeople<G, Result = unknown>(deps: {
 
   const playerName = (game: G, playerId: string) => deps.rosterOf(game).find((p) => p.id === playerId)?.name;
 
+  /**
+   * Whether someone else in the Game already goes by this Name, as the ear hears it (`nameKey`): a Player on the
+   * Roster, or a Guest by their name, the one waiting for approval or the one they asked to play under. Names must
+   * differ, since the Host calls them out (Jim, 2026-12-11); the ids and emails behind them stay who people are.
+   * `self` is who's being named, never a clash with themselves. `own`: they're naming themselves, so the words are
+   * theirs, and a Player the Host typed in may be them.
+   */
+  function nameTaken(gameId: string, game: G, name: string, self: { email?: string | undefined; playerId?: string | undefined }, own = false): PeopleRefusal | null {
+    const key = nameKey(name);
+    if (!key) return null;
+    const myPlayer = self.playerId ?? (self.email ? playerOf(gameId, self.email, game) : undefined);
+    const myEmail = self.email ?? (self.playerId ? emailOfPlayer(gameId, self.playerId) : undefined);
+    const waiting = nameKey(WAITING_PLAYER);
+    const playing = deps.rosterOf(game).find((p) => p.id !== myPlayer && nameKey(p.name) === key && nameKey(p.name) !== waiting)?.name;
+    if (playing !== undefined) {
+      const message = own
+        ? `There's already a ${playing} playing. If that's you, ask the Host to add your email. If not, ${tellApart(name)}.`
+        : `There's already a ${playing} playing. To tell them apart, ${tellApart(name)}.`;
+      return refuse("NameTaken", message.replace(/\.\.$/, "."));
+    }
+    const rows = db.select().from(gameNames).where(eq(gameNames.gameId, gameId)).all();
+    for (const r of rows) {
+      if (r.email === myEmail || r.email.startsWith(DEMO_ACTOR)) continue;
+      const theirs = [r.name, r.pending, r.asksToPlay].find((n) => n && nameKey(n) === key);
+      if (!theirs) continue;
+      const message = own
+        ? `Someone here already goes by ${theirs}. To tell you apart, ${tellApart(name)}.`
+        : `There's already a ${theirs} in this Game, watching. If it's someone else, ${tellApart(name)}.`;
+      return refuse("NameTaken", message.replace(/\.\.$/, "."));
+    }
+    return null;
+  }
+
   /** The name someone goes by in a Game (a Player's Roster name, or a Guest's), and whether it's locked. */
   function nameIn(gameId: string, email: string, game: G): MyName {
     const playerId = playerOf(gameId, email, game);
@@ -191,16 +227,23 @@ export function createPeople<G, Result = unknown>(deps: {
    * unkind name doesn't linger in the Feed. `locked` (set by the Staff) says whether its owner may change it again;
    * left out, it stays as it was. Any name they were waiting for is settled.
    */
-  function rename(gameId: string, who: { email?: string; playerId?: string }, name: string, locked?: boolean) {
+  function rename(gameId: string, who: { email?: string; playerId?: string }, name: string, locked?: boolean, own = false): PeopleRefusal | null {
     const game = latest(gameId);
     const playerId = who.playerId ?? (who.email ? playerOf(gameId, who.email, game) : undefined);
     const email = who.email ?? (playerId ? emailOfPlayer(gameId, playerId) : undefined);
+    const taken = nameTaken(gameId, game, name, { email, playerId }, own);
+    if (taken) return taken;
     const write = (tx: Tx) => {
       if (!email) return;
       const guestName = playerId ? null : name;
       tx.insert(gameNames)
         .values({ gameId, email, name: guestName, locked: locked ?? false })
         .onConflictDoUpdate({ target: [gameNames.gameId, gameNames.email], set: { name: guestName, pending: null, ...(locked === undefined ? {} : { locked }) } })
+        .run();
+      // Someone in the waiting room is let in under their new name.
+      tx.update(gameNames)
+        .set({ asksToPlay: name })
+        .where(and(eq(gameNames.gameId, gameId), eq(gameNames.email, email), isNotNull(gameNames.asksToPlay)))
         .run();
       renameAuthor(tx, gameId, email, name);
     };
@@ -210,6 +253,7 @@ export function createPeople<G, Result = unknown>(deps: {
       postsChanged(gameId);
       staffChanged(gameId); // it may have settled a name that was waiting
     }
+    return null;
   }
 
   /**
@@ -218,12 +262,16 @@ export function createPeople<G, Result = unknown>(deps: {
    * as "Guest") until it's approved. `settle` makes a new or changed name theirs (on earlier Posts too), once the
    * Post is going ahead. Undefined if a Guest gives no name and has none.
    */
-  function nameToPostAs(gameId: string, email: string, asked: string | undefined): { author: string; settle: () => void } | undefined {
+  function nameToPostAs(gameId: string, email: string, asked: string | undefined): { author: string; settle: () => void } | PeopleRefusal | undefined {
     const game = latest(gameId);
     const playerId = playerOf(gameId, email, game);
     const saved = playerId ? undefined : nameRow(gameId, email);
     const fixed = saved?.locked && saved.name ? saved.name : undefined;
     const wants = playerId || fixed ? undefined : asked;
+    if (wants !== undefined && wants !== saved?.name) {
+      const taken = nameTaken(gameId, game, wants, { email }, true);
+      if (taken) return taken;
+    }
     const held = wants !== undefined && wants !== saved?.name && needsApproval(gameId, email, game);
     const waiting = saved?.name ?? WAITING_GUEST;
     const author = playerId
@@ -233,7 +281,7 @@ export function createPeople<G, Result = unknown>(deps: {
     const settle = () => {
       if (held) {
         if (wants !== saved?.pending) holdName(gameId, email, wants);
-      } else if (!playerId && author !== saved?.name && author !== WAITING_GUEST) rename(gameId, { email }, author);
+      } else if (!playerId && author !== saved?.name && author !== WAITING_GUEST) rename(gameId, { email }, author, undefined, true);
     };
     return { author, settle };
   }
@@ -242,14 +290,16 @@ export function createPeople<G, Result = unknown>(deps: {
    * Someone changes their own name in the Game (a Player's or a Guest's): refused if the Staff locked it; under
    * Approve names it waits ("held"), otherwise it's theirs at once ("renamed").
    */
-  function changeMyName(gameId: string, email: string, name: string): "locked" | "held" | "renamed" {
+  function changeMyName(gameId: string, email: string, name: string): "locked" | "held" | "renamed" | PeopleRefusal {
     if (nameRow(gameId, email)?.locked) return "locked";
-    if (needsApproval(gameId, email, latest(gameId))) {
+    const game = latest(gameId);
+    if (needsApproval(gameId, email, game)) {
+      const taken = nameTaken(gameId, game, name, { email }, true);
+      if (taken) return taken;
       holdName(gameId, email, name);
       return "held";
     }
-    rename(gameId, { email }, name);
-    return "renamed";
+    return rename(gameId, { email }, name, undefined, true) ?? "renamed";
   }
 
   /** Everyone signed in whom the Game knows: its Hosts, those who joined, posted, reacted or voted, or just opened it. */
@@ -349,16 +399,14 @@ export function createPeople<G, Result = unknown>(deps: {
       .all()
       .find((r) => personKey(gameId, r.email) === key);
     if (!row?.pending) return refuse("NotFound", "That name isn't waiting any more");
-    rename(gameId, { email: row.email }, row.pending);
-    return null;
+    return rename(gameId, { email: row.email }, row.pending);
   }
 
   /** The Staff rename someone found by their key in the Co-hosts panel, and lock the name or not. */
   function renameByKey(gameId: string, key: string, name: string, locked?: boolean): PeopleRefusal | null {
     const who = byKey(gameId, key);
     if (!who) return refuse("NotFound", "No such person in this Game");
-    rename(gameId, { email: who }, name, locked);
-    return null;
+    return rename(gameId, { email: who }, name, locked);
   }
 
   /**
@@ -369,6 +417,8 @@ export function createPeople<G, Result = unknown>(deps: {
   function join(gameId: string, email: string, name: string): PeopleRefusal | { playerId: string; result: Result } {
     const game = latest(gameId);
     if (playerOf(gameId, email, game)) return refuse("AlreadyJoined", "You're already playing in this Game");
+    const taken = nameTaken(gameId, game, name, { email }, true);
+    if (taken) return taken;
     const playerId = randomBytes(12).toString("base64url");
     const held = needsApproval(gameId, email, game);
     try {
@@ -438,6 +488,8 @@ export function createPeople<G, Result = unknown>(deps: {
     const game = latest(gameId);
     const already = playerOf(gameId, email, game);
     if (already) return refuse("AlreadyJoined", `That email is already ${playerName(game, already) ?? "on the Roster"}'s`);
+    const taken = nameTaken(gameId, game, name, { email });
+    if (taken) return taken;
     const playerId = randomBytes(12).toString("base64url");
     const mustConfirm = !confirmed && !roleIn(gameId, email) && deps.confirmsNow(game);
     try {
@@ -504,6 +556,8 @@ export function createPeople<G, Result = unknown>(deps: {
   function askToPlay(gameId: string, email: string, name: string): PeopleRefusal | null {
     const game = latest(gameId);
     if (playerOf(gameId, email, game)) return refuse("AlreadyJoined", "You're already playing in this Game");
+    const taken = nameTaken(gameId, game, name, { email }, true);
+    if (taken) return taken;
     const row = nameRow(gameId, email);
     if (!row?.name && !row?.pending) changeMyName(gameId, email, name);
     db.insert(gameNames)
@@ -521,15 +575,18 @@ export function createPeople<G, Result = unknown>(deps: {
       .where(and(eq(gameNames.gameId, gameId), eq(gameNames.email, email)))
       .run();
 
-  /** For the Staff: who's asking to be added as a Player, by the name each gave (never their email). */
-  function askingToPlay(gameId: string, game: G): { key: string; name: string }[] {
+  /**
+   * For the Staff: who's asking to be added as a Player, by the name each gave (never their email), and why one
+   * can't be let in under it yet: someone else goes by it (they rename them first).
+   */
+  function askingToPlay(gameId: string, game: G): { key: string; name: string; clash: string | null }[] {
     return db
       .select()
       .from(gameNames)
       .where(and(eq(gameNames.gameId, gameId), isNotNull(gameNames.asksToPlay)))
       .all()
       .filter((r) => !playerOf(gameId, r.email, game))
-      .map((r) => ({ key: personKey(gameId, r.email), name: r.asksToPlay! }));
+      .map((r) => ({ key: personKey(gameId, r.email), name: r.asksToPlay!, clash: nameTaken(gameId, game, r.asksToPlay!, { email: r.email })?.message ?? null }));
   }
 
   /**
@@ -544,20 +601,32 @@ export function createPeople<G, Result = unknown>(deps: {
       .all()
       .find((r) => personKey(gameId, r.email) === key);
     if (!row) return refuse("NotFound", "Nobody is asking to play by that name");
-    stopAsking(gameId, row.email);
-    if (!add) return { added: null };
+    if (!add) {
+      stopAsking(gameId, row.email);
+      return { added: null };
+    }
     const added = addWithEmail(gameId, row.asksToPlay!, row.email, true); // they said they brought a gift when asking
+    // Someone else goes by that name: they stay in the waiting room until the Staff rename them.
+    if ("refused" in added && added.refused === "NameTaken") return added;
+    stopAsking(gameId, row.email);
     return "refused" in added ? { added: null } : { added };
   }
 
-  /** The Host or a Co-host lets everyone in the waiting room in at once, each as a Player under the name they gave. */
-  function answerAllAsks(gameId: string): number {
+  /**
+   * The Host or a Co-host lets everyone in the waiting room in at once, each as a Player under the name they gave.
+   * Anyone whose name someone else goes by already (two Jims, or a Jim already playing) stays, by name, for the
+   * Staff to rename and let in.
+   */
+  function answerAllAsks(gameId: string): { added: number; stayed: string[] } {
     let added = 0;
-    for (const { key } of askingToPlay(gameId, latest(gameId))) {
+    const stayed: string[] = [];
+    for (const { key, name } of askingToPlay(gameId, latest(gameId))) {
       const answered = answerAsk(gameId, key, true);
-      if (!("refused" in answered) && answered.added) added++;
+      if ("refused" in answered) {
+        if (answered.refused === "NameTaken") stayed.push(name);
+      } else if (answered.added) added++;
     }
-    return added;
+    return { added, stayed };
   }
 
   /** A demo Player's stand-in email: "fay@example.com", or "fay2@example.com" when there's already a Fay. */
@@ -633,6 +702,7 @@ export function createPeople<G, Result = unknown>(deps: {
     renameByKey,
     nameRow,
     nameIn,
+    nameTaken,
     needsApproval,
     holdName,
     rename,

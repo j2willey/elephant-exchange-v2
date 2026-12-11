@@ -396,6 +396,7 @@ export function PostPhoto({ post, className = "post-photo", full = false }: { po
 const postErrors = {
   paused: "The Host has paused posting.",
   muted: "The Host has paused your posting.",
+  nameTaken: "Someone here already goes by that name. Add a last initial to tell you apart.",
   tooSoon: "That's a lot of posts in a minute. Wait a moment, then try again.",
   notPhoto: "That doesn't look like a photo we can use. Try another?",
   tooBig: "That Photo is too big to send. Try another?",
