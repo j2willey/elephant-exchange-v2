@@ -1,4 +1,4 @@
-import { activePlayers, decide, evolve, newGame, type Command, type DrawFn, type Event, type GameSettings, type GameState, type RuleError } from "@elephant/rules";
+import { activePlayers, decide, evolve, newGame, phase, roster, type Command, type DrawFn, type Event, type GameSettings, type GameState, type RuleError } from "@elephant/rules";
 import { and, asc, eq } from "drizzle-orm";
 import { gameEvents, games, turnClocks, votes, type Db, type Tx } from "./db.js";
 
@@ -209,6 +209,11 @@ export function createGameStore(deps: {
       tx.delete(turnClocks).where(eq(turnClocks.gameId, id)).run();
       for (const [playerId, ms] of clocks) tx.insert(turnClocks).values({ gameId: id, playerId, startedAt: new Date(ms) }).run();
       if (screen !== game.screen) tx.update(games).set({ screenMode: screen }).where(eq(games.id, id)).run();
+      // My Games reads these from the row rather than replaying the log, so they change with it.
+      const summary = { phase: phase(state), playerCount: roster(state).length };
+      if (summary.phase !== phase(game.state) || summary.playerCount !== roster(game.state).length) {
+        tx.update(games).set(summary).where(eq(games.id, id)).run();
+      }
       alsoWrite?.(tx, game);
     });
     const startedAt = game.startedAt ?? (result.some((e) => e.type === "GameStarted") ? at.getTime() : null);

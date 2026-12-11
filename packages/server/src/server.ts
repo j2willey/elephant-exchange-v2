@@ -765,17 +765,24 @@ export function createServer({
   app.get("/api/games", (c) => {
     const email = signedInAs(c);
     if (!email) return c.json({ error: "Sign in first" }, 401);
+    // Straight from the rows: no Game's log is replayed to list it.
     const rows = db
-      .select({ id: games.id, role: gameHosts.role })
+      .select({ id: games.id, name: games.name, phase: games.phase, playerCount: games.playerCount, role: gameHosts.role })
       .from(gameHosts)
       .innerJoin(games, eq(games.id, gameHosts.gameId))
       .where(eq(gameHosts.email, email))
       .orderBy(desc(games.createdAt), desc(sql`${games}.rowid`))
       .all();
     return c.json(
-      rows.map(({ id, role }) => {
+      rows.map(({ id, name, role, ...summary }) => {
+        if (summary.phase !== null && summary.playerCount !== null) {
+          return { id, name, phase: summary.phase, players: summary.playerCount, role } satisfies Wire.MyGame;
+        }
+        // A row from before these were kept: worked out from the log this once, and kept from now on.
         const game = load(id)!;
-        return { id, name: game.name, phase: phase(game.state), players: roster(game.state).length, role } satisfies Wire.MyGame;
+        const filled = { phase: phase(game.state), playerCount: roster(game.state).length };
+        db.update(games).set(filled).where(eq(games.id, id)).run();
+        return { id, name, phase: filled.phase, players: filled.playerCount, role } satisfies Wire.MyGame;
       }),
     );
   });

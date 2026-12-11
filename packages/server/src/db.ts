@@ -18,6 +18,13 @@ export const games = sqliteTable("games", {
    * signed up ahead confirms they brought their gift before they can be called.
    */
   later: integer("later", { mode: "boolean" }).notNull().default(false),
+  /**
+   * The Game's phase and how many Players it has, kept in step with its log as each command is logged, so My Games
+   * lists them without replaying the log. Null in a row from before they were kept (or from an older backup): filled
+   * in from the log the first time the Game is listed.
+   */
+  phase: text("phase", { enum: ["setup", "playing", "finalRound", "ended"] }),
+  playerCount: integer("player_count"),
   /** Who adds Players: only the Host and Co-hosts ("host"), or people themselves from their phones too ("self"). */
   rosterMode: text("roster_mode", { enum: ["host", "self"] }).notNull().default("host"),
   /** The Game's rule for Posts: "open" (they appear at once), "approval" (each waits for a Host) or "paused" (no posting). */

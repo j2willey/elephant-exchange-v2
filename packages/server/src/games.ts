@@ -44,7 +44,8 @@ export function createGameLifecycle(deps: {
      */
     create(row: typeof games.$inferInsert, hostEmail: string, alsoWrite?: (tx: Tx) => void) {
       db.transaction((tx) => {
-        tx.insert(games).values(row).run();
+        // A new Game: in setup, with nobody yet (kept in step with its log from here on, see game-store.ts).
+        tx.insert(games).values({ phase: "setup", playerCount: 0, ...row }).run();
         people.addHost(tx, row.id, hostEmail);
         alsoWrite?.(tx);
       });
