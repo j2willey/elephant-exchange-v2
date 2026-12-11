@@ -8,7 +8,7 @@ import { PostPhoto } from "./Feed.js";
  * buttons or a swipe, closed with ✕ or Escape. So someone who missed the open can see what it is (and who's grinning
  * or frowning about it) without walking over.
  */
-export function GiftPostsViewer({ giftName, posts, onClose }: { giftName: string; posts: Post[]; onClose: () => void }) {
+export function GiftPostsViewer({ giftName, journey, posts, onClose }: { giftName: string; journey?: string; posts: Post[]; onClose: () => void }) {
   const [at, setAt] = useState(0);
   const close = useRef<HTMLButtonElement>(null);
   const swipeFrom = useRef<number | null>(null);
@@ -52,6 +52,7 @@ export function GiftPostsViewer({ giftName, posts, onClose }: { giftName: string
             ✕
           </button>
         </div>
+        {journey && <p className="viewer-journey muted">{journey}</p>}
         <PostPhoto post={post} className="viewer-photo" full />
         <p>
           <strong>{post.author}</strong>
@@ -78,7 +79,7 @@ export function GiftPostsViewer({ giftName, posts, onClose }: { giftName: string
  * For the laptop's Gift Tracker: a Gift's newest Photo as a small thumbnail and how many Posts are about it, either
  * of which opens them all. Nothing when there are none.
  */
-export function GiftMedia({ giftName, posts }: { giftName: string; posts: Post[] }) {
+export function GiftMedia({ giftName, journey, posts }: { giftName: string; journey?: string; posts: Post[] }) {
   const [open, setOpen] = useState(false);
   const photo = posts.find((p) => p.photo);
   if (posts.length === 0) return <span className="lc-gift-media" />;
@@ -93,7 +94,7 @@ export function GiftMedia({ giftName, posts }: { giftName: string; posts: Post[]
       <button type="button" className="secondary gift-count" aria-label={label} onClick={() => setOpen(true)}>
         📷 {posts.length}
       </button>
-      {open && <GiftPostsViewer giftName={giftName} posts={posts} onClose={() => setOpen(false)} />}
+      {open && <GiftPostsViewer giftName={giftName} {...(journey ? { journey } : {})} posts={posts} onClose={() => setOpen(false)} />}
     </span>
   );
 }

@@ -1,13 +1,14 @@
 import { Fragment, useEffect, useMemo, useState } from "react";
 import type { Emoji, GameView, Post } from "./api.js";
 import { Glyph } from "./Feed.js";
+import { journeyLine } from "./GiftJourney.js";
 
 /** One thing worth seeing again: a Photo, something funny someone said, a Pitch's tagline, or a fact of the night. */
 export type Highlight =
   | { kind: "photo"; key: string; url: string; smallUrl: string; caption: string | null; by: string; gift: string | null }
   | { kind: "quote"; key: string; text: string; by: string; gift: string | null; reactions: Emoji[] }
   | { kind: "tagline"; key: string; tagline: string; by: string; gift: string }
-  | { kind: "fact"; key: string; title: string; detail: string };
+  | { kind: "fact"; key: string; title: string; detail: string; journey?: string };
 
 /** Funny means reacted to: the most Reactions first, and short enough to read from across the room. */
 const MOST_QUOTES = 12;
@@ -41,7 +42,13 @@ export function highlightsOf(game: GameView, posts: Post[]): Highlight[] {
   const facts: Highlight[] = [];
   const mostStolen = [...game.gifts].sort((a, b) => b.steals - a.steals)[0];
   if (mostStolen && mostStolen.steals > 0)
-    facts.push({ kind: "fact", key: "most-stolen", title: mostStolen.name, detail: `Stolen ${mostStolen.steals} ${mostStolen.steals === 1 ? "time" : "times"}, the most of the night` });
+    facts.push({
+      kind: "fact",
+      key: "most-stolen",
+      title: mostStolen.name,
+      detail: `Stolen ${mostStolen.steals} ${mostStolen.steals === 1 ? "time" : "times"}, the most of the night`,
+      journey: journeyLine(game, mostStolen),
+    });
   const worst = giftName(game.vote.status === "closed" ? game.vote.winner : null);
   if (worst) facts.push({ kind: "fact", key: "worst-gift", title: worst, detail: "Voted the Worst Gift" });
   if (game.gifts.length > 0)
@@ -234,6 +241,7 @@ function Tile({ item }: { item: Highlight }) {
         <>
           <p className="hl-fact">{item.title}</p>
           <p className="hl-detail">{item.detail}</p>
+          {item.journey && <p className="hl-journey">{item.journey}</p>}
         </>
       );
   }
@@ -248,6 +256,6 @@ function describe(h: Highlight): string {
     case "tagline":
       return `${h.by}'s pitch for ${h.gift}: ${h.tagline}`;
     case "fact":
-      return `${h.title}: ${h.detail}`;
+      return `${h.title}: ${h.detail}${h.journey ? `. ${h.journey}` : ""}`;
   }
 }

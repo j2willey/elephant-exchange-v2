@@ -22,6 +22,8 @@ export function SamplePhone() {
     const at = Date.now();
     const game = {
       ...sampleGame,
+      // The picture's party has no journeys to show: each Gift as just opened by whoever holds it.
+      gifts: sampleGame.gifts.map((g) => ({ ...g, history: [{ kind: "opened", playerId: g.holderId }] })),
       clock: { ...sampleGame.clock, now: at, startedAt: Object.fromEntries(Object.keys(sampleGame.clock.startedAt).map((p) => [p, at - 4000])) },
     } as unknown as GameView;
     return {

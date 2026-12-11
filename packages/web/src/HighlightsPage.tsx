@@ -89,6 +89,7 @@ export function HighlightsPage() {
               <li key={f.key}>
                 <strong>{f.title}</strong>
                 <span className="muted">{f.detail}</span>
+                {f.journey && <span className="hp-journey">{f.journey}</span>}
               </li>
             ))}
           </ul>

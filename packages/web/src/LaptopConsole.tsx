@@ -3,6 +3,7 @@ import { CallNextButton, CallNextHint, canCallNext, CheckInList, SkipButton, Sta
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { RenameButton } from "./Rename.js";
 import { GiftMedia } from "./GiftPosts.js";
+import { GiftJourney, journeyLine } from "./GiftJourney.js";
 import { StaffMark } from "./Cohosts.js";
 import { GuestMarksLegend, PlayerEmail, SendInvitations } from "./GuestList.js";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
@@ -152,7 +153,7 @@ export function LaptopConsole({
           const takeable = stealing !== null && !takenBack;
           return (
             <li key={g.id} id={`gift-${g.id}`} tabIndex={-1} aria-label={g.name}>
-              <GiftMedia giftName={g.name} posts={aboutGift(posts, g.id).filter((p) => p.status === "visible")} />
+              <GiftMedia giftName={g.name} journey={journeyLine(game, g)} posts={aboutGift(posts, g.id).filter((p) => p.status === "visible")} />
               <span className="lc-gift-name">
                 <strong>{g.name}</strong>
                 {g.frozen && <span className="badge">Frozen</span>}
@@ -166,6 +167,7 @@ export function LaptopConsole({
                   </button>
                 )}
                 {g.description && <span className="gift-desc">{g.description}</span>}
+                <GiftJourney game={game} gift={g} />
                 <GiftPitch game={game} gift={g} posts={posts} reload={reloadFeed} />
               </span>
               <span className="muted">{g.holderId === null ? "On the table" : <>Held by <strong>{nameOf(g.holderId)}</strong></>}</span>

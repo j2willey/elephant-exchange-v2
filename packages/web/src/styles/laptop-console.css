@@ -409,6 +409,25 @@
   font-weight: 400;
 }
 
+/* A Gift's journey, under it on the phone's Gifts and the laptop's Gift Tracker once it's changed hands: folded to a line. */
+.gift-journey {
+  display: block;
+  font-size: 0.9em;
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.gift-journey summary {
+  cursor: pointer;
+  width: fit-content;
+}
+
+.gift-journey > span {
+  display: block;
+  padding: 2px 0 4px;
+  color: var(--ink);
+}
+
 .board-name {
   display: grid;
   min-width: 0;

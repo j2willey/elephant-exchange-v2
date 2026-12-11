@@ -52,6 +52,18 @@ describe("Commands over HTTP", () => {
     expect(await (await app.request(`/api/games/${id}`)).json()).toMatchObject({ active: ["bob"] });
   });
 
+  it("shows each Gift's journey, by Player id: who opened it and who stole it", async () => {
+    const { app, id, send } = await setup(scriptedDraw(["ann", "bob", "cat"]));
+    for (const name of ["Ann", "Bob", "Cat"]) await send({ type: "AddPlayer", playerId: name.toLowerCase(), name });
+    await send({ type: "StartGame" });
+    await send({ type: "OpenGift", playerId: "ann", giftId: "g1", name: "Socks" });
+    await send({ type: "Steal", playerId: "bob", giftId: "g1" });
+
+    expect(await (await app.request(`/api/games/${id}`)).json()).toMatchObject({
+      gifts: [{ id: "g1", history: [{ kind: "opened", playerId: "ann" }, { kind: "stolen", playerId: "bob" }] }],
+    });
+  });
+
   it("opens a Gift with no name, to be named later, and still wants one when it's named", async () => {
     const { id, app, send } = await setup(scriptedDraw(["ann", "bob"]));
     await send({ type: "AddPlayer", playerId: "ann", name: "Ann" });
