@@ -214,6 +214,14 @@ export function peopleRoutes<Result extends object>(deps: {
     return c.body(null, 204);
   });
 
+  // Everyone in the waiting room at once.
+  routes.post("/api/games/:id/asking/all", access.need("staff", "Only the Host and Co-hosts can add Players"), (c) => {
+    const { id } = c.var.access;
+    const added = people.answerAllAsks(id);
+    staffChanged(id);
+    return c.json({ added });
+  });
+
   routes.get("/api/games/:id/staff", access.need("staff", "Only the Host and Co-hosts"), (c) => {
     const { id, game } = c.var.access;
     return c.json({ staff: people.staffOf(id, game).map(({ playerId, role }) => ({ playerId, role }) satisfies Wire.StaffMember) });

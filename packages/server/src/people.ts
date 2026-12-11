@@ -268,7 +268,7 @@ export function createPeople<G, Result = unknown>(deps: {
   function watchers(gameId: string, game: G): { key: string; name: string | null }[] {
     const roles = staff(gameId);
     return [...knownPeople(gameId)]
-      .filter((who) => !roles.has(who) && !playerOf(gameId, who, game))
+      .filter((who) => !roles.has(who) && !playerOf(gameId, who, game) && !nameRow(gameId, who)?.asksToPlay)
       .map((who) => {
         const posted = db
           .select({ author: posts.author })
@@ -550,6 +550,16 @@ export function createPeople<G, Result = unknown>(deps: {
     return "refused" in added ? { added: null } : { added };
   }
 
+  /** The Host or a Co-host lets everyone in the waiting room in at once, each as a Player under the name they gave. */
+  function answerAllAsks(gameId: string): number {
+    let added = 0;
+    for (const { key } of askingToPlay(gameId, latest(gameId))) {
+      const answered = answerAsk(gameId, key, true);
+      if (!("refused" in answered) && answered.added) added++;
+    }
+    return added;
+  }
+
   /** A demo Player's stand-in email: "fay@example.com", or "fay2@example.com" when there's already a Fay. */
   function standInEmail(gameId: string, name: string): string {
     const base = name.toLowerCase().replace(/[^a-z0-9]/g, "") || "player";
@@ -608,6 +618,7 @@ export function createPeople<G, Result = unknown>(deps: {
     stopAsking,
     askingToPlay,
     answerAsk,
+    answerAllAsks,
     guestList,
     standInEmail,
     isMuted,

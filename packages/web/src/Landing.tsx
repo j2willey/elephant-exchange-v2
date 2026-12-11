@@ -459,7 +459,7 @@ const RECOMMENDED_WORDS: Record<keyof GameOptions, string> = {
   activeSlots: String(RECOMMENDED_OPTIONS.activeSlots),
   maxSteals: String(RECOMMENDED_OPTIONS.maxSteals),
   turnSeconds: `${RECOMMENDED_OPTIONS.turnSeconds} seconds`,
-  rosterMode: RECOMMENDED_OPTIONS.rosterMode === "host" ? "I'll enter them" : "Players sign up on their phones",
+  rosterMode: RECOMMENDED_OPTIONS.rosterMode === "host" ? "I'll enter them, or let them in from a waiting room" : "Players sign up on their phones and go straight in",
   approveNames: RECOMMENDED_OPTIONS.approveNames ? "on" : "off",
   moderation: { open: "Open", approval: "Approval", paused: "Paused" }[RECOMMENDED_OPTIONS.moderation],
 };
@@ -537,9 +537,9 @@ export function Playbook() {
           with the same email. Beside each name you'll see <em>not yet</em>, <em>✉ invited</em> or <em>✓ in</em>.
         </p>
         <p>
-          <strong>Brought a gift, but not on your list?</strong> When you enter the Players yourself, a guest can ask to
-          play from their phone. They show up under <em>Asking to play</em> on your console, and one tap on{" "}
-          <em>Add as Player</em> puts them in.
+          <strong>Brought a gift, but not on your list?</strong> When you let the Players in yourself, a guest can ask to
+          play from their phone. They wait under <em>Waiting room</em> on your console until you tap <em>Let in</em>, or{" "}
+          <em>Let everyone in</em>. It's a moment to check with anyone you don't know: did they bring a gift?
         </p>
         <p id="from-home">
           <strong>Someone joining from home?</strong> Send them the Game's link: they can follow along from wherever they

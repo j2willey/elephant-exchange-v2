@@ -44,6 +44,23 @@ describe("Asking to play, in a Host-entered Game", () => {
     expect(await game(eve)).toMatchObject({ asking: false, me: null, players: [] });
   });
 
+  it("lets the Host add everyone waiting at once, and leaves them out of the watchers meanwhile", async () => {
+    const { app, id, host, game, ask, listed, signedIn } = await setup();
+    const eve = await signedIn("eve@corp.example");
+    const fay = await signedIn("fay@corp.example");
+    await ask("Eve", eve);
+    await ask("Fay", fay);
+    const watchers = async () => ((await (await app.request(`/api/games/${id}/watchers`, { headers: { cookie: host } })).json()) as { watchers: unknown[] }).watchers;
+    expect(await watchers()).toEqual([]); // they're in the waiting room, not watching
+
+    expect((await app.request(`/api/games/${id}/asking/all`, post({}, eve))).status).toBe(403);
+    const res = await app.request(`/api/games/${id}/asking/all`, post({}, host));
+    expect(await res.json()).toEqual({ added: 2 });
+    expect(await listed()).toEqual([]);
+    expect((await game(host)).players.map((p) => p.name).sort()).toEqual(["Eve", "Fay"]);
+    expect((await game(fay)).me).not.toBeNull();
+  });
+
   it("can be taken back", async () => {
     const { app, id, game, ask, listed, signedIn } = await setup();
     const eve = await signedIn("eve@corp.example");

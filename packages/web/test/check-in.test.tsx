@@ -77,6 +77,25 @@ describe("Check-in, on the Host's console", () => {
     expect([...game.active, ...game.onDeck].map((p) => game.players.find((x) => x.id === p)!.name).sort()).toEqual(["Ann", "Cat"]);
   });
 
+  it("checks an optional count of the gifts on the table against the Players, before starting", async () => {
+    const { host, id, user } = await lunchSwap({ later: false });
+    openApp(host, `/games/${id}`);
+    const count = await screen.findByRole("spinbutton", { name: /gifts on the table/i });
+    expect(screen.getByText(/if you count the gifts/i)).toBeInTheDocument();
+
+    await user.type(count, "2");
+    expect(screen.getByText(/they don't match/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^start game$/i }));
+    expect(screen.getByRole("group", { name: /start anyway/i })).toHaveTextContent(/you counted 2 gifts for 3 players/i);
+    await user.click(screen.getByRole("button", { name: /not yet/i }));
+
+    await user.clear(count);
+    await user.type(count, "3");
+    expect(screen.getByText(/it matches/i)).toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: /^start game$/i }));
+    await waitFor(async () => expect((await host.game(id))!.phase).toBe("playing"));
+  });
+
   it("is the same on a laptop", async () => {
     screenWidth(true);
     const { host, id, user } = await lunchSwap();

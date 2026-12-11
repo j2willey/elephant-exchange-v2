@@ -104,8 +104,8 @@ test("the Host enters the Players: one signs in with the email the Host has, one
   await signIn(dan, email("Dan"));
   await expect(dan).toHaveURL(gameUrl);
   await playOrWatch(dan, true);
-  const asking = host.getByRole("region", { name: /asking to play/i });
-  await asking.getByRole("listitem", { name: "Dan" }).getByRole("button", { name: /add as player/i }).click();
+  const asking = host.getByRole("region", { name: /waiting room/i });
+  await asking.getByRole("listitem", { name: "Dan" }).getByRole("button", { name: /^let in$/i }).click();
   await expect(roster(host).getByText("Dan", { exact: true })).toBeVisible();
   await playingAs(dan, "Dan");
 

@@ -141,7 +141,7 @@ describe("Joining a Game from a phone", () => {
     await waitFor(() => expect(rosterNames()).toEqual(["Ann", "Dan"]));
   });
 
-  it("shows the Host who's asking to play, to add with a tap or not", async () => {
+  it("shows the Host who's in the waiting room, to let in with a tap or not", async () => {
     const { signedIn } = await startServer();
     const host = await signedIn("host@example.com");
     const id = await host.createGame({ name: "Office swap", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3 } });
@@ -150,12 +150,28 @@ describe("Joining a Game from a phone", () => {
     openApp(host, `/games/${id}`);
     const user = userEvent.setup();
 
-    const card = await screen.findByRole("region", { name: /asking to play/i });
-    await user.click(within(within(card).getByRole("listitem", { name: "Dan" })).getByRole("button", { name: /add as player/i }));
+    const card = await screen.findByRole("region", { name: /waiting room/i });
+    expect(screen.getByLabelText("Headcount")).toHaveTextContent(/0 playing.*2 in the waiting room.*0 watching/);
+    await user.click(within(within(card).getByRole("listitem", { name: "Dan" })).getByRole("button", { name: /let in/i }));
     await user.click(within(within(card).getByRole("listitem", { name: "Eve" })).getByRole("button", { name: /not playing/i }));
 
-    await waitFor(() => expect(screen.queryByRole("region", { name: /asking to play/i })).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByRole("region", { name: /waiting room/i })).not.toBeInTheDocument());
     await waitFor(() => expect(rosterNames()).toEqual(["Dan"]));
+  });
+
+  it("lets the Host let everyone in the waiting room in at once", async () => {
+    const { signedIn } = await startServer();
+    const host = await signedIn("host@example.com");
+    const id = await host.createGame({ name: "Office swap", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3 } });
+    await (await signedIn("dan@example.com")).askToPlay(id, "Dan");
+    await (await signedIn("eve@example.com")).askToPlay(id, "Eve");
+    openApp(host, `/games/${id}`);
+    const user = userEvent.setup();
+
+    const card = await screen.findByRole("region", { name: /waiting room/i });
+    await user.click(within(card).getByRole("button", { name: /let everyone in/i }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: /waiting room/i })).not.toBeInTheDocument());
+    await waitFor(() => expect(rosterNames().sort()).toEqual(["Dan", "Eve"]));
   });
 
   it("can take back asking to play, and ask again", async () => {
@@ -172,7 +188,7 @@ describe("Joining a Game from a phone", () => {
     expect(ask).toBeDisabled(); // until they tick that they brought a gift
     await user.click(screen.getByRole("checkbox", { name: /i brought a wrapped gift/i }));
     await user.click(ask);
-    expect(await screen.findByText(/you've asked to play/i)).toBeInTheDocument();
+    expect(await screen.findByText(/you're in the waiting room/i)).toBeInTheDocument();
     expect(await host.askingToPlay(id)).toHaveLength(1);
     await user.click(screen.getByRole("button", { name: /take it back/i }));
     expect(await screen.findByRole("button", { name: /ask the host to add me/i })).toBeInTheDocument();

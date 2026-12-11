@@ -17,8 +17,21 @@ const notCheckedIn = (game: GameView) => game.players.filter((p) => game.checkIn
  * The Host's way to begin, where Start game was: in a Game made for later, Open check-in first, as people arrive;
  * then Start game, which asks first if anyone hasn't checked in. The consoles show the CheckInList above it.
  */
-export function StartControls({ game, send, openCheckIn }: { game: GameView; send: (c: Command) => Promise<void>; openCheckIn: () => Promise<void> }) {
+export function StartControls({
+  game,
+  send,
+  openCheckIn,
+  waitingRoom = 0,
+}: {
+  game: GameView;
+  send: (c: Command) => Promise<void>;
+  openCheckIn: () => Promise<void>;
+  /** How many are still in the waiting room, asking to play. */
+  waitingRoom?: number;
+}) {
   const [asking, setAsking] = useState(false);
+  // Gifts on the table, if the Host counts them: optional, since a pile of packages is hard to count.
+  const [gifts, setGifts] = useState("");
   if (game.phase !== "setup") return null;
   const { open, waiting } = game.checkIn;
 
@@ -34,18 +47,37 @@ export function StartControls({ game, send, openCheckIn }: { game: GameView; sen
     );
 
   const ready = game.players.length - waiting.length;
+  const counted = /^\d+$/.test(gifts.trim()) ? Number(gifts.trim()) : null;
+  const notes: string[] = [];
+  if (waiting.length > 0)
+    notes.push(`${people(waiting.length)} ${waiting.length === 1 ? "hasn't" : "haven't"} checked in yet. They won't be called unless they check in.`);
+  if (waitingRoom > 0)
+    notes.push(`${people(waitingRoom)} ${waitingRoom === 1 ? "is" : "are"} still in the waiting room. You can let them in later; they'll join those not called yet.`);
+  if (counted !== null && counted !== ready)
+    notes.push(`You counted ${counted} ${counted === 1 ? "gift" : "gifts"} for ${ready} ${ready === 1 ? "Player" : "Players"}. Worth a quick check before you start.`);
   const start = () => {
     setAsking(false);
     void send({ type: "StartGame" });
   };
   return (
     <>
+      <label className="gift-count">
+        Gifts on the table <span className="muted">(optional)</span>{" "}
+        <input type="number" inputMode="numeric" min={0} value={gifts} onChange={(e) => setGifts(e.target.value)} aria-describedby="gift-count-hint" />
+      </label>
+      <p id="gift-count-hint" className="muted hint">
+        {counted === null
+          ? "If you count the gifts, we'll check it against the Players."
+          : counted === ready
+            ? `✓ ${counted} gifts, ${ready} Players: it matches.`
+            : `${counted} ${counted === 1 ? "gift" : "gifts"}, ${ready} ${ready === 1 ? "Player" : "Players"}: they don't match.`}
+      </p>
       {asking ? (
         <div className="stack start-anyway" role="group" aria-label="Start anyway?">
-          <p>
-            {people(waiting.length)} {waiting.length === 1 ? "hasn't" : "haven't"} checked in yet. They won't be called
-            unless they check in. Start anyway?
-          </p>
+          {notes.map((n) => (
+            <p key={n}>{n}</p>
+          ))}
+          <p>Start anyway?</p>
           <div className="inline">
             <button onClick={start}>Start anyway</button>
             <button className="secondary" onClick={() => setAsking(false)}>
@@ -54,7 +86,7 @@ export function StartControls({ game, send, openCheckIn }: { game: GameView; sen
           </div>
         </div>
       ) : (
-        <button disabled={ready < 2} onClick={() => (waiting.length > 0 ? setAsking(true) : start())}>
+        <button disabled={ready < 2} onClick={() => (notes.length > 0 ? setAsking(true) : start())}>
           Start game
         </button>
       )}

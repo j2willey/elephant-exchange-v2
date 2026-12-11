@@ -881,6 +881,11 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       return (await postJson(`/api/games/${encodeURIComponent(gameId)}/asking`, { key, add })).ok;
     },
 
+    /** The Staff let everyone in the waiting room in, as Players. */
+    async letEveryoneIn(gameId: string): Promise<boolean> {
+      return (await postJson(`/api/games/${encodeURIComponent(gameId)}/asking/all`, {})).ok;
+    },
+
     /** For the Staff: Players who took themselves off the Players lately, for a note until someone says OK. */
     async leftPlayers(gameId: string): Promise<LeftPlayer[]> {
       const res = await fetchFn(`/api/games/${encodeURIComponent(gameId)}/left`);

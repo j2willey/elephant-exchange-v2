@@ -29,9 +29,11 @@ export const OPTION_HELP: Record<keyof GameOptions, ReactNode> = {
   ),
   rosterMode: (
     <>
-      <strong>I'll enter them:</strong> you or a Co-host type the names, or paste the guest list from an email or a
-      spreadsheet. <strong>Players sign up on their phones:</strong> guests scan the QR code or follow the link and add
-      themselves as they arrive. Either way, you can add, rename or remove anyone.
+      <strong>Waiting room:</strong> you or a Co-host type the names, or paste the guest list from an email or a
+      spreadsheet. Guests who scan the QR code and say they brought a gift wait until you or a Co-host lets them in, one
+      at a time or all at once, so you can check with anyone you're not sure of. <strong>Straight in:</strong> guests
+      who say they brought a gift add themselves as Players as they arrive. Either way, you can add, rename or remove
+      anyone.
     </>
   ),
   approveNames: (
@@ -135,11 +137,11 @@ export function GameOptionFields({ value, onChange }: { value: OptionDraft; onCh
           <legend className="visually-hidden">Who adds the Players?</legend>
           <label>
             <input type="radio" name="roster-mode" checked={value.rosterMode === "host"} onChange={() => set("rosterMode", "host")} />
-            I'll enter them
+            I'll enter them, or let them in from a waiting room
           </label>
           <label>
             <input type="radio" name="roster-mode" checked={value.rosterMode === "self"} onChange={() => set("rosterMode", "self")} />
-            Players sign up on their phones
+            Players sign up on their phones and go straight in
           </label>
         </fieldset>
       </Labelled>
@@ -172,7 +174,7 @@ export function optionsInWords(o: GameOptions): string {
     o.activeSlots === 1 ? "1 Player at a time" : `${o.activeSlots} Players at a time`,
     o.maxSteals === 0 ? "no Steals" : `Frozen after ${o.maxSteals} ${o.maxSteals === 1 ? "Steal" : "Steals"}`,
     o.turnSeconds === 0 ? "no timer" : `${o.turnSeconds}-second timer`,
-    o.rosterMode === "self" ? "guests sign up on their phones" : "you enter the Players",
+    o.rosterMode === "self" ? "guests sign up on their phones" : "you let the Players in",
     ...(o.approveNames ? ["names approved first"] : []),
     o.moderation === "open" ? "open Chat" : o.moderation === "approval" ? "Posts approved first" : "Chat paused",
   ].join(" · ");

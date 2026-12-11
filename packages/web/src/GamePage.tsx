@@ -1,4 +1,4 @@
-import { useWatchers, Watching } from "./Watching.js";
+import { Headcount, useWatchers, Watching } from "./Watching.js";
 import { Pacing } from "./Pacing.js";
 import { Reconnecting } from "./Reconnecting.js";
 import { CallNextButton, CallNextHint, canCallNext, CheckInList, LeftPanel, StartControls } from "./CheckIn.js";
@@ -23,7 +23,7 @@ import { FeedbackCard } from "./Feedback.js";
 import { HighlightsLink } from "./HighlightsPage.js";
 import { BeforeTheParty } from "./HostTips.js";
 import { UndoButton } from "./Undo.js";
-import { AskingToPlayPanel, CopyInvitation, useWelcomeReturn } from "./Welcome.js";
+import { AskingToPlayPanel, CopyInvitation, useAskingToPlay, useWelcomeReturn } from "./Welcome.js";
 import { DemoHint } from "./Demo.js";
 import { InviteQr } from "./InviteQr.js";
 import { GuestView, JoinPanel } from "./GuestView.js";
@@ -40,6 +40,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   const staffRole = useStaff(game, staffChanges);
   const guestList = useGuestList(game, staffChanges);
   const watchers = useWatchers(game, staffChanges);
+  const waitingRoom = useAskingToPlay(game, staffChanges);
   const guestOf = (playerId: string) => guestList.find((e) => e.playerId === playerId);
   const [error, setError] = useState<string | null>(null);
   // The Game's QR code over a Host's phone console, for someone in the room to scan.
@@ -79,6 +80,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   const players = (
     <section className="card">
       <h2>Players ({game.players.length})</h2>
+      {runs && <Headcount game={game} waiting={waitingRoom.asking.length} watchers={watchers.length} />}
       {game.players.length === 0 ? (
         <p className="muted">No players yet.</p>
       ) : (
@@ -107,7 +109,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
       {runs && <CheckInList game={game} send={send} />}
       {runs && game.phase === "setup" && (
         <>
-          <StartControls game={game} send={send} openCheckIn={openCheckIn} />
+          <StartControls game={game} send={send} openCheckIn={openCheckIn} waitingRoom={waitingRoom.asking.length} />
           <p className="playbook-nudge">
             📖 Before the party: the <Link to="/guide">Host's Guide</Link> explains how it all works.
           </p>
@@ -187,7 +189,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
       <Reconnecting connection={connection} />
       <DemoHint game={game} />
       <NamesToApprove game={game} changes={staffChanges} />
-      <AskingToPlayPanel game={game} changes={staffChanges} />
+      <AskingToPlayPanel game={game} asking={waitingRoom.asking} reload={waitingRoom.reload} />
       <LeftPanel game={game} changes={staffChanges} />
       <LaptopConsole
         game={game}
@@ -201,6 +203,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
         guestOf={guestOf}
         guestList={guestList}
         watchers={watchers}
+        waitingRoom={waitingRoom.asking.length}
         resetTimer={async (playerId) => {
           const next = await api.resetTimer(game.id, playerId);
           if (next) accept(next);
@@ -253,7 +256,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
         joinOffered && <JoinPanel game={game} onJoined={accept} host />
       )}
       <NamesToApprove game={game} changes={staffChanges} />
-      <AskingToPlayPanel game={game} changes={staffChanges} />
+      <AskingToPlayPanel game={game} asking={waitingRoom.asking} reload={waitingRoom.reload} />
       <LeftPanel game={game} changes={staffChanges} />
       <BeforeTheParty game={game} />
 
@@ -363,7 +366,7 @@ function Settings({ game }: { game: GameView }) {
     <p className="muted">
       {activeSlots === 1 ? "1 player takes a turn at once" : `${activeSlots} players take a turn at once`} ·{" "}
       {maxSteals === 0 ? "no steals" : `Gifts are frozen after ${maxSteals} ${maxSteals === 1 ? "steal" : "steals"}`} ·{" "}
-      {game.rosterMode === "self" ? "Players can sign up on their phones" : "the Host enters the Players"}
+      {game.rosterMode === "self" ? "Players can sign up on their phones" : "the Host lets the Players in"}
     </p>
   );
 }
