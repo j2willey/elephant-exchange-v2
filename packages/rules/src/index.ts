@@ -545,6 +545,23 @@ export function checkIn(state: GameState): { open: boolean; waiting: PlayerId[] 
   return { open: state.checkIn, waiting: state.players.filter((p) => !p.confirmed).map((p) => p.id) };
 }
 
+/**
+ * What makes two Names the same to the ear, as the Host calls them out: case, accents, punctuation and spacing
+ * don't count, so "jim", "Jim " and "JIM" are one Name, and "José" is "Jose". Names must differ by this in a Game
+ * (Jim, 2026-12-11): two Jims add an initial ("Jim W.").
+ */
+export function nameKey(name: string): string {
+  return name
+    .normalize("NFKD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+/** Names in A to Z order, as people read them: "ann" with "Ann", "Émile" with "Emile", "Bob 2" before "Bob 10". */
+export const byName = (a: string, b: string): number => a.localeCompare(b, undefined, { sensitivity: "base", numeric: true });
+
 export function roster(state: GameState): { id: PlayerId; name: string }[] {
   return state.players.map((p) => ({ id: p.id, name: p.name }));
 }

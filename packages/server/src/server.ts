@@ -799,6 +799,11 @@ export function createServer({
     // A Game made for later starts once check-in has opened, so nobody who signed up ahead is called unchecked.
     if (cmd.type === "StartGame" && game.later && !checkIn(game.state).open && phase(game.state) === "setup")
       return c.json({ code: "CheckInFirst", message: "Open check-in first, as people arrive" }, 409);
+    // Names must differ as the Host calls them out (Jim, 2026-12-11): a second Jim gets an initial.
+    if (cmd.type === "AddPlayer") {
+      const taken = people.nameTaken(id, game, cmd.name, {});
+      if (taken) return c.json({ code: taken.refused, message: taken.message }, 409);
+    }
     const standIn = game.demo && cmd.type === "AddPlayer" ? people.standInEmail(id, cmd.name) : undefined;
     const result = run(id, cmd, (tx) => {
       if (standIn && cmd.type === "AddPlayer") people.linkPlayer(tx, id, cmd.playerId, standIn);

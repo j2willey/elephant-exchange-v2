@@ -45,6 +45,13 @@ function setup() {
   return { db, store, feed, people, signals, game, joinAs, fresh: make };
 }
 
+
+/** Who a Post goes up as, for a name that isn't refused. */
+const posting = <T extends object | undefined>(said: T) => {
+  if (said && "refused" in said) throw new Error(`refused: ${JSON.stringify(said)}`);
+  return said as Exclude<T, { refused: unknown }>;
+};
+
 describe("People in a Game", () => {
   it("knows the Host, and lets them play as a Player with a turn like anyone's", () => {
     const { people, game, fresh, store } = setup();
@@ -207,19 +214,19 @@ describe("People in a Game", () => {
     it("posts a Player under their Roster name, and a Guest under the name they give, theirs from then on", () => {
       const { people, joinAs } = setup();
       joinAs("ann", "ann@x");
-      expect(people.nameToPostAs("g", "ann@x", "Queen Ann")?.author).toBe("Ann");
+      expect(posting(people.nameToPostAs("g", "ann@x", "Queen Ann"))?.author).toBe("Ann");
       expect(people.nameToPostAs("g", "gus@x", undefined)).toBeUndefined();
 
-      const gus = people.nameToPostAs("g", "gus@x", "Gus")!;
+      const gus = posting(people.nameToPostAs("g", "gus@x", "Gus"))!;
       expect(gus.author).toBe("Gus");
       gus.settle();
-      expect(people.nameToPostAs("g", "gus@x", undefined)?.author).toBe("Gus");
+      expect(posting(people.nameToPostAs("g", "gus@x", undefined))?.author).toBe("Gus");
     });
 
     it("under Approve names, holds a Guest's new name and posts them as Guest until the Staff approve it", () => {
       const { people, store, signals } = setup();
       store.change("g", () => ({ approveNames: true }));
-      const gus = people.nameToPostAs("g", "gus@x", "Gus")!;
+      const gus = posting(people.nameToPostAs("g", "gus@x", "Gus"))!;
       expect(gus.author).toBe("Guest");
       gus.settle();
       expect(people.nameIn("g", "gus@x", store.get("g")!)).toEqual({ name: null, locked: false, pending: "Gus" });

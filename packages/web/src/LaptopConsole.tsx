@@ -25,6 +25,7 @@ import { BeforeTheParty } from "./HostTips.js";
 import { UndoButton } from "./Undo.js";
 import { GiftFilter, matchesFilter } from "./GiftFilter.js";
 import { Pacing } from "./Pacing.js";
+import { NameOrderToggle, playersAtoZ, rosterClash, useNameOrder } from "./PlayerNames.js";
 
 type Player = GameView["players"][number];
 type Gift = GameView["gifts"][number];
@@ -81,6 +82,7 @@ export function LaptopConsole({
   const [editing, setEditing] = useState<Gift | null>(null);
   const [inviting, setInviting] = useState(false);
   const [shown, setShown] = useState<"participants" | "gifts">("participants");
+  const [order, setOrder] = useNameOrder();
   const playing = game.phase === "playing" || game.phase === "finalRound";
   // Once every Turn is done the end is near: End Game joins the menu bar too, for a Host who never noticed the foot.
   const nearTheEnd = game.phase === "finalRound" || (game.phase === "playing" && game.active.length === 0 && game.gifts.length > 0);
@@ -123,8 +125,9 @@ export function LaptopConsole({
     ) : (
       <>
         <TimerNote game={game} />
+        {game.players.length > 3 && <NameOrderToggle order={order} onChange={setOrder} setup={game.phase === "setup"} />}
         <ul className="lc-players">
-          {inPlayOrder(game).map((p) => (
+          {(order === "az" ? playersAtoZ(game.players) : inPlayOrder(game)).map((p) => (
             <ParticipantRow
               key={p.id}
               game={game}
@@ -266,7 +269,7 @@ export function LaptopConsole({
                 Final Round · {game.leftoverGifts} unopened {game.leftoverGifts === 1 ? "gift" : "gifts"} left
               </p>
             )}
-            <AddParticipant onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />
+            <AddParticipant players={game.players} onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />
             {game.phase === "setup" && <RosterPaste gameId={game.id} roster={game.players.map((p) => p.name)} onAdd={(name) => send({ type: "AddPlayer", playerId: crypto.randomUUID(), name })} />}
             <CheckInList game={game} send={send} />
             {game.phase === "setup" && (
@@ -461,26 +464,40 @@ function ParticipantRow({
   );
 }
 
-/** Quick entry, as in v1: the box clears and keeps focus for the next name. */
-function AddParticipant({ onAdd }: { onAdd: (name: string) => Promise<void> }) {
+/**
+ * Quick entry, as in v1: the box clears and keeps focus for the next name. A name already playing stays in the box,
+ * with why, for the Host to add an initial.
+ */
+function AddParticipant({ players, onAdd }: { players: readonly Player[]; onAdd: (name: string) => Promise<void> }) {
   const [name, setName] = useState("");
+  const [clash, setClash] = useState<string | null>(null);
   async function submit(e: FormEvent) {
     e.preventDefault();
     const trimmed = name.trim();
     if (!trimmed) return;
+    const taken = rosterClash(players, trimmed);
+    setClash(taken);
+    if (taken) return;
     setName("");
     await onAdd(trimmed);
   }
   return (
-    <form className="inline" onSubmit={submit}>
-      <label htmlFor="lc-name" className="visually-hidden">
-        Participant's name
-      </label>
-      <input id="lc-name" placeholder="Name" autoComplete="off" autoCapitalize="words" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
-      <button type="submit" disabled={!name.trim()}>
-        Add
-      </button>
-    </form>
+    <>
+      <form className="inline" onSubmit={submit}>
+        <label htmlFor="lc-name" className="visually-hidden">
+          Participant's name
+        </label>
+        <input id="lc-name" placeholder="Name" autoComplete="off" autoCapitalize="words" maxLength={100} value={name} onChange={(e) => setName(e.target.value)} />
+        <button type="submit" disabled={!name.trim()}>
+          Add
+        </button>
+      </form>
+      {clash && (
+        <p className="error" role="alert">
+          {clash}
+        </p>
+      )}
+    </>
   );
 }
 

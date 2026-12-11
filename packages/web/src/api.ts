@@ -160,7 +160,14 @@ export type RenameWho = { playerId: string } | { postId: string } | { key: strin
 export const isReturnPath = (path: string) => /^\/(?![/\\])[\x21-\x7e]*$/.test(path) && path.length <= 200;
 
 
-export type CommandResult = { ok: true; game: SharedGame } | { ok: false; code: RuleErrorCode | "CheckInFirst" | "YourTurn" | "Forbidden" | "Failed"; message: string };
+export type CommandResult = { ok: true; game: SharedGame } | { ok: false; code: RuleErrorCode | "CheckInFirst" | "YourTurn" | "NameTaken" | "Forbidden" | "Failed"; message: string };
+
+/** Why a name was refused: someone else in the Game goes by it, in words to show; or another failure. */
+async function refusalOf(res: Response, otherwise = "That didn't work. Please try again."): Promise<string> {
+  if (res.status !== 409) return otherwise;
+  const body = (await res.json().catch(() => ({}))) as { message?: string; error?: string };
+  return body.message ?? body.error ?? otherwise;
+}
 
 export interface ApiOptions {
   /** Where live updates come from; the page's own origin when left out. */
@@ -803,7 +810,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     async post(
       gameId: string,
       { photo, ...post }: { text: string; name?: string; giftId?: string; replyTo?: string; photo?: Blob },
-    ): Promise<"posted" | "paused" | "muted" | "tooSoon" | "notPhoto" | "tooBig" | "failed"> {
+    ): Promise<"posted" | "paused" | "muted" | "nameTaken" | "tooSoon" | "notPhoto" | "tooBig" | "failed"> {
       const path = `/api/games/${encodeURIComponent(gameId)}/posts`;
       let res: Response;
       if (photo) {
@@ -815,7 +822,10 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
         res = await postJson(path, post);
       }
       if (res.status === 201) return "posted";
-      if (res.status === 409) return ((await res.json().catch(() => ({}))) as { code?: string }).code === "Muted" ? "muted" : "paused";
+      if (res.status === 409) {
+        const code = ((await res.json().catch(() => ({}))) as { code?: string }).code;
+        return code === "Muted" ? "muted" : code === "NameTaken" ? "nameTaken" : "paused";
+      }
       if (res.status === 429) return "tooSoon";
       if (res.status === 413) return "tooBig";
       if (res.status === 400 && photo) return "notPhoto";
@@ -854,14 +864,19 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     },
 
     /** Changes the name the person looking goes by in this Game, unless the Host has locked it. */
-    async changeMyName(gameId: string, name: string): Promise<"ok" | "waiting" | "locked" | "failed"> {
+    async changeMyName(gameId: string, name: string): Promise<"ok" | "waiting" | "locked" | "failed" | { taken: string }> {
       const res = await postJson(`/api/games/${encodeURIComponent(gameId)}/me/name`, { name });
-      return res.status === 204 ? "ok" : res.status === 202 ? "waiting" : res.status === 409 ? "locked" : "failed";
+      if (res.status === 409) {
+        const body = (await res.json().catch(() => ({}))) as { code?: string; message?: string };
+        return body.code === "NameTaken" ? { taken: body.message ?? "Someone here already goes by that name." } : "locked";
+      }
+      return res.status === 204 ? "ok" : res.status === 202 ? "waiting" : "failed";
     },
 
     /** In a Host-entered Game: asks the Host to add the person looking as a Player, by this name. */
-    async askToPlay(gameId: string, name: string): Promise<boolean> {
-      return (await postJson(`/api/games/${encodeURIComponent(gameId)}/ask-to-play`, { name })).ok;
+    async askToPlay(gameId: string, name: string): Promise<{ ok: true } | { ok: false; message: string }> {
+      const res = await postJson(`/api/games/${encodeURIComponent(gameId)}/ask-to-play`, { name });
+      return res.ok ? { ok: true } : { ok: false, message: await refusalOf(res) };
     },
 
     /** Takes back a request to play. */
@@ -877,13 +892,15 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     },
 
     /** The Staff add someone asking to play as a Player, or not. */
-    async answerAsk(gameId: string, key: string, add: boolean): Promise<boolean> {
-      return (await postJson(`/api/games/${encodeURIComponent(gameId)}/asking`, { key, add })).ok;
+    async answerAsk(gameId: string, key: string, add: boolean): Promise<{ ok: true } | { ok: false; message: string }> {
+      const res = await postJson(`/api/games/${encodeURIComponent(gameId)}/asking`, { key, add });
+      return res.ok ? { ok: true } : { ok: false, message: await refusalOf(res) };
     },
 
-    /** The Staff let everyone in the waiting room in, as Players. */
-    async letEveryoneIn(gameId: string): Promise<boolean> {
-      return (await postJson(`/api/games/${encodeURIComponent(gameId)}/asking/all`, {})).ok;
+    /** The Staff let everyone in the waiting room in, as Players; `stayed`: those whose name someone else goes by. */
+    async letEveryoneIn(gameId: string): Promise<{ added: number; stayed: string[] } | null> {
+      const res = await postJson(`/api/games/${encodeURIComponent(gameId)}/asking/all`, {});
+      return res.ok ? ((await res.json()) as { added: number; stayed: string[] }) : null;
     },
 
     /** For the Staff: Players who took themselves off the Players lately, for a note until someone says OK. */
@@ -905,14 +922,15 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       return ((await res.json()) as { pending: PendingName[] }).pending;
     },
 
-    async approveName(gameId: string, key: string): Promise<boolean> {
-      return (await postJson(`/api/games/${encodeURIComponent(gameId)}/names/approve`, { key })).status === 204;
+    async approveName(gameId: string, key: string): Promise<{ ok: true } | { ok: false; message: string }> {
+      const res = await postJson(`/api/games/${encodeURIComponent(gameId)}/names/approve`, { key });
+      return res.status === 204 ? { ok: true } : { ok: false, message: await refusalOf(res) };
     },
 
     /** The Host or a Co-host renames a Player, or whoever wrote a Post, everywhere; `locked` keeps them from changing it. */
-    async rename(gameId: string, who: RenameWho, name: string, locked: boolean): Promise<boolean> {
+    async rename(gameId: string, who: RenameWho, name: string, locked: boolean): Promise<{ ok: true } | { ok: false; message: string }> {
       const res = await postJson(`/api/games/${encodeURIComponent(gameId)}/names`, { ...who, name, locked });
-      return res.status === 204;
+      return res.status === 204 ? { ok: true } : { ok: false, message: await refusalOf(res) };
     },
 
     /** Hides a Post (with every reply under it, given `thread`), or shows it again with whatever was hidden with it. */

@@ -52,6 +52,8 @@ export interface Viewer {
 export interface AskingToPlay {
   key: string;
   name: string;
+  /** Why they can't be let in under that name yet: someone else goes by it, so the Staff rename them first. */
+  clash: string | null;
 }
 /** For the Host and Co-hosts: a Player who took themselves off the Players, and when (ms since 1970). */
 export interface LeftPlayer {

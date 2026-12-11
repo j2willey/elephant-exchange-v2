@@ -47,7 +47,8 @@ export function feedRoutes(deps: {
   photos: ReturnType<typeof photoStore>;
   now: () => Date;
   /** The name someone's Post goes up under (People's rules), and making a new name theirs once it's going ahead. */
-  nameToPostAs: (id: string, email: string, asked: string | undefined) => { author: string; settle: () => void } | undefined;
+  /** Who a Post goes up as; a refusal when the name they gave is someone else's already. */
+  nameToPostAs: (id: string, email: string, asked: string | undefined) => { author: string; settle: () => void } | { refused: string; message: string } | undefined;
   noteFeature: (gameId: string, feature: string) => void;
   /** People's Muted flag. */
   setMuted: (gameId: string, email: string, muted: boolean, minutes?: number) => void;
@@ -86,6 +87,7 @@ export function feedRoutes(deps: {
     if (no) return refused(c, no);
     const name = nameToPostAs(id, email, body.data.name);
     if (!name) return c.json({ error: "Say what name to post as" }, 400);
+    if ("refused" in name) return c.json({ code: name.refused, error: name.message, message: name.message }, 409);
 
     const photo = upload && (await preparePhoto(new Uint8Array(await upload.arrayBuffer())));
     if (upload && !photo) return c.json({ error: "That doesn't look like a photo we can use" }, 400);
