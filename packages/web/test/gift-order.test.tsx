@@ -123,6 +123,31 @@ describe("Hiding the Frozen Gifts on a phone", () => {
     await waitFor(() => expect(gifts()).toEqual(["Ann's mug"]));
   });
 
+  it("says so, not a blank list, when every opened Gift is Frozen and they're hidden", async () => {
+    const { host, id, last, user } = await opened(1);
+    await host.command(id, { type: "Steal", playerId: last, giftId: "ann" }); // Ann's mug: Frozen, the only one
+
+    await user.click(await screen.findByRole("button", { name: /hide frozen \(1\)/i }));
+    expect(screen.getByText("All opened gifts are Frozen.")).toBeInTheDocument();
+    expect(screen.queryByText(/no gifts match/i)).not.toBeInTheDocument();
+  });
+
+  it("says every opened Gift is Frozen in a big Game too, and No gifts match only for a search", async () => {
+    const { host, id, last, user } = await opened(11);
+    // Each Victim steals the next Gift along, so all 11 end up Frozen.
+    const thieves = [last, "ann", "bob", "cat", "dan", "eve", "fay", "gus", "hal", "ivy", "jo"];
+    const gifts = ["ann", "bob", "cat", "dan", "eve", "fay", "gus", "hal", "ivy", "jo", "kim"];
+    for (const [i, thief] of thieves.entries()) await host.command(id, { type: "Steal", playerId: thief, giftId: gifts[i]! });
+
+    await user.click(await screen.findByRole("button", { name: /hide frozen \(11\)/i }));
+    expect(screen.getByText("All opened gifts are Frozen.")).toBeInTheDocument();
+    expect(screen.queryByText(/no gifts match/i)).not.toBeInTheDocument();
+
+    await user.type(screen.getByRole("searchbox", { name: /filter gifts or holders/i }), "zebra");
+    expect(screen.getByText("No gifts match.")).toBeInTheDocument();
+    expect(screen.queryByText(/all opened gifts are frozen/i)).not.toBeInTheDocument();
+  });
+
   it("has no search box for a handful of Gifts", async () => {
     await opened(4);
     expect(screen.queryByRole("searchbox")).not.toBeInTheDocument();

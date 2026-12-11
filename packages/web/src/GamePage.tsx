@@ -950,7 +950,12 @@ export function Gifts({
           )}
         </div>
       )}
-      {searching && shown.length === 0 && <p className="muted">No gifts match.</p>}
+      {shown.length === 0 &&
+        (searching && query.trim() !== "" ? (
+          <p className="muted">No gifts match.</p>
+        ) : (
+          hiding && <p className="muted">All opened gifts are Frozen.</p>
+        ))}
       <ul className="gifts" aria-label="Gifts">
         {shown.map((g) => (
           <li key={g.id} id={`gift-${g.id}`} tabIndex={-1} aria-label={g.name} className={isStarred(g.id) ? "starred" : undefined}>

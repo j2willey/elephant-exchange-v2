@@ -186,6 +186,49 @@ describe("Picking the Gift to steal on a laptop", () => {
     expect(within(await giftRow("Mug")).getByRole("button", { name: /select gift/i })).toBeInTheDocument();
   });
 
+  it("says no Gift can be stolen, rather than No gifts match, when there's nothing to pick and no filter", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat"], 1);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "speaker", name: "Speaker" });
+    await host.command(id, { type: "Steal", playerId: "bob", giftId: "speaker" }); // Frozen with Bob; Ann is up
+    openApp(host, `/games/${id}`);
+
+    await giftRow("Speaker");
+    await user.click(within(await row("Ann")).getByRole("button", { name: /steal/i }));
+
+    expect(within(await tracker()).getByText("No gifts can be stolen right now.")).toBeInTheDocument();
+    expect(within(await tracker()).queryByText(/no gifts match/i)).not.toBeInTheDocument();
+  });
+
+  it("says No gifts match when the filter leaves nothing", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat"]);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "speaker", name: "Speaker" });
+    openApp(host, `/games/${id}`);
+
+    await giftRow("Speaker");
+    await user.click(within(await row("Bob")).getByRole("button", { name: /steal/i }));
+    await user.type(filter()!, "zebra");
+
+    expect(within(await tracker()).getByText("No gifts match.")).toBeInTheDocument();
+    expect(within(await tracker()).queryByText(/can be stolen/i)).not.toBeInTheDocument();
+  });
+
+  it("puts the cursor in the filter, and Escape cancels the steal", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat"]);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "speaker", name: "Speaker" });
+    openApp(host, `/games/${id}`);
+
+    await giftRow("Speaker");
+    await user.click(within(await row("Bob")).getByRole("button", { name: /steal/i }));
+    expect(filter()).toHaveFocus();
+
+    await user.keyboard("{Escape}");
+    await waitFor(() => expect(filter()).not.toBeInTheDocument());
+    expect(within(await row("Bob")).getByRole("button", { name: /steal/i })).toBeInTheDocument();
+  });
+
   it("leaves the Gift Tracker as it was when nobody is stealing", async () => {
     const { host, id } = await hosting(["Ann", "Bob", "Cat", "Dan"], 1);
     await host.command(id, { type: "StartGame" });
