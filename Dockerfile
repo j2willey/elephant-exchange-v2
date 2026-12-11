@@ -12,7 +12,11 @@ COPY packages/server/package.json packages/server/
 COPY packages/web/package.json packages/web/
 RUN npm ci
 COPY packages packages
-RUN npm run build --workspace @elephant/web \
+# The rules and the server compiled to JavaScript (the rules first: the server's build reads their types), so the
+# image runs plain Node with no TypeScript loader; then the web app. Then the build tools go.
+RUN npm run build --workspace @elephant/rules \
+ && npm run build --workspace @elephant/server \
+ && npm run build --workspace @elephant/web \
  && npm prune --omit=dev
 
 FROM node:26.8.2-trixie-slim
@@ -29,9 +33,9 @@ WORKDIR /app
 COPY --from=build /app/package.json ./
 COPY --from=build /app/node_modules node_modules
 COPY --from=build /app/packages/rules/package.json packages/rules/
-COPY --from=build /app/packages/rules/src packages/rules/src
+COPY --from=build /app/packages/rules/dist packages/rules/dist
 COPY --from=build /app/packages/server/package.json packages/server/
-COPY --from=build /app/packages/server/src packages/server/src
+COPY --from=build /app/packages/server/dist packages/server/dist
 # The migrations: the server brings the database up to date with them as it starts.
 COPY --from=build /app/packages/server/drizzle packages/server/drizzle
 COPY --from=build /app/packages/web/dist packages/web/dist
@@ -43,5 +47,7 @@ EXPOSE 3000
 # Docker marks the container unhealthy if the app or its database stops answering. (No curl in the slim image.)
 HEALTHCHECK --interval=30s --timeout=5s --start-period=10s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:'+(process.env.PORT||3000)+'/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-# One process (no npm or tsx wrapper in between), so `docker stop`'s SIGTERM reaches the server and it shuts down cleanly.
-CMD ["node", "--import", "tsx", "packages/server/src/main.ts"]
+# One process (no npm wrapper in between), so `docker stop`'s SIGTERM reaches the server and it shuts down cleanly.
+# The "compiled" condition has `@elephant/rules` resolve to its built JavaScript (packages/rules/package.json);
+# everywhere else (tests, Vite, tsx in development) it resolves to the TypeScript source, so nothing needs building first.
+CMD ["node", "--conditions=compiled", "packages/server/dist/main.js"]
