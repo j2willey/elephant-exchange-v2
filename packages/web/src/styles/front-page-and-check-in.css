@@ -1,0 +1,370 @@
+/* The front page for a new visitor, check-in, who's watching, the swap counter, testimonials, Playing or watching, the pacing strip and the Chat. */
+
+/* Front page for a new visitor: watch, then try, then (quietly) host. */
+.landing-hero .landing-watch.muted {
+  font-size: 0.95rem;
+}
+.landing-ready {
+  margin: 0;
+  font-size: 0.95rem;
+}
+
+/* "Ready to host your own?" after the guided tour and a demo (HostTips.tsx), with the three things folded inside. */
+.host-your-own {
+  margin-top: 16px;
+}
+.host-your-own-tips summary {
+  cursor: pointer;
+  font-weight: 600;
+  margin-bottom: 10px;
+}
+.guided-next {
+  margin: 4px 0 0;
+  font-weight: 600;
+}
+.demo-hint-host {
+  display: block;
+  margin-top: 4px;
+}
+
+/* "When is the swap?": Right now or Later, on New Game and in Settings. */
+.when-swap {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.when-swap legend {
+  font-weight: 600;
+  margin-bottom: 4px;
+  padding: 0;
+}
+
+/* Check-in: the Host's list of who hasn't checked in, and the phone's question. */
+.check-in-waiting {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.check-in-waiting li {
+  display: flex;
+  gap: 12px;
+  align-items: baseline;
+  flex-wrap: wrap;
+}
+.check-in-waiting li span {
+  flex: 1;
+}
+.check-in-ask {
+  border-left: 4px solid var(--brand);
+}
+.on-the-day {
+  margin: 8px 0;
+  padding: 12px 16px;
+  border-left: 4px solid var(--brand);
+}
+.on-the-day ol {
+  margin: 6px 0 0;
+  padding-left: 20px;
+}
+
+/* The Staff's list of who's watching: names in a row, wrapping. */
+.watching {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+.watching-list h3,
+.watching-list summary {
+  font-size: 1rem;
+  margin: 8px 0 4px;
+}
+
+/* "(can't be stolen again)" after Frozen on a guest's Gifts list: the word stays the badge, the gloss quieter. */
+.badge-gloss {
+  font-weight: normal;
+}
+
+/* On a phone, where guests land: their one line comes right after the lede, above the hosting buttons. */
+@media (max-width: 700px) {
+  .landing-hero > .landing-party,
+  .landing-hero > .landing-medallion,
+  .landing-hero > .landing-tagline,
+  .landing-hero > .landing-lede {
+    order: -2;
+  }
+  .landing-hero > .landing-party-link {
+    order: -1;
+  }
+}
+
+/* The front page's counter strip: real swaps played so far, once the admin switches it on. */
+.landing-counter ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px 32px;
+  margin: 0;
+  padding: 12px 20px;
+  list-style: none;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--surface) 88%, transparent);
+}
+
+.landing-counter li {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.landing-counter strong {
+  font-size: 1.6rem;
+  color: var(--brand);
+}
+
+/* One quote at a time, fading in as the next takes its turn. */
+.landing-testimonials {
+  display: grid;
+  gap: 12px;
+  justify-items: center;
+}
+
+.landing-testimonials .testimonial {
+  width: 100%;
+  max-width: 40rem;
+  animation: quote-in 0.8s ease;
+}
+
+@keyframes quote-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .landing-testimonials .testimonial {
+    animation: none;
+  }
+}
+
+.testimonial-dots {
+  display: flex;
+  gap: 10px;
+}
+
+.testimonial-dots button {
+  width: 12px;
+  height: 12px;
+  min-height: 0;
+  padding: 0;
+  border: 2px solid var(--brand);
+  border-radius: 50%;
+  background: transparent;
+}
+
+.testimonial-dots button[aria-current="true"] {
+  background: var(--brand);
+}
+
+/* Playing or watching, picked on purpose once signed in (Welcome.tsx): two big choices, then the gift box. */
+.play-or-watch .choices {
+  border: 0;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.play-or-watch .choices legend {
+  font-weight: 600;
+  margin-bottom: 8px;
+}
+.choice {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 2px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  cursor: pointer;
+}
+.choice.picked {
+  border-color: var(--brand);
+}
+.choice-icon {
+  font-size: 2rem;
+  line-height: 1;
+}
+/* "I brought a gift": on its own, hard to miss, so nobody becomes a Player by clicking through. */
+.gift-promise {
+  padding: 12px 14px;
+  border: 2px dashed var(--brand);
+  border-radius: var(--radius);
+}
+.gift-promise-why {
+  margin: 0;
+}
+label.check.gift-promise-box {
+  font-size: 1.1rem;
+  font-weight: 600;
+  align-items: flex-start;
+}
+label.check.gift-promise-box input {
+  width: 1.5rem;
+  height: 1.5rem;
+  flex: none;
+}
+.leave-players {
+  border-left: 4px solid var(--line);
+  padding-left: 12px;
+}
+
+/*
+ * The Game's QR code on a phone, for someone else to scan from it: as big as the phone allows, on white so a
+ * camera reads it under any Game Look.
+ */
+.invite-qr {
+  justify-items: center;
+  text-align: center;
+}
+
+.invite-qr h2 {
+  margin: 0;
+  font-size: 1.6rem;
+  color: var(--brand-text);
+}
+
+.invite-qr .eyebrow,
+.invite-qr .when-where {
+  margin: 0;
+}
+
+.invite-qr img {
+  width: min(80vw, 60vh, 420px);
+  height: auto;
+  aspect-ratio: 1;
+  padding: 8px;
+  background: #fff;
+  border-radius: 8px;
+}
+
+.invite-qr .url {
+  margin: 0;
+  font-size: 0.85rem;
+  overflow-wrap: anywhere;
+}
+
+.invite-qr-overlay > [role="dialog"] {
+  width: min(32rem, 100%);
+}
+
+/* "You're joining" over the party's name on the welcome, so a scan from the wrong party's phone is plain to see. */
+.guest-head .joining {
+  flex-basis: 100%;
+  margin: 0 0 -8px;
+}
+
+.welcome .guest-head h2 {
+  font-size: 1.6rem;
+}
+
+/* "What just happened" on the big screen (WatchScreen.tsx): a few seconds above the Gift Board after each Pick. */
+.screen .last-move {
+  margin: 0;
+  padding: 14px 24px;
+  color: var(--brand-ink);
+  background: var(--brand);
+  border-color: var(--brand);
+  text-align: center;
+  animation: last-move-in 0.35s ease-out;
+}
+
+.screen .last-move p {
+  margin: 0;
+  font-size: 2em;
+  font-weight: 800;
+  line-height: 1.15;
+}
+
+@keyframes last-move-in {
+  from {
+    opacity: 0;
+    transform: translateY(-12px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .screen .last-move {
+    animation: none;
+  }
+}
+
+/* The Host's pacing strip (Pacing.tsx): small and quiet, beside the Turns. */
+.pacing {
+  margin: 0;
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+/* "Reconnecting…" while the live connection is down (Reconnecting.tsx): small and calm, never alarming. */
+.reconnecting {
+  position: sticky;
+  top: 8px;
+  z-index: 20;
+  justify-self: center;
+  align-self: center;
+  width: fit-content;
+  margin: 0 auto;
+  padding: 4px 12px;
+  font-size: 0.85rem;
+  color: var(--ink, #222);
+  background: color-mix(in srgb, var(--warning) 18%, var(--page, #fff));
+  border: 1px solid color-mix(in srgb, var(--warning) 50%, transparent);
+  border-radius: 999px;
+}
+
+.reconnecting-corner {
+  position: fixed;
+  top: auto;
+  right: 16px;
+  bottom: 16px;
+  margin: 0;
+  font-size: 1rem;
+}
+
+/* In the Chat, for someone just watching: how to join in (Feed.tsx). Quiet, not a banner. */
+.join-in-note {
+  margin: 0 0 8px;
+  font-size: 0.9em;
+}
+
+/* "Hide Frozen (N)" beside the Sort buttons on a phone's Gifts (GamePage.tsx). */
+.gift-order .chip-toggle {
+  margin-left: auto;
+}
+
+/* The Chat's heading with "Post to Chat" beside it (the laptop Host console, Feed.tsx). */
+.feed-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.feed-head h2 {
+  margin: 0;
+}

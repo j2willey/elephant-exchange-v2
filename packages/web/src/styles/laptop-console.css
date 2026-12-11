@@ -1,0 +1,455 @@
+/* The Host console on a laptop, the big screen's Rules, join code and Catalog, and Gift details. */
+
+/* ---- The Host console on a laptop (LaptopConsole.tsx): v1's layout ---- */
+.page:has(.laptop) {
+  max-width: 90rem;
+}
+
+.laptop {
+  display: grid;
+  gap: 16px;
+  padding-bottom: 88px; /* room for the footer */
+}
+
+.lc-banner {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 16px 24px;
+  text-align: center;
+  color: var(--brand-ink);
+  background: var(--brand);
+  border-radius: var(--radius);
+}
+
+.lc-banner h2 {
+  margin: 0;
+  font-size: 1.75rem;
+}
+
+.lc-banner p {
+  margin: 4px 0 0;
+  opacity: 0.9;
+}
+
+.lc-banner .theme-logo {
+  max-height: 56px;
+}
+
+.lc-menu {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 20px;
+  padding: 10px 16px;
+  font-weight: 600;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
+.lc-menu button {
+  min-height: 40px;
+  padding: 6px 14px;
+}
+
+.lc-menu-right {
+  display: flex;
+  gap: 20px;
+  margin-left: auto;
+}
+
+.lc-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 16px;
+  align-items: start;
+}
+
+.lc-right {
+  display: grid;
+  gap: 16px;
+}
+
+.lc-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.lc-head button {
+  min-height: 40px;
+  padding: 6px 14px;
+}
+
+/* Undo, with what it would take back beneath it. */
+.undo {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+.lc-head .undo {
+  align-items: flex-end;
+  text-align: right;
+}
+
+.undo-note {
+  font-size: 0.85em;
+}
+
+.lc-note {
+  font-weight: 600;
+  color: var(--warning);
+}
+
+.lc-players,
+.lc-gifts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.lc-players li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 56px;
+  padding: 8px 12px;
+  font-size: 1.15rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.lc-players li.lc-up {
+  padding: 8px;
+  background: color-mix(in srgb, var(--brand) 9%, var(--surface));
+  border-left: 5px solid var(--brand);
+}
+
+.lc-name {
+  flex: 1;
+  font-weight: 600;
+}
+
+.lc-turn,
+.lc-state {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.lc-turn .countdown {
+  margin-right: 6px;
+  font-size: 1.6rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.lc-act {
+  min-width: 56px;
+  min-height: 56px;
+  padding: 0;
+  font-size: 1.6rem;
+}
+
+/* A word beside the emoji on the wide console, so a first-time Host needn't learn the icons. */
+.lc-act:has(.lc-act-text) {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+}
+
+.lc-act-text {
+  font-size: 0.95rem;
+}
+
+.lc-act.lc-wide {
+  padding: 0 14px;
+  font-size: 1rem;
+}
+
+.lc-gifts li {
+  display: grid;
+  /* The Gift's Photo and Post count, its name, who holds it, its steals; Select gift goes on a row of its own. */
+  grid-template-columns: 56px minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 4px 16px;
+  padding: 12px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.lc-gifts li button {
+  grid-column: 1 / -1;
+  justify-self: end;
+  min-height: 40px;
+  padding: 6px 16px;
+}
+
+.lc-gift-name strong {
+  font-size: 1.1rem;
+}
+
+.lc-gift-name .badge {
+  margin-left: 8px;
+}
+
+.lc-steals {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.lc-foot {
+  position: fixed;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 10px 24px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+
+/* End Game sits in the footer bare, not as a card. */
+.lc-foot .card {
+  padding: 0;
+  border: 0;
+  background: none;
+}
+
+.lc-legend {
+  margin-left: auto;
+}
+
+.lc-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  display: grid;
+  place-items: center;
+  padding: 16px;
+  background: rgb(0 0 0 / 45%);
+}
+
+.lc-dialog {
+  width: min(32rem, 100%);
+  justify-items: stretch;
+}
+
+.lc-dialog img {
+  justify-self: center;
+}
+
+/* The Host's switch for what the scoreboard shows, as v1's menu bar had it: the one showing is filled in. */
+.screen-switch {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.screen-switch-label {
+  margin-right: 4px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.gift-order {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.9rem;
+}
+
+.screen-switch .toggle,
+.gift-order .toggle {
+  min-height: 40px;
+  padding: 6px 12px;
+  font-size: 0.9rem;
+  color: var(--brand-text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+}
+
+.screen-switch .toggle[aria-pressed="true"],
+.gift-order .toggle[aria-pressed="true"] {
+  color: var(--brand-ink);
+  background: var(--brand);
+  border-color: var(--brand);
+}
+
+/* The rules on the big screen: few enough lines to read aloud, large enough to read from the back. */
+.rules {
+  justify-self: center;
+  align-self: center;
+  width: min(100%, 60rem);
+  padding: 32px 48px;
+}
+
+.rules h2 {
+  font-size: 2em;
+  color: var(--brand-text);
+  text-align: center;
+}
+
+.rules ul {
+  display: grid;
+  gap: 0.7em;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: 1.25em;
+}
+
+/* The join code on its own: as big as the window allows. */
+.join.join-big {
+  grid-template-columns: 1fr;
+  justify-items: center;
+  align-self: center;
+  text-align: center;
+  padding: 32px;
+}
+
+.join.join-big img {
+  width: min(60vh, 80vw);
+}
+
+.join-big .label {
+  font-size: 1.4em;
+}
+
+.join-big .url {
+  font-size: 1.2em;
+}
+
+.join-waiting {
+  margin: 12px 0 0;
+  font-size: 1.3em;
+  font-weight: 700;
+  color: var(--brand-text);
+}
+
+/* Room for the line under it. */
+.join.join-big:has(.join-waiting) img {
+  width: min(52vh, 80vw);
+}
+
+/* The catalog: a card per Gift with its Photo, filling the window and scrolling itself like the board. */
+.catalog-scroll {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.catalog {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.catalog-card {
+  align-content: start;
+  gap: 8px;
+  padding: 8px;
+}
+
+.catalog-card.frozen {
+  opacity: 0.6;
+}
+
+.catalog-photo {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 4 / 3;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--line);
+}
+
+.catalog-none {
+  display: grid;
+  place-items: center;
+  font-size: 3em;
+}
+
+.catalog-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+@media (min-width: 60rem) {
+  /* The views that take the whole space under the banner. */
+  .screen > .rules,
+  .screen > .join-big,
+  .screen > .catalog-scroll {
+    min-height: 0;
+  }
+}
+
+/* A Gift's details, under its name wherever Gifts are listed. */
+.gift-desc {
+  display: block;
+  color: var(--muted);
+  font-size: 0.9em;
+  font-weight: 400;
+}
+
+.board-name {
+  display: grid;
+  min-width: 0;
+}
+
+.board-name .gift-desc {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.7em;
+}
+
+.catalog-card .gift-desc {
+  font-size: 0.8em;
+}
+
+/* The Gift Tracker's pencil sits beside the name, not on a row of its own like Select gift. */
+.lc-gifts li .lc-gift-name button {
+  min-height: 32px;
+  margin-left: 6px;
+  padding: 2px 6px;
+  vertical-align: middle;
+  text-decoration: none;
+}
+
+.gifts .gift-name > .link {
+  margin-left: 8px;
+}
+
+.edit-gift {
+  margin: 8px 0;
+}
+
+/* A link that does what a button does, styled as one. */
+a.button {
+  display: inline-block;
+  min-height: 48px;
+  padding: 12px 16px;
+  font-weight: 600;
+  color: var(--brand-ink);
+  text-decoration: none;
+  background: var(--brand);
+  border-radius: 8px;
+}

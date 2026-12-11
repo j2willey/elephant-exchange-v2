@@ -1,0 +1,455 @@
+/* The Theme variables, the page, cards, forms, buttons, the Gift filter, Stars and the turn timer. */
+
+/*
+ * Theme: every color and font comes from these variables, so an Organization's Theme (OA red and white,
+ * a company's brand) is just a different set of values here.
+ */
+:root {
+  --brand: #b3202e;
+  --brand-ink: #ffffff;
+  --ink: #1d1d1f;
+  --muted: #5f6368;
+  --surface: #ffffff;
+  --page: #f6f4f1;
+  --line: #ddd8d0;
+  --danger: #b00020;
+  --warning: #a65300; /* amber that still reads on white */
+  --radius: 12px;
+  /* Derived by a Theme to stay readable (see theme.tsx); in the app's own look they're simply the brand. */
+  --brand-text: var(--brand);
+  --page-heading: var(--brand);
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  color-scheme: light;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background-color: var(--page);
+  /* A Theme's background image sits behind the cards, which stay solid so text over it stays readable. */
+  background-image: var(--page-image, none);
+  background-size: cover;
+  background-position: center;
+  background-attachment: fixed;
+  color: var(--ink);
+  font: 17px/1.45 var(--font);
+}
+
+/* Phone first: one column with comfortable gutters; it simply stops growing on wider screens. */
+.page {
+  max-width: 32rem;
+  margin: 0 auto;
+  padding: max(16px, env(safe-area-inset-top)) 16px 32px;
+}
+
+/* The app's name, and Sign out at the far end for someone signed in. */
+.top-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 8px 0 20px;
+}
+
+/* After a deploy: a new version is ready. Stays in view while scrolling, without covering what's being read. */
+.new-version {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin: 0 0 16px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--brand);
+  color: var(--brand-ink);
+  font-weight: 600;
+}
+
+.new-version button {
+  flex: none;
+  background: var(--brand-ink);
+  color: var(--brand);
+}
+
+[data-embedded] .new-version {
+  display: none;
+}
+
+.brand {
+  margin: 0;
+  font-size: clamp(1.2rem, 5.2vw, 1.5rem);
+  white-space: nowrap;
+}
+
+.top-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 4px 12px;
+}
+
+.top-bar .sign-out {
+  font-size: 0.95rem;
+  white-space: nowrap;
+}
+
+/*
+ * Text right on the page: over a Theme's background image it sits on a pane of the page color (see theme.tsx), so
+ * it reads on a busy photo; secondary text there is the page's own ink, softened.
+ */
+.brand,
+.top-bar .sign-out,
+.guest-head,
+.page > .stack > .back {
+  padding: var(--on-image-pad, 0);
+  border-radius: 8px;
+  background: var(--on-image, transparent);
+}
+
+.top-bar .sign-out {
+  padding: var(--on-image-pad, 0 8px);
+}
+
+.guest-head,
+.page > .stack > .back {
+  justify-self: start;
+}
+
+.page > .stack > .back {
+  color: var(--on-image-link, LinkText);
+}
+
+.top-bar .sign-out,
+.guest-head .game-tagline {
+  color: color-mix(in srgb, var(--page-ink, var(--ink)) 72%, var(--page));
+}
+
+.brand a {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--page-heading);
+  text-decoration: none;
+}
+
+.brand-mark {
+  width: 1.5em;
+  height: 1.5em;
+}
+
+.theme-logo {
+  max-width: 100%;
+  max-height: 96px;
+  justify-self: start;
+  object-fit: contain;
+}
+
+.card {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+/* A card that's one paragraph flows as text: a grid would put each bold name on a row of its own. */
+p.card {
+  display: block;
+}
+
+/* A card shown inside another (the sign-in form in the join panel) shouldn't draw a second box. */
+.card .card {
+  padding: 0;
+  border: 0;
+}
+
+.card h2 {
+  margin: 0;
+  font-size: 1.25rem;
+}
+
+.card p {
+  margin: 0;
+}
+
+label {
+  font-weight: 600;
+}
+
+input {
+  width: 100%;
+  padding: 8px;
+  font: inherit; /* 16px or more stops iPhones zooming in on focus */
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+/* Radio choices: one per line, each a full-width tap target. */
+.choices {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.choices legend {
+  padding: 0;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.choices label {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  font-weight: 400;
+}
+
+.choices input {
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--brand);
+}
+
+.you {
+  font-weight: 600;
+}
+
+input:focus-visible,
+button:focus-visible {
+  outline: 3px solid color-mix(in srgb, var(--brand) 40%, transparent);
+  outline-offset: 2px;
+}
+
+/* Big tap targets: the Host is using this one-handed while walking around the room. */
+button {
+  min-height: 48px;
+  padding: 12px 16px;
+  font: inherit;
+  font-weight: 600;
+  color: var(--brand-ink);
+  background: var(--brand);
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+button.secondary {
+  color: var(--brand-text);
+  background: transparent;
+  border: 1px solid var(--line);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.error {
+  margin: 0 0 12px;
+  color: var(--danger);
+}
+
+.stack {
+  display: grid;
+  gap: 16px;
+}
+
+.roster {
+  margin: 0;
+  padding-left: 1.5rem;
+}
+
+.roster li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+
+.my-games {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.my-games li {
+  display: grid;
+  gap: 2px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.my-games a {
+  font-weight: 600;
+}
+
+/* One line: the box takes the room, the button sits at the end. */
+.inline {
+  display: flex;
+  gap: 8px;
+}
+
+button.link {
+  min-height: 44px;
+  padding: 0 8px;
+  color: var(--muted);
+  background: transparent;
+  font-weight: 400;
+}
+
+/* For a label that screen readers need but the placeholder already shows sighted people. */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+.turn {
+  border-color: var(--brand);
+  border-width: 2px;
+}
+
+.steals {
+  display: grid;
+  gap: 8px;
+}
+
+/* Narrowing the Gifts to pick from while recording a Steal (GiftFilter.tsx). */
+.gift-filter {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.lc-showing {
+  margin: 4px 0;
+  font-size: 0.85em;
+}
+
+.lc-gifts li .lc-no-take-backs {
+  white-space: nowrap;
+}
+
+.gifts {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.gifts li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  border-bottom: 1px solid var(--line);
+}
+
+.gifts .gift-name {
+  flex: 1;
+}
+
+/* A Star is a tap target the size of a fingertip, quiet until it's on. */
+.gifts .star {
+  flex: none;
+  width: 44px;
+  min-height: 44px;
+  padding: 0;
+  font-size: 1.4rem;
+  line-height: 1;
+  color: var(--muted);
+  background: transparent;
+  border: 0;
+}
+
+.gifts .star[aria-pressed="true"] {
+  color: var(--brand-text);
+}
+
+.turn-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+/* The turn timer: calm, then amber, then red. Tabular figures so the digits don't jiggle as they change. */
+.countdown {
+  font-size: 1.25rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+}
+
+.countdown[data-state="warning"] {
+  color: var(--warning);
+}
+
+.countdown[data-state="urgent"],
+.countdown[data-state="up"] {
+  color: var(--danger);
+}
+
+.screen .countdown {
+  font-size: 2.5rem;
+}
+
+.hint {
+  margin-top: -6px;
+  font-size: 0.9rem;
+}
+
+.gifts .gift-post {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
+textarea,
+select {
+  width: 100%;
+  padding: 8px;
+  font: inherit;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+}
+
+.feed {
+  display: grid;
+}
+
+.post {
+  display: grid;
+  gap: 4px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.post.pending,
+.post.hidden {
+  opacity: 0.7;
+}
+
+.post-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
