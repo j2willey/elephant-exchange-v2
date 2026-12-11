@@ -11,6 +11,36 @@
   font-size: clamp(1rem, 0.6rem + 1.2vw, 1.6rem);
 }
 
+/* The Host's Sound switch for the chimes: tucked in a corner (Reconnecting takes the other one), quiet until used. */
+.tv-sound {
+  position: fixed;
+  bottom: 16px;
+  left: 16px;
+  z-index: 20;
+  min-height: 40px;
+  padding: 6px 14px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--surface) 85%, transparent);
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  opacity: 0.55;
+  transition: opacity 0.2s;
+}
+
+.tv-sound:hover,
+.tv-sound:focus-visible,
+.tv-sound[aria-pressed="true"] {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-sound {
+    transition: none;
+  }
+}
+
 .screen-banner {
   display: flex;
   align-items: center;
