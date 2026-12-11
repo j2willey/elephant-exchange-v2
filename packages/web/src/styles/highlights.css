@@ -260,6 +260,37 @@
   letter-spacing: 0.02em;
 }
 
+/* Who went home with what: the keepsake's final results, a plain table that reads on a phone and in print. */
+.hp-results table {
+  width: 100%;
+  border-collapse: collapse;
+}
+
+.hp-results th,
+.hp-results td {
+  padding: 8px 6px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+
+.hp-results th {
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.hp-results td:last-child,
+.hp-results th:last-child {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.hp-results-journey {
+  display: block;
+  font-size: 0.9rem;
+  color: var(--muted);
+}
+
 .hp-photos {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
