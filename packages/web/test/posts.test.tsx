@@ -39,6 +39,28 @@ async function setModeration(user: ReturnType<typeof userEvent.setup>, mode: Reg
 }
 
 describe("Posts", () => {
+  it("keeps a Post that couldn't send for lack of a connection, says so, and sends it on Try again", async () => {
+    const { signedIn, id, user, host } = await underway();
+    const gus = await signedIn("gus@example.com");
+    const post = gus.post.bind(gus);
+    let offline = true;
+    gus.post = (gameId, p) => (offline ? Promise.resolve("offline" as const) : post(gameId, p));
+    openApp(gus, `/games/${id}`);
+
+    await onTab(/^post/i);
+    const form = await screen.findByRole("form", { name: /post to the chat/i });
+    await user.type(within(form).getByLabelText(/your name/i), "Gus");
+    await user.type(within(form).getByLabelText(/what's happening/i), "Go Ann!");
+    await user.click(within(form).getByRole("button", { name: /^post$/i }));
+
+    expect(await within(form).findByRole("alert")).toHaveTextContent(/not sent.*no connection.*still here/i);
+    expect(within(form).getByLabelText(/what's happening/i)).toHaveValue("Go Ann!");
+
+    offline = false;
+    await user.click(within(form).getByRole("button", { name: /try again/i }));
+    await waitFor(async () => expect((await host.posts(id)).map((p) => p.text)).toContain("Go Ann!"));
+  });
+
   it("lets a signed-in Guest post a few words, which everyone following sees at once", async () => {
     const { origin, signedIn, id, user } = await underway();
     const watcher = browser(origin);

@@ -3,6 +3,17 @@ import { COMMAND_TIMEOUT_MS, createApi } from "../src/api.js";
 
 afterEach(() => vi.useRealTimers());
 
+describe("A guest's Post, Reaction or check-in that can't reach the server", () => {
+  const api = createApi(() => Promise.reject(new TypeError("Failed to fetch")));
+  it("says offline rather than throwing", async () => {
+    expect(await api.post("g", { text: "hi" })).toBe("offline");
+    expect(await api.post("g", { text: "", photo: new Blob(["x"]) })).toBe("offline");
+    expect(await api.react("g", "p", "😂", true)).toBe(false);
+    expect(await api.vote("g", "gift")).toBeUndefined();
+    expect(await api.checkIn("g", true)).toMatchObject({ ok: false, code: "Unreachable" });
+  });
+});
+
 describe("A Host's change that can't reach the server", () => {
   it("comes back Unreachable, not as an error nobody sees, when the network is gone", async () => {
     const api = createApi(() => Promise.reject(new TypeError("Failed to fetch")));
