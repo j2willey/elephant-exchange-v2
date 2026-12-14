@@ -200,6 +200,15 @@ describe("Reconnecting…, on every screen", () => {
     await waitFor(() => expect(bar()).not.toBeInTheDocument());
   });
 
+  it("says No connection on a guest's phone when the phone goes offline", async () => {
+    await opened("guest", (id) => `/games/${id}`);
+
+    await act(async () => window.dispatchEvent(new Event("offline")));
+    expect(pill()).toHaveTextContent(/no connection/i);
+    await act(async () => window.dispatchEvent(new Event("online")));
+    expect(pill()).not.toBeInTheDocument();
+  });
+
   it("shows on the Host's console when the browser goes offline", async () => {
     const bar = () => screen.queryByRole("alert", { name: /not connected/i });
     await opened("host", (id) => `/games/${id}`);

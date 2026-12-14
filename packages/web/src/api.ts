@@ -170,6 +170,8 @@ export type CommandResult =
  * that did nothing.
  */
 export const COMMAND_TIMEOUT_MS = 12_000;
+/** The same for a Post with a Photo, which takes longer to send on a weak signal. */
+export const PHOTO_TIMEOUT_MS = 60_000;
 
 /** What a change that never reached the server says. */
 export const UNREACHABLE =
@@ -335,6 +337,24 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     reportSignals((report) => {
       void fetchFn("/api/stats/signals", { method: "POST", keepalive: true, headers: { "content-type": "application/json" }, body: JSON.stringify(report) }).catch(() => {});
     });
+
+  /**
+   * A request from someone at the party that mustn't fail silently: undefined, never a throw, when there's no
+   * network or no answer in `ms` (a phone that lost signal can leave a request hanging with no error).
+   */
+  const reach = async (path: string, init: RequestInit, ms = COMMAND_TIMEOUT_MS): Promise<Response | undefined> => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), ms);
+    try {
+      return await fetchFn(path, { ...init, signal: controller.signal });
+    } catch {
+      return undefined;
+    } finally {
+      clearTimeout(timer);
+    }
+  };
+  const reachJson = (path: string, body?: unknown) =>
+    reach(path, { method: "POST", ...(body === undefined ? {} : { headers: { "content-type": "application/json" }, body: JSON.stringify(body) }) });
 
   const sendJson = (method: string, path: string, body: unknown) =>
     fetchFn(path, { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) });
@@ -823,17 +843,19 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     async post(
       gameId: string,
       { photo, ...post }: { text: string; name?: string; giftId?: string; replyTo?: string; photo?: Blob },
-    ): Promise<"posted" | "paused" | "muted" | "nameTaken" | "tooSoon" | "notPhoto" | "tooBig" | "failed"> {
+    ): Promise<"posted" | "paused" | "muted" | "nameTaken" | "tooSoon" | "notPhoto" | "tooBig" | "offline" | "failed"> {
       const path = `/api/games/${encodeURIComponent(gameId)}/posts`;
-      let res: Response;
+      let res: Response | undefined;
       if (photo) {
         const form = new FormData();
         for (const [k, v] of Object.entries(post)) if (v) form.append(k, v);
         form.append("photo", photo, "photo.jpg");
-        res = await fetchFn(path, { method: "POST", body: form });
+        // A Photo on a weak signal takes a while; still, not for ever.
+        res = await reach(path, { method: "POST", body: form }, PHOTO_TIMEOUT_MS);
       } else {
-        res = await postJson(path, post);
+        res = await reachJson(path, post);
       }
+      if (!res) return "offline";
       if (res.status === 201) return "posted";
       if (res.status === 409) {
         const code = ((await res.json().catch(() => ({}))) as { code?: string }).code;
@@ -851,8 +873,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
 
     /** Puts a Reaction on a Post (`on`) or takes it back. */
     async react(gameId: string, postId: string, emoji: Emoji, on: boolean): Promise<boolean> {
-      const res = await postJson(`/api/games/${encodeURIComponent(gameId)}/posts/${encodeURIComponent(postId)}/reactions`, { emoji, on });
-      return res.ok;
+      const res = await reachJson(`/api/games/${encodeURIComponent(gameId)}/posts/${encodeURIComponent(postId)}/reactions`, { emoji, on });
+      return res?.ok ?? false;
     },
 
     /** Approves a Pending Post or shows a Hidden one again ("visible"), or hides it. */
@@ -1056,7 +1078,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
 
     /** Casts or moves this person's vote; the Gift they now vote for, or undefined if it didn't count. */
     async vote(gameId: string, giftId: string): Promise<string | undefined> {
-      const res = await postJson(`/api/games/${encodeURIComponent(gameId)}/vote`, { giftId });
+      const res = await reachJson(`/api/games/${encodeURIComponent(gameId)}/vote`, { giftId });
+      if (!res) return undefined;
       return res.ok ? ((await res.json()) as { myVote: string }).myVote : undefined;
     },
 
@@ -1072,7 +1095,8 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     },
     /** A Player answers "Did you bring your gift today?": yes checks them in; no makes them a Guest who watches. */
     async checkIn(gameId: string, playing: boolean): Promise<CommandResult> {
-      return commandResult(await postJson(`/api/games/${encodeURIComponent(gameId)}/me/check-in`, { playing }));
+      const res = await reachJson(`/api/games/${encodeURIComponent(gameId)}/me/check-in`, { playing });
+      return res ? commandResult(res) : { ok: false, code: "Unreachable", message: UNREACHABLE };
     },
 
     /** Never throws: a change that can't reach the server (offline, or no answer in time) comes back "Unreachable". */

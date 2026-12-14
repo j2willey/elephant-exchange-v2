@@ -267,6 +267,7 @@ export function Reactions({ gameId, post, reload, readOnly = false }: { gameId: 
 
   async function toggle(emoji: Emoji, on: boolean) {
     setPicking(false);
+    // Not saved (no connection, say): nothing changes, which is what's shown; the Reconnecting pill says why.
     if (await api.react(gameId, post.id, emoji, on)) reload?.();
   }
 
@@ -401,6 +402,7 @@ const postErrors = {
   notPhoto: "That doesn't look like a photo we can use. Try another?",
   tooBig: "That Photo is too big to send. Try another?",
   unshrinkable: "This photo couldn't be made smaller on this phone. Try taking a screenshot of it and posting that.",
+  offline: "Not sent: this phone has no connection right now. Your post is still here: check your Wi-Fi or signal, then tap Try again.",
   failed: "That didn't post. Please try again.",
 };
 
@@ -537,7 +539,7 @@ export function Composer({
       )}
       <div className="inline">
         <button type="submit" disabled={sending || (!text.trim() && !photo) || (asks && !name.trim())}>
-          {sending ? "Posting…" : "Post"}
+          {sending ? "Posting…" : error ? "Try again" : "Post"}
         </button>
         {(text || photo || giftId !== (gift?.id ?? "")) && (
           <button type="button" className="secondary" disabled={sending} onClick={clear}>

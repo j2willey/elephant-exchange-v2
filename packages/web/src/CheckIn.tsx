@@ -141,7 +141,7 @@ export function CheckInList({ game, send }: { game: GameView; send: (c: Command)
 export function CheckInAsk({ game, accept }: { game: GameView; accept: (game: SharedGame | null, viewer?: Partial<Viewer>) => void }) {
   const api = useApi();
   const [watching, setWatching] = useState(false);
-  const [failed, setFailed] = useState(false);
+  const [failed, setFailed] = useState<boolean | "offline">(false);
   // Once check-in is open, or in a Game made for right now, for a Player the Host put on the guest list.
   const due = game.phase !== "ended" && game.me !== null && game.checkIn.waiting.includes(game.me.playerId);
 
@@ -159,7 +159,7 @@ export function CheckInAsk({ game, accept }: { game: GameView; accept: (game: Sh
   async function answer(playing: boolean) {
     const name = game.players.find((p) => p.id === game.me?.playerId)?.name ?? null;
     const result: CommandResult = await api.checkIn(game.id, playing);
-    if (!result.ok) return setFailed(true);
+    if (!result.ok) return setFailed(result.code === "Unreachable" ? "offline" : true);
     setFailed(false);
     accept(result.game, playing ? {} : { me: null, myName: { name, locked: false, pending: null } });
     if (!playing) setWatching(true);
@@ -177,7 +177,7 @@ export function CheckInAsk({ game, accept }: { game: GameView; accept: (game: Sh
       </div>
       {failed && (
         <p className="error" role="alert">
-          That didn't go through. Please try again.
+          {failed === "offline" ? "That didn't go through: this phone has no connection. Check your Wi-Fi or signal, then try again." : "That didn't go through. Please try again."}
         </p>
       )}
     </section>
