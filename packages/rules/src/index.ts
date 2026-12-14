@@ -526,8 +526,16 @@ function moveUp(state: GameState): GameState {
 }
 
 /**
+ * How many Players wait On Deck: one for each slot, so the next round of Turns is already known, and one more as a
+ * heads-up (with 1 slot: up now, next, and the one after). More warning to get ready, without giving away the Draw.
+ */
+export function onDeckLength(slots: number): number {
+  return slots + 1;
+}
+
+/**
  * Appends Draws after the given events until the active slots are full and the On Deck line
- * holds as many Players as there are slots (or nobody is left to draw).
+ * holds onDeckLength(slots) Players (or nobody is left to draw).
  */
 function withDraws(state: GameState, events: Event[], draw: DrawFn, exclude?: PlayerId): Event[] {
   let next = events.reduce(evolve, state);
@@ -536,7 +544,7 @@ function withDraws(state: GameState, events: Event[], draw: DrawFn, exclude?: Pl
   const slots = next.settings.activeSlots;
   const drawable = (s: GameState) => notYetCalled(s).filter((id) => id !== exclude);
   let pool = drawable(next);
-  while ((next.active.length < slots || next.onDeck.length < slots) && pool.length > 0) {
+  while ((next.active.length < slots || next.onDeck.length < onDeckLength(slots)) && pool.length > 0) {
     const drawn: Event = { type: "PlayerDrawn", playerId: draw(pool) };
     all.push(drawn);
     next = evolve(next, drawn);

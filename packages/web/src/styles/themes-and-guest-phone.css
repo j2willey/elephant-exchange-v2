@@ -271,6 +271,14 @@ button.look[aria-pressed="true"] {
   border-bottom-color: var(--brand-ink);
 }
 
+/* Up soon, after On Deck: the same place, quieter, so On Deck and the Turn still stand out. */
+.turn-banner.soon {
+  font-weight: 600;
+  background: color-mix(in srgb, var(--brand) 10%, var(--surface));
+  border-bottom-width: 2px;
+  box-shadow: none;
+}
+
 .turn-banner p {
   flex: 1 1 12em;
   margin: 0;

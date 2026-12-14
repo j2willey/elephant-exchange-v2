@@ -77,7 +77,7 @@ A Player added after the Game has started; they simply join the Players not yet 
 A Player whose Gift was just stolen and who must act next, ahead of anyone newly drawn.
 
 **On Deck**:
-A Player already drawn but not yet called up; drawn as a Turn starts, so they get a heads-up before their own Turn.
+A Player already drawn but not yet called up; drawn as a Turn starts, so they get a heads-up before their own Turn. The line holds one more than the number of Turns at once: the next one up for each, then one more as a heads-up, shown as **Then** on the Scoreboard ("up soon" on their phone).
 
 ### Play
 

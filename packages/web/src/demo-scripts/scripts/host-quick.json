@@ -72,7 +72,10 @@
       "expect": {
         "phase": "playing",
         "up": "Ann",
-        "onDeck": "Ben"
+        "onDeck": [
+          "Ben",
+          "Cat"
+        ]
       }
     },
     {
@@ -106,7 +109,10 @@
           "blanket": "Ann"
         },
         "up": "Ben",
-        "onDeck": "Cat"
+        "onDeck": [
+          "Cat",
+          "Dev"
+        ]
       }
     },
     {
@@ -146,7 +152,10 @@
       },
       "expect": {
         "up": "Ann",
-        "onDeck": "Cat",
+        "onDeck": [
+          "Cat",
+          "Dev"
+        ],
         "holders": {
           "blanket": "Ben"
         },

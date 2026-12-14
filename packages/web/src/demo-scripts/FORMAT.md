@@ -27,7 +27,7 @@ The rule that matters: **every action is something the app already does.** Game 
 
 ### Draws
 
-The Draw is random on the server (`randomDraw` in `packages/server/src/server.ts`), but a script needs the same order every time. So `draws` lists every Player the Draw will pick, in order. With `activeSlots: 1` the rules draw two at the start (one up, one On Deck), then one more each time a Turn ends. A **Skip** returns the Player to the pool and draws a replacement from everyone else, so a skipped Player appears in `draws` twice.
+The Draw is random on the server (`randomDraw` in `packages/server/src/server.ts`), but a script needs the same order every time. So `draws` lists every Player the Draw will pick, in order. With `activeSlots: 1` the rules draw three at the start (one up, and two On Deck: the next, and one more as a heads-up), then one more each time a Turn ends. A **Skip** returns the Player to the pool and draws a replacement from everyone else, so a skipped Player appears in `draws` twice.
 
 The rules already take the Draw as a function (`DrawFn`, "tests pass a script"), so scripted Draws are a server change only: for a demo Game, its Host may say which Players to draw next, in an `x-demo-draws` header ([ADR 0006](../../../../docs/adr/0006-demo-scripted-draws.md)). The replay works out which Draws are left before each command by playing the script through the rules (`play.ts`). Draws are still logged as `PlayerDrawn` events, so ADR 0001 holds.
 

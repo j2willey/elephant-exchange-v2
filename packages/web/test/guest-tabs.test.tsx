@@ -203,14 +203,16 @@ describe("A heads-up banner on a guest's phone, from whichever tab they're on", 
     delete (navigator as { vibrate?: unknown }).vibrate;
   });
 
-  it("says they're On Deck, then that it's their turn, on the Chat tab, and goes once they've picked", async () => {
+  it("says they're up soon, then On Deck, then that it's their turn, on the Chat tab, and goes once they've picked", async () => {
     const vibrate = vi.fn();
     Object.defineProperty(navigator, "vibrate", { value: vibrate, configurable: true, writable: true });
     const { host, id, dee, deeId, user } = await deeIsThird();
     openApp(dee, `/games/${id}`);
     await user.click(await tab(/chat/i));
     await screen.findByRole("feed");
-    expect(banner()).not.toBeInTheDocument();
+    // Third in line: drawn at the start as the heads-up after On Deck, a quiet banner with no buzz.
+    await waitFor(() => expect(banner()).toHaveTextContent(/you're up soon, after the next turn/i));
+    expect(vibrate).not.toHaveBeenCalled();
 
     await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "socks", name: "Socks" });
     await waitFor(() => expect(banner()).toHaveTextContent(/heads up — you're on deck! get ready to pick next\./i));

@@ -204,13 +204,11 @@ describe("Not playing after all", () => {
     const { command, answer, ann, annId, game } = await later({ isLater: false });
     await command({ type: "StartGame" });
     const { active, onDeck } = await game();
-    const first = active[0]!;
-    if (first !== annId) {
-      // Ann has to leave early: the Host calls her next, and she's up after this Turn. (Her id is random, so the
-      // Draw may already have put her On Deck: then she's called already, and there's nothing to call.)
-      if (onDeck[0] !== annId) expect((await command({ type: "CallNext", playerId: annId })).status).toBe(200);
-      expect((await game()).onDeck[0]).toBe(annId);
-      await command({ type: "OpenGift", playerId: first, giftId: "g1", name: "Mug" });
+    // Ann has to leave early: the Host calls her next, and she's up within a Turn or two. (Her id is random, so the
+    // Draw may already have called her, up now or On Deck: then there's nothing to call.)
+    if (!active.includes(annId) && !onDeck.includes(annId)) expect((await command({ type: "CallNext", playerId: annId })).status).toBe(200);
+    for (let turn = 1; (await game()).active[0] !== annId; turn++) {
+      await command({ type: "OpenGift", playerId: (await game()).active[0]!, giftId: `g${turn}`, name: "Mug" });
     }
     expect((await game()).active).toEqual([annId]);
     const res = await answer(ann, false);
