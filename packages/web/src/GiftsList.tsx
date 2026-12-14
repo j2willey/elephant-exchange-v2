@@ -1,3 +1,5 @@
+import type { Command } from "@elephant/rules";
+import { SwapHoldersButton } from "./SwapHolders.js";
 import { GiftFilter, matchesFilter } from "./GiftFilter.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { useState } from "react";
@@ -42,12 +44,17 @@ export function Gifts({
   posts = [],
   reload,
   onEdit,
+  send,
+  error = null,
 }: {
   game: GameView;
   stars?: Stars;
   posts?: Post[];
   reload?: () => void;
   onEdit?: ((giftId: string, gift: { name: string; description: string }) => Promise<unknown>) | undefined;
+  /** For the Host and Co-hosts: makes a change (Swap holders), with why the last one wasn't saved in `error`. */
+  send?: ((command: Command) => Promise<boolean>) | undefined;
+  error?: string | null;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -141,6 +148,7 @@ export function Gifts({
                   ✏️ What is it?
                 </button>
               ))}
+              {send && editing !== g.id && <SwapHoldersButton game={game} gift={g} send={send} error={error} />}
               {g.description && editing !== g.id && <span className="gift-desc">{g.description}</span>}
               <GiftJourney game={game} gift={g} />
               {onEdit && editing === g.id && (

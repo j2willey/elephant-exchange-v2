@@ -648,7 +648,9 @@ export function Playbook() {
           open a Gift (type what's inside; you can add details or fix a typo later) or make a Steal. Moving fast? Tap{" "}
           <strong>Name it later</strong>: the open is recorded at once as "Ann's gift", and you or a Co-host fill in what it
           is a moment later. If someone stepped
-          out, Skip them and they'll be called again later. Tapped the wrong thing? Undo takes back the last Pick.
+          out, Skip them and they'll be called again later. Tapped the wrong thing? Undo takes back the last Pick. Found
+          out a few turns later that a Gift went to the wrong person? <strong>⇄ Swap holders</strong>, beside the Gift,
+          trades it with the Gift the right person was given instead, with no turns to replay.
         </p>
         <p>
           <strong>🎤 The pitch.</strong> The holder of a Gift can pitch it from their phone, like an ad: a bold tagline,

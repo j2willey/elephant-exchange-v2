@@ -28,7 +28,11 @@ export type Command =
   | { type: "UnconfirmPlayer"; playerId: PlayerId }
   | { type: "StartGame" }
   | { type: "OpenGift"; playerId: PlayerId; giftId: GiftId; name: string; description?: string }
-  | { type: "Steal"; playerId: PlayerId; giftId: GiftId }
+  /**
+   * `fromPlayerId`: who the console showed holding the Gift. Two Hosts entering at once can't then record a Steal
+   * from someone the Gift has just left: it's refused as Changed.
+   */
+  | { type: "Steal"; playerId: PlayerId; giftId: GiftId; fromPlayerId?: PlayerId }
   | { type: "ChangeSettings"; settings: Partial<GameSettings> }
   | { type: "Skip"; playerId: PlayerId }
   /**
@@ -37,14 +41,21 @@ export type Command =
    */
   | { type: "CallNext"; playerId: PlayerId }
   | { type: "RemovePlayer"; playerId: PlayerId }
-  | { type: "Undo" }
+  /** `expect`: the Pick the console said it would take back; refused as Changed if another has been made since. */
+  | { type: "Undo"; expect?: LastPick }
   | { type: "StartFinalRound"; finalists: number; leftoverGifts: number }
   | { type: "KeepGift"; playerId: PlayerId }
   | { type: "TakeReturnedGift"; playerId: PlayerId; giftId: GiftId }
   | { type: "EndGame" }
   /** Corrects what an opened Gift is called or adds detail; allowed at any time, even after the Game ends. */
   | { type: "DescribeGift"; giftId: GiftId; name: string; description: string }
-  | { type: "RenamePlayer"; playerId: PlayerId; name: string };
+  | { type: "RenamePlayer"; playerId: PlayerId; name: string }
+  /**
+   * Swap holders: a correction, not a Pick. Two Players' Gifts were recorded the wrong way round (a Gift entered for
+   * the wrong Player, perhaps turns ago): each takes the other's, as if it had been recorded right. The holders named
+   * are who the console showed; if either Gift has moved since, it's refused as Changed.
+   */
+  | { type: "SwapHolders"; giftId: GiftId; holderId: PlayerId; otherGiftId: GiftId; otherHolderId: PlayerId };
 
 /** What actually happened; these are what the Game's log stores. */
 export type Event =
@@ -66,9 +77,10 @@ export type Event =
   | { type: "ReturnedGiftTaken"; playerId: PlayerId; giftId: GiftId }
   | { type: "GameEnded" }
   | { type: "GiftDescribed"; giftId: GiftId; name: string; description: string }
-  | { type: "PlayerRenamed"; playerId: PlayerId; name: string };
+  | { type: "PlayerRenamed"; playerId: PlayerId; name: string }
+  | { type: "HoldersSwapped"; giftId: GiftId; otherGiftId: GiftId };
 
-export type RuleErrorCode = "NotActive" | "AlreadyPlayed" | "GiftOnTable" | "NotReturned" | "NoLeftoverGifts" | "TurnsInProgress" | "NothingToKeep" | "GameOver" | "NothingToUndo" | "GiftNotOpened" | "GiftFrozen" | "NoTakeBacks" | "NoSuchPlayer" | "WrongPhase" | "OwnGift";
+export type RuleErrorCode = "Changed" | "NotActive" | "AlreadyPlayed" | "GiftOnTable" | "NotReturned" | "NoLeftoverGifts" | "TurnsInProgress" | "NothingToKeep" | "GameOver" | "NothingToUndo" | "GiftNotOpened" | "GiftFrozen" | "NoTakeBacks" | "NoSuchPlayer" | "WrongPhase" | "OwnGift";
 
 export interface RuleError {
   code: RuleErrorCode;
@@ -161,6 +173,7 @@ export function decide(state: GameState, command: Command, draw: DrawFn): Event[
     if (!state.players.some((p) => p.id === command.playerId)) return { code: "NoSuchPlayer", message: "There's no such Player in this Game" };
     return [{ type: "PlayerRenamed", playerId: command.playerId, name: command.name }];
   }
+  if (command.type === "SwapHolders") return swapHolders(state, command);
   if (state.phase === "ended") return { code: "GameOver", message: "The Game has ended" };
   const isPick =
     command.type === "OpenGift" ||
@@ -225,6 +238,9 @@ export function decide(state: GameState, command: Command, draw: DrawFn): Event[
       if (gift.holderId === null) {
         return { code: "GiftOnTable", message: `${giftLabel(state, gift.id)} is on the table: take it, don't steal it` };
       }
+      if (command.fromPlayerId !== undefined && command.fromPlayerId !== gift.holderId) {
+        return { code: "Changed", message: `Someone else just changed this: ${giftLabel(state, gift.id)} is now with ${playerName(state, gift.holderId)}` };
+      }
       if (gift.steals >= state.settings.maxSteals) {
         return { code: "GiftFrozen", message: `${giftLabel(state, gift.id)} is Frozen and can't be stolen` };
       }
@@ -240,6 +256,10 @@ export function decide(state: GameState, command: Command, draw: DrawFn): Event[
     case "Skip":
       if (command.playerId in state.takenFrom) {
         return { code: "AlreadyPlayed", message: "A Victim has already played and can't be skipped" };
+      }
+      // Only someone up or On Deck: a Skip that crossed with their Pick would put a Player holding a Gift back in the Draw.
+      if (!state.active.includes(command.playerId) && !state.onDeck.includes(command.playerId)) {
+        return { code: "NotActive", message: `${playerName(state, command.playerId)} isn't up or on deck any more` };
       }
       // The replacement comes from everyone else, or the Skip could draw the same Player straight back.
       return withDraws(state, [{ type: "PlayerSkipped", playerId: command.playerId }], draw, command.playerId);
@@ -260,6 +280,9 @@ export function decide(state: GameState, command: Command, draw: DrawFn): Event[
       return withDraws(state, [{ type: "PlayerRemoved", playerId: command.playerId }], draw);
     case "Undo":
       if (!state.beforeLastPick) return { code: "NothingToUndo", message: "There is no Pick to undo" };
+      if (command.expect && !samePick(command.expect, state.lastPick)) {
+        return { code: "Changed", message: "Someone else just recorded another pick, so Undo would now take back that one instead. Check it, then press Undo again if that's right" };
+      }
       return [{ type: "PickUndone" }];
     case "StartFinalRound": {
       // Once only, and only from regular play: a second one would give the Finalists another chance.
@@ -404,6 +427,12 @@ function apply(state: GameState, event: Event): GameState {
       const before = state.beforeLastPick && { ...state.beforeLastPick, players: state.beforeLastPick.players.map(rename) };
       return { ...state, players: state.players.map(rename), beforeLastPick: before };
     }
+    case "HoldersSwapped": {
+      const gift = state.gifts.find((g) => g.id === event.giftId);
+      const other = state.gifts.find((g) => g.id === event.otherGiftId);
+      if (!gift?.holderId || !other?.holderId) return state;
+      return { ...state, gifts: state.gifts.map((g) => (g === gift ? heldBy(g, other.holderId!) : g === other ? heldBy(g, gift.holderId!) : g)) };
+    }
     case "GameEnded":
       return { ...state, phase: "ended", active: [], onDeck: [] };
     case "GiftKept":
@@ -434,6 +463,39 @@ function apply(state: GameState, event: Event): GameState {
         onDeck: state.onDeck.filter((id) => id !== event.playerId),
       });
   }
+}
+
+/**
+ * A Gift recorded to the wrong Player, corrected: the step that put it in their hands is now the right Player's (and
+ * so is the opening, for a Gift still called by who opened it). Its Steals stay with it, as Steals of that Gift.
+ */
+function heldBy(gift: Gift, playerId: PlayerId): Gift {
+  const last = gift.history.at(-1);
+  const history = last ? [...gift.history.slice(0, -1), { ...last, playerId }] : gift.history;
+  const openedBy = last?.kind === "opened" ? playerId : gift.openedBy;
+  return { ...gift, holderId: playerId, openedBy, history };
+}
+
+function swapHolders(state: GameState, command: Extract<Command, { type: "SwapHolders" }>): Event[] | RuleError {
+  const gift = state.gifts.find((g) => g.id === command.giftId);
+  const other = state.gifts.find((g) => g.id === command.otherGiftId);
+  if (!gift || !other) return { code: "GiftNotOpened", message: "That Gift hasn't been opened" };
+  if (gift === other) return { code: "OwnGift", message: "Pick two different Gifts to swap" };
+  if (gift.holderId === null || other.holderId === null) {
+    return { code: "GiftOnTable", message: "A Gift on the table has no holder to swap" };
+  }
+  if (gift.holderId !== command.holderId || other.holderId !== command.otherHolderId) {
+    return { code: "Changed", message: `Someone else just changed this: ${giftLabel(state, gift.id)} is now with ${playerName(state, gift.holderId)}, and ${giftLabel(state, other.id)} with ${playerName(state, other.holderId)}` };
+  }
+  return [{ type: "HoldersSwapped", giftId: gift.id, otherGiftId: other.id }];
+}
+
+function samePick(a: LastPick, b: LastPick | null): boolean {
+  return b !== null && a.kind === b.kind && a.playerId === b.playerId && a.giftId === b.giftId;
+}
+
+function playerName(state: GameState, playerId: PlayerId): string {
+  return state.players.find((p) => p.id === playerId)?.name ?? "someone else";
 }
 
 /** A Player who opens, takes or keeps a Gift ends the run of Steals that led to them; the longest so far is kept. */

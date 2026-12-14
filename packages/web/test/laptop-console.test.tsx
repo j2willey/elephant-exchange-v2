@@ -211,7 +211,6 @@ describe("Picking the Gift to steal on a laptop", () => {
     openApp(host, `/games/${id}`);
 
     await giftRow("Speaker");
-    expect(filter()).not.toBeInTheDocument();
     await user.click(within(await row("Dan")).getByRole("button", { name: /steal/i }));
 
     await user.type(filter()!, "MUG");
@@ -221,7 +220,7 @@ describe("Picking the Gift to steal on a laptop", () => {
     expect(await shownGifts()).toEqual(["Speaker"]);
 
     await user.click(within(await row("Dan")).getByRole("button", { name: /cancel/i }));
-    expect(filter()).not.toBeInTheDocument();
+    expect(filter()).toHaveValue("");
     expect(await shownGifts()).toEqual(["Speaker", "Mug", "Socks"]);
 
     await user.click(within(await row("Dan")).getByRole("button", { name: /steal/i }));
@@ -303,7 +302,7 @@ describe("Picking the Gift to steal on a laptop", () => {
     expect(filter()).toHaveFocus();
 
     await user.keyboard("{Escape}");
-    await waitFor(() => expect(filter()).not.toBeInTheDocument());
+    await waitFor(() => expect(screen.queryByText(/pick the gift bob takes/i)).not.toBeInTheDocument());
     expect(within(await row("Bob")).getByRole("button", { name: /steal/i })).toBeInTheDocument();
   });
 
@@ -317,7 +316,46 @@ describe("Picking the Gift to steal on a laptop", () => {
 
     expect(await giftRow("Speaker")).not.toHaveTextContent(/no take-backs/i);
     expect(await shownGifts()).toEqual(["Speaker", "Mug"]);
-    expect(filter()).not.toBeInTheDocument();
+  });
+
+  it("keeps the filter in view when nobody is stealing, to find a Gift or who has it in a big swap", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat", "Dan"]);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "speaker", name: "Speaker" });
+    await host.command(id, { type: "OpenGift", playerId: "bob", giftId: "mug", name: "Mug" });
+    openApp(host, `/games/${id}`);
+
+    await giftRow("Speaker");
+    await user.type(filter()!, "bob");
+    expect(await shownGifts()).toEqual(["Mug"]);
+    // Starting a steal starts from every Gift, with the cursor in the box.
+    await user.click(within(await row("Cat")).getByRole("button", { name: /steal/i }));
+    expect(filter()).toHaveValue("");
+    expect(filter()).toHaveFocus();
+  });
+});
+
+describe("Swap holders on a laptop", () => {
+  it("gives a Gift recorded to the wrong Player to the one who has it, and theirs to the other", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat", "Dan"]);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "speaker", name: "Speaker" });
+    await host.command(id, { type: "OpenGift", playerId: "bob", giftId: "mug", name: "Mug" });
+    openApp(host, `/games/${id}`);
+
+    await user.click(within(await giftRow("Speaker")).getByRole("button", { name: /swap holders: speaker/i }));
+    const dialog = await screen.findByRole("dialog", { name: /swap holders: speaker/i });
+    expect(dialog).toHaveTextContent(/speaker is recorded with ann/i);
+    await user.click(within(dialog).getByRole("button", { name: /bob has mug/i }));
+    expect(dialog).toHaveTextContent(/bob gets speaker, and ann gets mug/i);
+    await user.click(within(dialog).getByRole("button", { name: /swap them/i }));
+
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
+    const game = (await host.game(id))!;
+    expect(game.gifts.map((g) => [g.id, g.holderId])).toEqual([
+      ["speaker", "bob"],
+      ["mug", "ann"],
+    ]);
   });
 });
 
@@ -458,5 +496,21 @@ describe("The Host console on a phone", () => {
 
     expect(await screen.findByText(/host console/i)).toBeInTheDocument();
     expect(screen.queryByRole("region", { name: /participants/i })).not.toBeInTheDocument();
+  });
+});
+
+describe("Finding a Participant on a laptop", () => {
+  it("narrows a long list by name, keeping whoever's up in view", async () => {
+    const names = ["Ann", "Bob", "Cat", "Dan", "Eve", "Fay", "Gus", "Hal", "Ivy", "Jo", "Kim"];
+    const { host, id, user } = await hosting(names);
+    await host.command(id, { type: "StartGame" });
+    openApp(host, `/games/${id}`);
+
+    const find = await screen.findByRole("searchbox", { name: /find a participant/i });
+    await user.type(find, "kim");
+    const shown = within(await participants())
+      .getAllByRole("listitem")
+      .map((li) => li.getAttribute("aria-label")!.split(" — ")[0]);
+    expect(shown).toEqual(["Ann", "Kim"]); // Ann is up
   });
 });

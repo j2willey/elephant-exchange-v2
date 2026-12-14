@@ -6,7 +6,7 @@ import { GiftMedia } from "./GiftPosts.js";
 import { GiftJourney, journeyLine } from "./GiftJourney.js";
 import { StaffMark } from "./Cohosts.js";
 import { GuestMarksLegend, PlayerEmail, SendInvitations } from "./GuestList.js";
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { Link } from "react-router";
 import { renderSVG } from "uqr";
 import type { Command } from "@elephant/rules";
@@ -22,7 +22,8 @@ import { RosterPaste } from "./RosterPaste.js";
 import { ScreenSwitch } from "./WatchScreen.js";
 import { CopyInvitation } from "./Welcome.js";
 import { BeforeTheParty } from "./HostTips.js";
-import { UndoButton } from "./Undo.js";
+import { UndoButton, undoCommand } from "./Undo.js";
+import { SwapHoldersButton } from "./SwapHolders.js";
 import { GiftFilter, matchesFilter } from "./GiftFilter.js";
 import { Pacing } from "./Pacing.js";
 import { NameOrderToggle, playersAtoZ, rosterClash, useNameOrder } from "./PlayerNames.js";
@@ -77,8 +78,14 @@ export function LaptopConsole({
   finalRoundPanel: React.ReactNode;
 }) {
   const [stealer, setStealer] = useState<string | null>(null);
-  /** What the Host typed to narrow the Gift Tracker while picking a Steal; it starts empty with each steal. */
+  /**
+   * What the Host typed to narrow the Gift Tracker. The box is always there, to find a Gift or who has it in a big
+   * swap (the first live game had 50); it starts empty with each steal, and empties again once the steal is done.
+   */
   const [filter, setFilter] = useState("");
+  const filterBox = useRef<HTMLInputElement>(null);
+  /** What the Host typed to find a Participant; whoever's up stays in view whatever it says. */
+  const [findPlayer, setFindPlayer] = useState("");
   const [opening, setOpening] = useState<Player | null>(null);
   const [editing, setEditing] = useState<Gift | null>(null);
   const [inviting, setInviting] = useState(false);
@@ -96,14 +103,14 @@ export function LaptopConsole({
   const pickable = stealing === null ? game.gifts : game.gifts.filter((g) => g.holderId !== stealing && !(g.frozen && g.holderId !== null));
   const hiddenCount = game.gifts.length - pickable.length;
   const stealableCount = pickable.filter((g) => g.id !== blocked).length;
-  const listed = stealing === null ? game.gifts : pickable.filter((g) => matchesFilter(filter, g.name, g.holderId === null ? "" : nameOf(g.holderId)));
+  const listed = pickable.filter((g) => matchesFilter(filter, g.name, g.holderId === null ? "" : nameOf(g.holderId)));
 
   // Escape cancels a steal in progress, as Cancel does, unless a dialog is open to take it.
   const cancelling = stealing !== null && opening === null && editing === null && !inviting;
   useEffect(() => {
     if (!cancelling) return;
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setStealer(null);
+      if (e.key === "Escape") cancelSteal();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
@@ -112,12 +119,18 @@ export function LaptopConsole({
   function startSteal(playerId: string) {
     setFilter("");
     setStealer(playerId);
+    filterBox.current?.focus();
+  }
+
+  function cancelSteal() {
+    setStealer(null);
+    setFilter("");
   }
 
   async function steal(gift: Gift) {
     if (!stealing) return;
-    setStealer(null);
-    await send(gift.holderId === null ? { type: "TakeReturnedGift", playerId: stealing, giftId: gift.id } : { type: "Steal", playerId: stealing, giftId: gift.id });
+    cancelSteal();
+    await send(gift.holderId === null ? { type: "TakeReturnedGift", playerId: stealing, giftId: gift.id } : { type: "Steal", playerId: stealing, giftId: gift.id, fromPlayerId: gift.holderId });
   }
 
   const playerList =
@@ -126,9 +139,25 @@ export function LaptopConsole({
     ) : (
       <>
         <TimerNote game={game} />
-        {game.players.length > 3 && <NameOrderToggle order={order} onChange={setOrder} setup={game.phase === "setup"} />}
+        <div className="lc-list-tools">
+          {game.players.length > 3 && <NameOrderToggle order={order} onChange={setOrder} setup={game.phase === "setup"} />}
+          {game.players.length > 10 && (
+            <input
+              type="search"
+              className="gift-filter lc-find"
+              aria-label="Find a participant"
+              placeholder="Find a participant…"
+              autoComplete="off"
+              maxLength={100}
+              value={findPlayer}
+              onChange={(e) => setFindPlayer(e.target.value)}
+            />
+          )}
+        </div>
         <ul className="lc-players">
-          {(order === "az" ? playersAtoZ(game.players) : inPlayOrder(game)).map((p) => (
+          {(order === "az" ? playersAtoZ(game.players) : inPlayOrder(game))
+            .filter((p) => game.active.includes(p.id) || matchesFilter(findPlayer, p.name))
+            .map((p) => (
             <ParticipantRow
               key={p.id}
               game={game}
@@ -136,7 +165,7 @@ export function LaptopConsole({
               stealing={stealing === p.id}
               onOpen={() => setOpening(p)}
               onSteal={() => startSteal(p.id)}
-              onCancelSteal={() => setStealer(null)}
+              onCancelSteal={cancelSteal}
               send={send}
               resetTimer={() => resetTimer(p.id)}
               staff={staffRole(p.id)}
@@ -151,7 +180,7 @@ export function LaptopConsole({
   const giftList =
     game.gifts.length === 0 ? (
       <p className="muted">No gifts opened yet.</p>
-    ) : stealing !== null && listed.length === 0 ? (
+    ) : listed.length === 0 ? (
       <p className="muted">{filter.trim() !== "" ? "No gifts match." : "No gifts can be stolen right now."}</p>
     ) : (
       <ul className="lc-gifts">
@@ -173,6 +202,7 @@ export function LaptopConsole({
                     ✏️ What is it?
                   </button>
                 )}
+                {stealing === null && <SwapHoldersButton game={game} gift={g} send={send} error={error} />}
                 {g.description && <span className="gift-desc">{g.description}</span>}
                 <GiftJourney game={game} gift={g} />
                 <GiftPitch game={game} gift={g} posts={posts} reload={reloadFeed} />
@@ -260,7 +290,7 @@ export function LaptopConsole({
             <div className="lc-head">
               <h2>Participants ({game.players.length})</h2>
               {playing && (
-                <UndoButton game={game} label="↩ Undo last pick" onUndo={() => void send({ type: "Undo" })} />
+                <UndoButton game={game} label="↩ Undo last pick" onUndo={() => void send(undoCommand(game))} />
               )}
             </div>
             <Headcount game={game} waiting={waitingRoom} watchers={watchers.length} />
@@ -303,16 +333,16 @@ export function LaptopConsole({
           {game.phase !== "ended" && (
             <section className="card" aria-label="Gift Tracker">
               <h2>Gift Tracker</h2>
-              {stealing && (
-                <>
-                  <p className="lc-note">Pick the Gift {nameOf(stealing)} takes.</p>
-                  <GiftFilter value={filter} onChange={setFilter} autoFocus />
-                  {hiddenCount > 0 && (
+              {game.gifts.length > 0 && (
+                <div className="lc-tracker-tools">
+                  {stealing && <p className="lc-note">Pick the Gift {nameOf(stealing)} takes.</p>}
+                  <GiftFilter ref={filterBox} value={filter} onChange={setFilter} autoFocus={stealing !== null} />
+                  {stealing && hiddenCount > 0 && (
                     <p className="muted lc-showing">
                       Showing {stealableCount} stealable {stealableCount === 1 ? "gift" : "gifts"}
                     </p>
                   )}
-                </>
+                </div>
               )}
               {giftList}
             </section>
@@ -323,7 +353,7 @@ export function LaptopConsole({
 
       <footer className="lc-foot">
         {game.phase !== "ended" && <EndGame game={game} onEnded={accept} label="🛑 End Game" />}
-        <span className="lc-legend muted">🎁 Open · 😈 Steal · ⤵ Skip · 🕒 Reset timer · ↩ Undo · ✏️ Edit gift</span>
+        <span className="lc-legend muted">🎁 Open · 😈 Steal · ⤵ Skip · 🕒 Reset timer · ↩ Undo · ✏️ Edit gift · ⇄ Swap holders</span>
       </footer>
 
       {opening && (

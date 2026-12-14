@@ -16,7 +16,7 @@
   align-items: center;
   justify-content: center;
   gap: 16px;
-  padding: 16px 24px;
+  padding: 8px 24px;
   text-align: center;
   color: var(--brand-ink);
   background: var(--brand);
@@ -25,7 +25,7 @@
 
 .lc-banner h2 {
   margin: 0;
-  font-size: 1.75rem;
+  font-size: 1.5rem;
 }
 
 .lc-banner p {
@@ -113,18 +113,34 @@
   list-style: none;
 }
 
+/*
+ * Dense, for a mouse and a big swap: the first live game (51 Players) meant scrolling and scrolling. A row is one line
+ * of text; only the Turn's own buttons, on the row of whoever's up, stay big.
+ */
 .lc-players li {
   display: flex;
   align-items: center;
-  gap: 12px;
-  min-height: 56px;
-  padding: 8px 12px;
-  font-size: 1.15rem;
+  gap: 8px;
+  min-height: 34px;
+  padding: 2px 8px;
+  font-size: 1rem;
+  line-height: 1.3;
   border-bottom: 1px solid var(--line);
 }
 
+.lc-players li button.link,
+.lc-players li .lc-state button,
+.lc-players li .lc-name button {
+  min-height: 28px;
+  padding: 0 6px;
+}
+
+.lc-players li .badge {
+  padding-block: 0;
+}
+
 .lc-players li.lc-up {
-  padding: 8px;
+  padding: 6px 8px;
   background: color-mix(in srgb, var(--brand) 9%, var(--surface));
   border-left: 5px solid var(--brand);
 }
@@ -150,10 +166,10 @@
 }
 
 .lc-act {
-  min-width: 56px;
-  min-height: 56px;
+  min-width: 48px;
+  min-height: 48px;
   padding: 0;
-  font-size: 1.6rem;
+  font-size: 1.4rem;
 }
 
 /* A word beside the emoji on the wide console, so a first-time Host needn't learn the icons. */
@@ -176,22 +192,69 @@
 .lc-gifts li {
   display: grid;
   /* The Gift's Photo and Post count, its name, who holds it, its steals; Select gift goes on a row of its own. */
-  grid-template-columns: 56px minmax(0, 1fr) auto auto;
+  grid-template-columns: 40px minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 4px 16px;
-  padding: 12px 4px;
+  gap: 2px 12px;
+  padding: 4px;
+  line-height: 1.3;
   border-bottom: 1px solid var(--line);
 }
 
 .lc-gifts li button {
   grid-column: 1 / -1;
   justify-self: end;
-  min-height: 40px;
-  padding: 6px 16px;
+  min-height: 32px;
+  padding: 2px 14px;
 }
 
 .lc-gift-name strong {
-  font-size: 1.1rem;
+  font-size: 1rem;
+}
+
+/* Sorting and finding, above the Participants; the Gift Tracker's filter stays in view as its list scrolls. */
+.lc-list-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.lc-list-tools .lc-find {
+  flex: 1 1 12rem;
+  max-width: 20rem;
+}
+
+/* A Gift's journey and the Pitch link share one small line under its name, rather than a line each. */
+.lc-gifts .gift-journey,
+.lc-gifts .pitch:not(:has(.pitch-parts, form)) {
+  display: inline-block;
+  margin: 0 12px 0 0;
+  font-size: 0.85rem;
+  vertical-align: top;
+}
+
+.lc-gifts li .lc-gift-name .pitch > button.link {
+  min-height: 22px;
+  margin: 0;
+  padding: 0;
+  font-size: 0.85rem;
+}
+
+.lc-tracker-tools {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: grid;
+  gap: 4px;
+  padding: 4px 0;
+  background: var(--surface);
+}
+
+.laptop .lc-columns > .card,
+.laptop .lc-right > .card {
+  gap: 8px;
+  padding: 14px;
 }
 
 .lc-gift-name .badge {
@@ -444,11 +507,11 @@
   font-size: 0.8em;
 }
 
-/* The Gift Tracker's pencil sits beside the name, not on a row of its own like Select gift. */
+/* The Gift Tracker's pencil and Swap holders sit beside the name, not on a row of its own like Select gift. */
 .lc-gifts li .lc-gift-name button {
-  min-height: 32px;
-  margin-left: 6px;
-  padding: 2px 6px;
+  min-height: 26px;
+  margin-left: 4px;
+  padding: 0 6px;
   vertical-align: middle;
   text-decoration: none;
 }
@@ -506,4 +569,22 @@ a.button {
   background: color-mix(in srgb, var(--danger) 10%, var(--page, #fff));
   border: 1px solid var(--danger);
   border-radius: 8px;
+}
+
+/* Swap holders (SwapHolders.tsx): who really has the Gift, picked from everyone holding one. */
+.swap-list {
+  display: grid;
+  gap: 4px;
+  max-height: 50vh;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.swap-list button {
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 10px;
+  text-align: left;
 }
