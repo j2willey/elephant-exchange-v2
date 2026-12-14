@@ -1,6 +1,7 @@
 import { Headcount, useWatchers, Watching } from "./Watching.js";
 import { Pacing } from "./Pacing.js";
 import { Reconnecting } from "./Reconnecting.js";
+import { StaffOffline } from "./Offline.js";
 import { CallNextButton, CallNextHint, canCallNext, CheckInList, LeftPanel, StartControls } from "./CheckIn.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
 import { NamesToApprove, RenameButton } from "./Rename.js";
@@ -9,7 +10,7 @@ import { GuestMarksLegend, PlayerEmail, SendInvitations, useGuestList } from "./
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { Link, useParams } from "react-router";
 import type { Command } from "@elephant/rules";
-import type { CommandResult, GameView } from "./api.js";
+import { UNREACHABLE, type CommandResult, type GameView } from "./api.js";
 import { useApi } from "./ApiContext.js";
 import { LaptopConsole } from "./LaptopConsole.js";
 import { Feed, useFeed } from "./Feed.js";
@@ -44,6 +45,8 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   const waitingRoom = useAskingToPlay(game, staffChanges);
   const guestOf = (playerId: string) => guestList.find((e) => e.playerId === playerId);
   const [error, setError] = useState<string | null>(null);
+  // The last change the Host made never reached the server (offline): StaffOffline says so until one is saved.
+  const [unsaved, setUnsaved] = useState(false);
   // The Game's QR code over a Host's phone console, for someone in the room to scan.
   const [showingQr, setShowingQr] = useState(false);
   const [order, setOrder] = useNameOrder();
@@ -61,22 +64,25 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   const joinOffered = !game.me && game.rosterMode === "self" && game.phase !== "ended";
   const nameOf = (playerId: string) => game.players.find((p) => p.id === playerId)?.name ?? "?";
 
-  async function send(command: Command) {
-    if (game === "loading" || !game) return;
-    shown(await api.command(game.id, command));
+  /** Makes a change; true once it's saved, false (with the reason shown) if it was refused or never got there. */
+  async function send(command: Command): Promise<boolean> {
+    if (game === "loading" || !game) return false;
+    return shown(await api.command(game.id, command));
   }
   /** In a Game made for later: check-in opens, as people arrive, before the start. */
   async function openCheckIn() {
     if (game === "loading" || !game) return;
-    shown(await api.openCheckIn(game.id));
+    shown(await api.openCheckIn(game.id).catch(() => ({ ok: false, code: "Unreachable", message: UNREACHABLE }) as const));
   }
-  function shown(result: CommandResult) {
+  function shown(result: CommandResult): boolean {
+    setUnsaved(!result.ok && result.code === "Unreachable");
     if (result.ok) {
       accept(result.game);
       setError(null);
     } else {
       setError(plainWords(result));
     }
+    return result.ok;
   }
 
   const players = (
@@ -191,7 +197,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   if (wide) {
     return (
       <>
-      <Reconnecting connection={connection} />
+      <StaffOffline connection={connection} unsaved={unsaved} onDismiss={() => setUnsaved(false)} />
       <DemoHint game={game} />
       <NamesToApprove game={game} changes={staffChanges} />
       <AskingToPlayPanel game={game} asking={waitingRoom.asking} reload={waitingRoom.reload} />
@@ -222,7 +228,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
 
   return (
     <div className="stack">
-      <Reconnecting connection={connection} />
+      <StaffOffline connection={connection} unsaved={unsaved} onDismiss={() => setUnsaved(false)} />
       {showingQr && game.phase !== "ended" && <InviteQr game={game} accept={accept} onClose={() => setShowingQr(false)} />}
       <DemoHint game={game} />
       <section className="card">
@@ -377,7 +383,7 @@ function Settings({ game }: { game: GameView }) {
 }
 
 /** Quick entry: the box clears and keeps focus, so the Host can type the next name straight away. */
-function AddPlayer({ players, onAdd }: { players: readonly { name: string }[]; onAdd: (name: string) => Promise<void> }) {
+function AddPlayer({ players, onAdd }: { players: readonly { name: string }[]; onAdd: (name: string) => Promise<unknown> }) {
   const [name, setName] = useState("");
   const [clash, setClash] = useState<string | null>(null);
   const input = useRef<HTMLInputElement>(null);
@@ -392,7 +398,8 @@ function AddPlayer({ players, onAdd }: { players: readonly { name: string }[]; o
     if (taken) return;
     setName("");
     input.current?.focus();
-    await onAdd(trimmed);
+    // Not saved (offline, say): the name comes back, to try again.
+    if ((await onAdd(trimmed)) === false) setName((now) => now || trimmed);
   }
 
   return (

@@ -33,7 +33,7 @@ export function playersFrom(text: string, roster: string[]): { players: { name: 
 }
 
 /** v1's roster box: the Host pastes the whole guest list before the start instead of typing each name. */
-export function RosterPaste({ gameId, roster, onAdd }: { gameId: string; roster: string[]; onAdd: (name: string) => Promise<void> }) {
+export function RosterPaste({ gameId, roster, onAdd }: { gameId: string; roster: string[]; onAdd: (name: string) => Promise<unknown> }) {
   const api = useApi();
   const [open, setOpen] = useState(false);
   const [text, setText] = useState("");

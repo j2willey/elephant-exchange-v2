@@ -63,7 +63,8 @@ export function LaptopConsole({
   watchers: Watcher[];
   /** How many are in the waiting room, asking to play. */
   waitingRoom: number;
-  send: (command: Command) => Promise<void>;
+  /** Makes a change: true once it's saved; when it isn't, the reason is in `error`. */
+  send: (command: Command) => Promise<boolean>;
   /** In a Game made for later: opens check-in, before the start. */
   openCheckIn: () => Promise<void>;
   error: string | null;
@@ -329,16 +330,15 @@ export function LaptopConsole({
         <GiftDialog
           title={`🎁 Opening a gift for ${opening.name}`}
           label={`Open a gift for ${opening.name}`}
+          error={error}
           onCancel={() => setOpening(null)}
           onSave={async ({ name, description }) => {
-            const playerId = opening.id;
-            setOpening(null);
-            await send({ type: "OpenGift", playerId, giftId: crypto.randomUUID(), name, ...(description ? { description } : {}) });
+            // The dialog stays open, with what was typed, until the Open is saved: a Save that didn't take used to
+            // close it anyway, and the Host found out only when the same Player was still up.
+            if (await send({ type: "OpenGift", playerId: opening.id, giftId: crypto.randomUUID(), name, ...(description ? { description } : {}) })) setOpening(null);
           }}
           onLater={async () => {
-            const playerId = opening.id;
-            setOpening(null);
-            await send({ type: "OpenGift", playerId, giftId: crypto.randomUUID(), name: "" });
+            if (await send({ type: "OpenGift", playerId: opening.id, giftId: crypto.randomUUID(), name: "" })) setOpening(null);
           }}
         />
       )}
@@ -348,11 +348,10 @@ export function LaptopConsole({
           label={`Edit ${editing.name}`}
           context={editing.holderId === null ? "On the table" : `Held by ${nameOf(editing.holderId)}`}
           gift={editing.named ? editing : { ...editing, name: "" }}
+          error={error}
           onCancel={() => setEditing(null)}
           onSave={async ({ name, description }) => {
-            const giftId = editing.id;
-            setEditing(null);
-            await send({ type: "DescribeGift", giftId, name, description });
+            if (await send({ type: "DescribeGift", giftId: editing.id, name, description })) setEditing(null);
           }}
         />
       )}
@@ -390,7 +389,7 @@ function ParticipantRow({
   onOpen: () => void;
   onSteal: () => void;
   onCancelSteal: () => void;
-  send: (command: Command) => Promise<void>;
+  send: (command: Command) => Promise<unknown>;
   resetTimer: () => Promise<void>;
 }) {
   const up = game.active.includes(player.id) && (game.phase === "playing" || game.phase === "finalRound");
@@ -468,7 +467,7 @@ function ParticipantRow({
  * Quick entry, as in v1: the box clears and keeps focus for the next name. A name already playing stays in the box,
  * with why, for the Host to add an initial.
  */
-function AddParticipant({ players, onAdd }: { players: readonly Player[]; onAdd: (name: string) => Promise<void> }) {
+function AddParticipant({ players, onAdd }: { players: readonly Player[]; onAdd: (name: string) => Promise<unknown> }) {
   const [name, setName] = useState("");
   const [clash, setClash] = useState<string | null>(null);
   async function submit(e: FormEvent) {
@@ -479,7 +478,8 @@ function AddParticipant({ players, onAdd }: { players: readonly Player[]; onAdd:
     setClash(taken);
     if (taken) return;
     setName("");
-    await onAdd(trimmed);
+    // Not saved (offline, say): the name comes back, to try again.
+    if ((await onAdd(trimmed)) === false) setName((now) => now || trimmed);
   }
   return (
     <>
@@ -507,6 +507,7 @@ function GiftDialog({
   label,
   context,
   gift,
+  error,
   onSave,
   onCancel,
   onLater,
@@ -515,6 +516,9 @@ function GiftDialog({
   label: string;
   context?: string;
   gift?: { name: string; description: string };
+  /** Why the last change wasn't saved, shown in the dialog, which stays open to try again. */
+  error: string | null;
+  /** Closes the dialog once saved; otherwise it stays open, with what was typed. */
   onSave: (gift: { name: string; description: string }) => Promise<void>;
   onCancel: () => void;
   /** When opening: record the open now and leave the name for later (a busy party). */
@@ -522,18 +526,42 @@ function GiftDialog({
 }) {
   const [name, setName] = useState(gift?.name ?? "");
   const [description, setDescription] = useState(gift?.description ?? "");
+  const [saving, setSaving] = useState(false);
+  // Only errors from this dialog's own tries: one already on the console when it opened isn't about this gift.
+  const [tried, setTried] = useState(false);
+  // A press that starts on the backdrop closes the dialog, unless something's been typed: a click that lands a
+  // little outside (or a text selection dragged past the edge) shouldn't throw away a gift's name.
+  const [pressedOutside, setPressedOutside] = useState(false);
+  const typed = name.trim() !== (gift?.name ?? "").trim() || description.trim() !== (gift?.description ?? "").trim();
+
+  async function attempt(save: () => Promise<void>) {
+    if (saving) return;
+    setSaving(true);
+    setTried(true);
+    try {
+      await save();
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <div className="lc-overlay" onClick={onCancel}>
+    <div
+      className="lc-overlay"
+      onMouseDown={(e) => setPressedOutside(e.target === e.currentTarget)}
+      onClick={(e) => {
+        if (e.target === e.currentTarget && pressedOutside && !typed && !saving) onCancel();
+      }}
+    >
       <form
         role="dialog"
         aria-modal="true"
         aria-label={label}
         className="card lc-dialog"
-        onClick={(e) => e.stopPropagation()}
-        onKeyDown={(e) => e.key === "Escape" && onCancel()}
+        onKeyDown={(e) => e.key === "Escape" && !saving && onCancel()}
         onSubmit={(e) => {
           e.preventDefault();
-          if (name.trim()) void onSave({ name: name.trim(), description: description.trim() });
+          if (name.trim()) void attempt(() => onSave({ name: name.trim(), description: description.trim() }));
         }}
       >
         <h2>{title}</h2>
@@ -542,17 +570,22 @@ function GiftDialog({
         <input id="lc-gift" autoFocus autoComplete="off" maxLength={100} placeholder="e.g. Bluetooth speaker" value={name} onChange={(e) => setName(e.target.value)} />
         <label htmlFor="lc-gift-desc">Details (optional)</label>
         <input id="lc-gift-desc" autoComplete="off" maxLength={300} placeholder="e.g. waterproof, with a strap" value={description} onChange={(e) => setDescription(e.target.value)} />
+        {tried && !saving && error && (
+          <p className="error" role="alert">
+            {error}
+          </p>
+        )}
         <div className="inline">
-          <button type="button" className="secondary" onClick={onCancel}>
+          <button type="button" className="secondary" onClick={onCancel} disabled={saving}>
             Cancel
           </button>
           {onLater && (
-            <button type="button" className="secondary" onClick={() => void onLater()}>
+            <button type="button" className="secondary" disabled={saving} onClick={() => void attempt(onLater)}>
               ⏩ Name it later
             </button>
           )}
-          <button type="submit" disabled={!name.trim()}>
-            Save
+          <button type="submit" disabled={!name.trim() || saving}>
+            {saving ? "Saving…" : tried && error ? "Try again" : "Save"}
           </button>
         </div>
       </form>

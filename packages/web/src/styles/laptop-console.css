@@ -472,3 +472,38 @@ a.button {
   background: var(--brand);
   border-radius: 8px;
 }
+
+/* The Host's and Co-hosts' "not saved" bar (Offline.tsx): loud, and pinned where it can't be scrolled away. */
+.staff-offline {
+  position: sticky;
+  top: 0;
+  z-index: 60;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 12px;
+  padding: 10px 16px;
+  color: #fff;
+  background: #b3261e;
+  border-radius: 8px;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.25);
+}
+.staff-offline p {
+  margin: 0;
+}
+.staff-offline button {
+  flex: none;
+}
+
+/* A refused or unsaved change, on the laptop console: kept in view while the lists are scrolled. */
+.laptop > .error {
+  position: sticky;
+  top: 0;
+  z-index: 50;
+  padding: 8px 12px;
+  font-weight: 600;
+  background: color-mix(in srgb, var(--danger) 10%, var(--page, #fff));
+  border: 1px solid var(--danger);
+  border-radius: 8px;
+}
