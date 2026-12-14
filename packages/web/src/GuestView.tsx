@@ -148,6 +148,9 @@ export function GuestView({
             {!game.me && (game.myName?.name || game.myName?.pending) && (
               <section className="card" aria-label="Your name">
                 <p>You're posting as {game.myName.name ?? "Guest"}</p>
+                {!game.asking && game.phase !== "ended" && (
+                  <p className="muted">👓 You're watching, not in the swap, so your name won't be called. Brought a gift? Join in above.</p>
+                )}
                 <MyName
                   game={game}
                   onChanged={(myName) => {

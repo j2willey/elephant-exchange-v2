@@ -73,9 +73,12 @@ export function Welcome({ game, signedIn, accept, onWatch }: { game: GameView; s
       {!signedIn && (
       <section className="card stack" aria-label="Just watch">
         <button type="button" className="secondary" onClick={onWatch}>
-          Just watch
+          Just watch (not in the swap)
         </button>
-        <p className="muted hint">No email needed to watch. You can join from the 👤 You tab any time.</p>
+        <p className="muted hint">
+          No email needed to watch, but watchers aren't called for a turn. Brought a gift? Join in above. You can also join
+          from the 👤 You tab any time.
+        </p>
       </section>
       )}
     </div>
@@ -271,7 +274,7 @@ export function PlayOrWatch({ game, accept }: { game: GameView; accept: Accept }
         onChange={(e) => setName(e.target.value)}
       />
       <fieldset className="choices">
-        <legend>Are you playing or watching?</legend>
+        <legend>Are you playing in the swap, or just watching?</legend>
         <label className={`choice${as === "player" ? " picked" : ""}`}>
           <input type="radio" name={`${ids}-as`} checked={as === "player"} onChange={() => setAs("player")} />
           <span className="choice-icon" aria-hidden="true">
@@ -280,7 +283,7 @@ export function PlayOrWatch({ game, accept }: { game: GameView; accept: Accept }
           <span>
             <strong>Playing</strong>
             <br />
-            <span className="muted">I brought a gift for the swap</span>
+            <span className="muted">I brought a gift, and my name gets called for a turn</span>
           </span>
         </label>
         <label className={`choice${as === "guest" ? " picked" : ""}`}>
@@ -297,20 +300,29 @@ export function PlayOrWatch({ game, accept }: { game: GameView; accept: Accept }
             👓
           </span>
           <span>
-            <strong>Watching</strong>
+            <strong>Just watching</strong>
             <br />
-            <span className="muted">Follow along, chat and vote</span>
+            <span className="muted">Not in the swap: my name won't be called</span>
           </span>
         </label>
       </fieldset>
       {as === "player" && <GiftPromise game={game} checked={gift} onChange={setGift} />}
+      {/* At the first live game a Player picked Watching to watch the big screen instead of his phone, and was never
+          called (Jim, 2026-12-14). Said plainly, right before the button. */}
+      {as === "guest" && (
+        <p className="watch-only-note" role="note">
+          <strong>Watchers aren't in the gift swap.</strong> Your name won't be called and you won't take a gift home.
+          Brought a gift, but would rather watch the big screen than your phone? Pick <strong>🎁 Playing</strong>: your
+          phone is optional once you're in.
+        </p>
+      )}
       {error && (
         <p className="error" role="alert">
           {error}
         </p>
       )}
       <button type="submit" disabled={!ready || busy}>
-        {as === "guest" ? "👓 Join as a guest" : selfSignUp ? "🎁 Join as a Player" : "🎁 Ask the Host to add me"}
+        {as === "guest" ? "👓 Join as a guest, just watching" : selfSignUp ? "🎁 Join as a Player" : "🎁 Ask the Host to add me"}
       </button>
     </form>
   );
