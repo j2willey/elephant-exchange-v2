@@ -9,7 +9,7 @@ import { Countdown } from "./Countdown.js";
 /** The phone console's card for the Turn under way, and the Final Round offer once every Turn is done (from GamePage). */
 
 /** Offered once every Turn is done. The Final Round isn't mentioned before then. */
-export function FinalRoundPanel({ game, send }: { game: GameView; send: (c: Command) => Promise<void> }) {
+export function FinalRoundPanel({ game, send }: { game: GameView; send: (c: Command) => Promise<unknown> }) {
   const holders = game.players.filter((p) => game.gifts.some((g) => g.holderId === p.id)).length;
   const [finalists, setFinalists] = useState(String(holders));
   const [leftovers, setLeftovers] = useState("0");
@@ -46,7 +46,7 @@ export function Turn({
   playerId: string;
   /** Set when this Player is the Host or a Co-host, who'll be busy opening: someone else enters the turn. */
   staff?: "host" | "cohost" | undefined;
-  send: (c: Command) => Promise<void>;
+  send: (c: Command) => Promise<unknown>;
   resetTimer: () => Promise<void>;
 }) {
   const name = game.players.find((p) => p.id === playerId)?.name ?? "?";
@@ -69,7 +69,8 @@ export function Turn({
     const trimmed = gift.trim();
     if (!trimmed) return;
     setGift("");
-    await send({ type: "OpenGift", playerId, giftId: crypto.randomUUID(), name: trimmed });
+    // Not saved (offline, say): what was typed comes back, to try again.
+    if ((await send({ type: "OpenGift", playerId, giftId: crypto.randomUUID(), name: trimmed })) === false) setGift((now) => now || trimmed);
   }
 
   return (

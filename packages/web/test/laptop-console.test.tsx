@@ -2,6 +2,7 @@ import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { UNREACHABLE } from "../src/api.js";
 import { drawInOrder, openApp, startServer } from "./harness.js";
 
 /** A laptop: wide enough for the two-column Host console (the test browser has no screen size of its own). */
@@ -79,6 +80,46 @@ describe("The Host console on a laptop", () => {
     const gift = await giftRow("Bluetooth speaker");
     expect(gift).toHaveTextContent(/held by ann/i);
     expect(gift).toHaveTextContent(/0\/3 steals/i);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+  });
+
+  it("keeps the Open gift dialog, with what was typed, when the Save doesn't reach the server, and says so loudly", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob"]);
+    await host.command(id, { type: "StartGame" });
+    const command = host.command.bind(host);
+    let offline = true;
+    host.command = (gameId, c, draws) => (offline ? Promise.resolve({ ok: false, code: "Unreachable", message: UNREACHABLE } as const) : command(gameId, c, draws));
+    openApp(host, `/games/${id}`);
+
+    await user.click(within(await row("Ann")).getByRole("button", { name: /open/i }));
+    const dialog = await screen.findByRole("dialog", { name: /ann/i });
+    await user.type(within(dialog).getByLabelText(/what's inside/i), "Bluetooth speaker");
+    await user.click(within(dialog).getByRole("button", { name: /save/i }));
+
+    expect(await within(dialog).findByRole("alert")).toHaveTextContent(/not saved.*internet connection/i);
+    expect(within(dialog).getByLabelText(/what's inside/i)).toHaveValue("Bluetooth speaker");
+    expect(screen.getByRole("alert", { name: /not connected/i })).toHaveTextContent(/last change was not saved/i);
+
+    offline = false;
+    await user.click(within(dialog).getByRole("button", { name: /try again/i }));
+    expect(await giftRow("Bluetooth speaker")).toHaveTextContent(/held by ann/i);
+    expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
+    expect(screen.queryByRole("alert", { name: /not connected/i })).not.toBeInTheDocument();
+  });
+
+  it("doesn't throw away a typed gift name when a click lands on the backdrop", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob"]);
+    await host.command(id, { type: "StartGame" });
+    openApp(host, `/games/${id}`);
+
+    await user.click(within(await row("Ann")).getByRole("button", { name: /open/i }));
+    const dialog = await screen.findByRole("dialog", { name: /ann/i });
+    await user.type(within(dialog).getByLabelText(/what's inside/i), "Mug");
+    await user.click(dialog.parentElement!); // the backdrop around it
+    expect(screen.getByRole("dialog", { name: /ann/i })).toBeInTheDocument();
+
+    await user.clear(within(dialog).getByLabelText(/what's inside/i));
+    await user.click(dialog.parentElement!); // nothing typed: the backdrop closes it, as before
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument();
   });
 

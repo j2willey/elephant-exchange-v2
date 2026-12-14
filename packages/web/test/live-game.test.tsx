@@ -177,7 +177,6 @@ describe("Reconnecting…, on every screen", () => {
   it.each([
     ["the big screen", "guest", (id: string) => `/games/${id}/screen`],
     ["a guest's phone", "guest", (id: string) => `/games/${id}`],
-    ["the Host's console", "host", (id: string) => `/games/${id}`],
   ] as const)("shows on %s while the connection is down, and goes once it's back", async (_where, who, path) => {
     const { say } = await opened(who, path);
     expect(pill()).not.toBeInTheDocument();
@@ -187,5 +186,27 @@ describe("Reconnecting…, on every screen", () => {
 
     await say("connected");
     await waitFor(() => expect(pill()).not.toBeInTheDocument());
+  });
+
+  it("is a loud bar on the Host's console, saying changes won't be saved, and goes once it's back", async () => {
+    const bar = () => screen.queryByRole("alert", { name: /not connected/i });
+    const { say } = await opened("host", (id) => `/games/${id}`);
+    expect(bar()).not.toBeInTheDocument();
+
+    await say("reconnecting");
+    expect(bar()).toHaveTextContent(/no internet connection.*won't be saved/i);
+
+    await say("connected");
+    await waitFor(() => expect(bar()).not.toBeInTheDocument());
+  });
+
+  it("shows on the Host's console when the browser goes offline", async () => {
+    const bar = () => screen.queryByRole("alert", { name: /not connected/i });
+    await opened("host", (id) => `/games/${id}`);
+
+    await act(async () => window.dispatchEvent(new Event("offline")));
+    expect(bar()).toHaveTextContent(/no internet connection/i);
+    await act(async () => window.dispatchEvent(new Event("online")));
+    expect(bar()).not.toBeInTheDocument();
   });
 });

@@ -47,7 +47,7 @@ export function Gifts({
   stars?: Stars;
   posts?: Post[];
   reload?: () => void;
-  onEdit?: ((giftId: string, gift: { name: string; description: string }) => Promise<void>) | undefined;
+  onEdit?: ((giftId: string, gift: { name: string; description: string }) => Promise<unknown>) | undefined;
 }) {
   const [editing, setEditing] = useState<string | null>(null);
   const [viewing, setViewing] = useState<string | null>(null);
@@ -149,8 +149,8 @@ export function Gifts({
                   label={`Edit ${g.name}`}
                   onCancel={() => setEditing(null)}
                   onSave={async (change) => {
-                    setEditing(null);
-                    await onEdit(g.id, change);
+                    // Closed only once saved; a change that didn't reach the server stays open to try again.
+                    if ((await onEdit(g.id, change)) !== false) setEditing(null);
                   }}
                 />
               )}

@@ -24,7 +24,7 @@ export function StartControls({
   waitingRoom = 0,
 }: {
   game: GameView;
-  send: (c: Command) => Promise<void>;
+  send: (c: Command) => Promise<unknown>;
   openCheckIn: () => Promise<void>;
   /** How many are still in the waiting room, asking to play. */
   waitingRoom?: number;
@@ -101,7 +101,7 @@ export function StartControls({
  * after, only while someone still hasn't checked in. In a Game made for right now, it shows while a Player from the
  * guest list hasn't yet confirmed their gift.
  */
-export function CheckInList({ game, send }: { game: GameView; send: (c: Command) => Promise<void> }) {
+export function CheckInList({ game, send }: { game: GameView; send: (c: Command) => Promise<unknown> }) {
   const { open, waiting } = game.checkIn;
   if (game.phase === "ended" || (!open && waiting.length === 0) || (game.phase !== "setup" && waiting.length === 0)) return null;
   const out = notCheckedIn(game);

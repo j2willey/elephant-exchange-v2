@@ -160,7 +160,20 @@ export type RenameWho = { playerId: string } | { postId: string } | { key: strin
 export const isReturnPath = (path: string) => /^\/(?![/\\])[\x21-\x7e]*$/.test(path) && path.length <= 200;
 
 
-export type CommandResult = { ok: true; game: SharedGame } | { ok: false; code: RuleErrorCode | "CheckInFirst" | "YourTurn" | "NameTaken" | "Forbidden" | "Failed"; message: string };
+export type CommandResult =
+  | { ok: true; game: SharedGame }
+  | { ok: false; code: RuleErrorCode | "CheckInFirst" | "YourTurn" | "NameTaken" | "Forbidden" | "Failed" | "Unreachable"; message: string };
+
+/**
+ * How long a Host's change may wait for the server before it's called not saved. A phone hotspot that drops can
+ * leave a request hanging for minutes with no error (the first live game, 2026-12-13), which looked like a Save
+ * that did nothing.
+ */
+export const COMMAND_TIMEOUT_MS = 12_000;
+
+/** What a change that never reached the server says. */
+export const UNREACHABLE =
+  "Not saved: Elephant Exchange can't be reached. Check this device's internet connection (Wi-Fi or hotspot), then try again.";
 
 /** Why a name was refused: someone else in the Game goes by it, in words to show; or another failure. */
 async function refusalOf(res: Response, otherwise = "That didn't work. Please try again."): Promise<string> {
@@ -1062,12 +1075,20 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       return commandResult(await postJson(`/api/games/${encodeURIComponent(gameId)}/me/check-in`, { playing }));
     },
 
+    /** Never throws: a change that can't reach the server (offline, or no answer in time) comes back "Unreachable". */
     async command(gameId: string, command: Command, draws?: string[]): Promise<CommandResult> {
       const path = `/api/games/${encodeURIComponent(gameId)}/commands`;
-      const res = draws
-        ? await fetchFn(path, { method: "POST", headers: { "content-type": "application/json", "x-demo-draws": draws.join(",") }, body: JSON.stringify(command) })
-        : await postJson(path, command);
-      return commandResult(res);
+      const headers: Record<string, string> = { "content-type": "application/json", ...(draws ? { "x-demo-draws": draws.join(",") } : {}) };
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), COMMAND_TIMEOUT_MS);
+      try {
+        const res = await fetchFn(path, { method: "POST", headers, body: JSON.stringify(command), signal: controller.signal });
+        return await commandResult(res);
+      } catch {
+        return { ok: false, code: "Unreachable", message: UNREACHABLE };
+      } finally {
+        clearTimeout(timer);
+      }
     },
   };
 }
