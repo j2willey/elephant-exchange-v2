@@ -174,7 +174,9 @@ export function HowItWorks() {
         Made for big rooms: office parties, conference rooms, banquet halls and clubs, anywhere people sit in rows or a
         wide circle and can't see what was just opened.{" "}
         <Link to="/guide">Read the Host's Guide</Link> for running a smooth one, starting with the{" "}
-        <Link to="/guide#before-the-party">three tips for before the party</Link>.
+        <Link to="/guide#before-the-party">three tips for before the party</Link>. Expecting a crowd? It covers{" "}
+        <Link to="/guide#keeping-it-moving">pacing a big swap</Link> and{" "}
+        <Link to="/guide#your-team">who does what on the day</Link> too.
       </p>
     </section>
   );
@@ -597,7 +599,8 @@ export function Playbook() {
         <p>
           <strong>Recruit a Co-host or two.</strong> In a big group, a Co-host at your side can type in what each Gift is
           while you call the next name, and keep an eye on the Chat. Open 🛡 Co-hosts from your console, find them by name
-          and switch them on. A Co-host can do everything you can at the party, from their own phone or laptop.
+          and switch them on. A Co-host can do everything you can at the party, from their own phone or laptop. See{" "}
+          <a href="#your-team">Your team on the day</a> for who does what.
         </p>
         <p>
           <strong>Dress it up.</strong> In the Game's Settings, pick one of the <strong>Ready-made looks</strong>, from a
@@ -629,21 +632,48 @@ export function Playbook() {
         <div className="tip">
           <strong>Tip: fit it to the screen.</strong> On the computer driving the TV, press <kbd>F11</kbd> for full
           screen (<kbd>Ctrl</kbd> <kbd>⌘</kbd> <kbd>F</kbd> on a Mac). If the words are too small to read from the back,
-          or too big to fit, zoom: <kbd>Ctrl</kbd> and <kbd>+</kbd> makes everything bigger, <kbd>Ctrl</kbd> and{" "}
+          or too big to fit, use <strong>A−</strong> and <strong>A+</strong> in the scoreboard's corner, which this screen
+          remembers. Or zoom the whole page: <kbd>Ctrl</kbd> and <kbd>+</kbd> makes everything bigger, <kbd>Ctrl</kbd> and{" "}
           <kbd>−</kbd> smaller, and <kbd>Ctrl</kbd> and <kbd>0</kbd> puts it back (<kbd>⌘</kbd> instead of{" "}
           <kbd>Ctrl</kbd> on a Mac).
         </div>
+        <p id="internet">
+          <strong>📶 Internet you can count on.</strong> Every Open and Steal is saved over the internet, so the laptop
+          running the Game needs a steady connection the whole time. Use the venue's Wi-Fi if it's reliable, and test it
+          in the room beforehand. A phone hotspot works, but it's the weak spot: it can switch itself off when the phone
+          sleeps, takes a call or wanders off in a pocket. If the connection drops, a red bar across the top of your
+          console says so, and changes made then won't be saved. Fix the connection, and make the change again if the bar
+          said it didn't take. A Co-host on a different connection (their phone's own data) is a good backup.
+        </p>
         <div className="tip">
           <strong>Tip:</strong> when someone opens something small or detailed, a gift card or a book, ask them to post a
           Photo from their phone. It's on the big screen in seconds, and nobody at the back has to ask "what is that?"
         </div>
       </section>
 
-      <section className="card">
+      <section className="card" id="keeping-it-moving">
         <h3>⏱ Keeping it moving</h3>
         <p>
           The classic game calls one Player at a time, and the whole room watches every Pick. That's perfect for a dozen
-          people. With 30, it can take two hours, and the people waiting near the end lose interest.
+          people. With 30 or more, it takes longer than most people expect, and the people waiting near the end lose
+          interest.
+        </p>
+        <p>
+          <strong>Do the math before the party.</strong> Even with a one-minute timer, a turn takes about a minute and a
+          half once you count walking up, unwrapping, and typing in the Gift. Then add the Steals: each one gives someone
+          else a turn, and a Player who just lost a Gift they loved often takes a while to choose. One at a time, plan on:
+        </p>
+        <ul className="pacing-math">
+          <li>
+            <strong>20 Players:</strong> about 30 minutes, plus Steals
+          </li>
+          <li>
+            <strong>50 Players:</strong> about 75 minutes, plus Steals
+          </li>
+        </ul>
+        <p>
+          At our first big party, 51 Players and 48 Steals took 81 minutes, one Player at a time with the one-minute
+          timer. With 2 or 3 at once, it could have wrapped up in under an hour.
         </p>
         <p>
           <strong>Several Players at once.</strong> Set "Players taking a turn at once" to 2 or 3. While one Player is
@@ -651,11 +681,49 @@ export function Playbook() {
           there's just less waiting between them. The scoreboard shows everyone who's up, and who's On Deck next.
         </p>
         <p>
+          <strong>Start with one, then speed up.</strong> For the first two or three turns, call one Player at a time so
+          the room sees how it works. Then go to 2 or 3 in ⚙ Settings: the next Player On Deck is called up straight away,
+          with no need to stop the Game. To finish in about an hour, plan on 2 at once for 30 to 40 guests, and 3 for
+          50 or more.
+        </p>
+        <p>
           <strong>The turn timer.</strong> In the middle turns, with lots of Gifts open, Players can stall while they
           decide what to steal. The timer counts down on the scoreboard (a minute by default), turns amber, then red. It's
           a friendly nudge, not a rule: nobody loses their turn when it runs out, and the Player keeps choosing until you
           move on. If you stop to explain the rules to someone, restart their timer. Set it to 0 if your crowd doesn't
           need it.
+        </p>
+      </section>
+
+      <section className="card" id="your-team">
+        <h3>👥 Your team on the day</h3>
+        <p>
+          With a big group, things happen faster than one person can follow, even someone who knows the app well. Share
+          the jobs:
+        </p>
+        <ul>
+          <li>
+            <strong>The MC</strong> runs the room: calls names, reads out what was opened, keeps the energy up. Usually
+            you.
+          </li>
+          <li>
+            <strong>The keyboard</strong>: a Co-host at the laptop who records every Open and Steal. Make this a different
+            person from the MC. Talking to the room and typing at the same time is when a Gift goes to the wrong person.
+          </li>
+          <li>
+            <strong>A spotter</strong> watches the crowd, not the screen. Steals happen out in the room, and someone
+            needs to catch each one and tell the keyboard, especially while they're still typing the last Gift. Even with
+            one Player at a time, a spotter helps.
+          </li>
+        </ul>
+        <p>
+          <strong>Turns at once? Add a helper for each.</strong> With 2 or 3 Players up at once, plan on about one extra
+          Co-host or spotter for each extra Player: someone to stand with that Player and call out what they chose.
+        </p>
+        <p>
+          Make them Co-hosts in 🛡 Co-hosts on your console, so anyone can record a Pick from their own phone if the
+          laptop gets busy. Mistakes happen when things get fast: Undo takes back the last Pick, and{" "}
+          <strong>⇄ Swap holders</strong> fixes a Gift that went to the wrong person a few turns ago.
         </p>
       </section>
 
@@ -698,6 +766,11 @@ export function Playbook() {
           out, Skip them and they'll be called again later. Tapped the wrong thing? Undo takes back the last Pick. Found
           out a few turns later that a Gift went to the wrong person? <strong>⇄ Swap holders</strong>, beside the Gift,
           trades it with the Gift the right person was given instead, with no turns to replay.
+        </p>
+        <p>
+          <strong>"Have I been called yet?"</strong> Guests following on their phones can open the 👤 <strong>You</strong>{" "}
+          tab, which lists everyone who hasn't been called yet. Say so when you start, and you'll get fewer people
+          coming up to ask.
         </p>
         <p>
           <strong>🎤 The pitch.</strong> The holder of a Gift can pitch it from their phone, like an ad: a bold tagline,

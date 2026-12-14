@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import { BUSY_MESSAGE, ServerBusy, type MyOrg, type NewGameRequest, type Session } from "./api.js";
 import { OverflowLink } from "./OverflowLink.js";
+import { BigPartyNote } from "./HostTips.js";
 import { useApi } from "./ApiContext.js";
 import { fromDraft, GameOptionFields, optionsInWords, toDraft, type OptionDraft } from "./GameOptionFields.js";
 
@@ -114,6 +115,7 @@ export function NewGame({
         while 1 or 2 keeps it short when everyone needs to get back to work. Once it's created, you'll see the{" "}
         <Link to="/guide#before-the-party">three tips for before the party</Link>.
       </p>
+      <BigPartyNote />
       <label htmlFor="game-name">Name of the Game</label>
       <input id="game-name" required maxLength={100} autoComplete="off" value={name} onChange={(e) => setName(e.target.value)} />
       {orgs.length > 0 && (

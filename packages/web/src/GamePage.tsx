@@ -2,7 +2,7 @@ import { Headcount, useWatchers, Watching } from "./Watching.js";
 import { Pacing } from "./Pacing.js";
 import { Reconnecting } from "./Reconnecting.js";
 import { StaffOffline } from "./Offline.js";
-import { CallNextButton, CallNextHint, canCallNext, CheckInList, LeftPanel, StartControls } from "./CheckIn.js";
+import { CallNextButton, CallNextHint, canCallNext, CheckInList, LeftPanel, NotCalledYet, StartControls } from "./CheckIn.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
 import { NamesToApprove, RenameButton } from "./Rename.js";
 import { StaffMark, useStaff } from "./Cohosts.js";
@@ -89,6 +89,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
     <section className="card">
       <h2>Players ({game.players.length})</h2>
       {runs && <Headcount game={game} waiting={waitingRoom.asking.length} watchers={watchers.length} />}
+      {!runs && <NotCalledYet game={game} />}
       {game.players.length === 0 ? (
         <p className="muted">No players yet.</p>
       ) : (
