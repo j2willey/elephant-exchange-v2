@@ -174,12 +174,17 @@ export interface FeedbackAsk {
 /** Someone who has signed in, for the admin's People page. */
 export interface AdminPerson {
   email: string;
+  /** The names they went by in Games (not demos): as a Player, or as a Guest when they never played. */
+  names: string[];
   firstSeen: string;
   lastSignIn: string | null;
   feedbackOk: boolean;
   tipNoteRead: boolean;
+  /** Games they host (not demos). */
   games: number;
   demoGames: number;
+  /** Games (not demos) they're a Player in. */
+  played: number;
   organizations: string[];
 }
 

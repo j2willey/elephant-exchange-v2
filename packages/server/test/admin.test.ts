@@ -4,7 +4,7 @@ import { capturingMailer, post, signIn, tokenFor } from "./support.js";
 
 const del = (cookie: string) => ({ method: "DELETE", headers: { cookie } });
 
-type Person = { email: string; firstSeen: string; lastSignIn: string | null; feedbackOk: boolean; games: number; demoGames: number; organizations: string[] };
+type Person = { email: string; names: string[]; played: number; firstSeen: string; lastSignIn: string | null; feedbackOk: boolean; games: number; demoGames: number; organizations: string[] };
 type AdminGame = { id: string; name: string; demo: boolean; host: string; phase: string; players: number; createdAt: string };
 
 async function setup() {
@@ -57,6 +57,26 @@ describe("The admin pages", () => {
     expect(annRow).toMatchObject({ games: 1, demoGames: 1, organizations: ["Lodge 22"], feedbackOk: false });
     expect(annRow.firstSeen).toBeTruthy();
     expect(annRow.lastSignIn).toBeTruthy();
+  });
+
+  it("name each person as they went by in Games, and count the Games they played in as well as hosted", async () => {
+    const { app, as, newGame, get } = await setup();
+    const ann = await as("ann@willey.test");
+    const party = await newGame(ann, { name: "Party", rosterMode: "self" });
+    const dan = await as("dan@willey.test");
+    expect((await app.request(`/api/games/${party}/join`, post({ name: "Dan Lee" }, dan))).status).toBe(200);
+    const demo = await newGame(dan, { name: "Demo game", demo: true, rosterMode: "self" });
+    await app.request(`/api/games/${demo}/join`, post({ name: "Demo Dan" }, dan));
+
+    const eve = await as("eve@willey.test");
+    expect((await app.request(`/api/games/${party}/me/name`, post({ name: "Eve (watching)" }, eve))).status).toBe(204);
+
+    const people = (await get<Person[]>("/api/admin/people")).body!;
+    // Someone who only watched goes by the name they gave as a Guest.
+    expect(people.find((p) => p.email === "eve@willey.test")).toMatchObject({ names: ["Eve (watching)"], games: 0, played: 0 });
+    // A demo's name and Game don't count.
+    expect(people.find((p) => p.email === "dan@willey.test")).toMatchObject({ names: ["Dan Lee"], games: 0, played: 1 });
+    expect(people.find((p) => p.email === "ann@willey.test")).toMatchObject({ names: [], games: 1, played: 0 });
   });
 
   it("list every Game, demo or not, with its Host", async () => {

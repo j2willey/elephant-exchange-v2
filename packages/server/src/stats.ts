@@ -151,8 +151,14 @@ export interface StatsSummary {
     minutes: number | null;
     activeMinutes: number | null;
     players: number;
+    /** Players on their own phones. */
+    signedInPlayers: number;
     picks: number;
+    opens: number;
     steals: number;
+    /** The most screens watching at once. */
+    peakScreens: number;
+    photos: number;
     rating: number | null;
     demo: boolean;
     test: boolean;
@@ -197,6 +203,7 @@ export function createStats(db: Db, now: () => Date) {
 
     let players = 0;
     let picks = 0;
+    let opens = 0;
     let steals = 0;
     let finalRound = false;
     let firstPickAt: number | null = null;
@@ -210,6 +217,7 @@ export function createStats(db: Db, now: () => Date) {
         undos++;
         // Undo takes back the last Pick: a steal it undoes was never a steal.
         const undone = madePicks.pop();
+        if (undone?.type === "GiftOpened") opens--;
         if (undone?.type === "GiftStolen") {
           steals--;
           if (undone.giftId) stealsOf.set(undone.giftId, stealsOf.get(undone.giftId)! - 1);
@@ -225,6 +233,7 @@ export function createStats(db: Db, now: () => Date) {
         firstPickAt ??= at;
       }
       if (type === "PickUndone") picks--;
+      if (type === "GiftOpened") opens++;
       if (type === "GiftStolen") steals++;
       if (type === "FinalRoundStarted") finalRound = true;
       if (type === "GameEnded") endedAt = at;
@@ -295,6 +304,7 @@ export function createStats(db: Db, now: () => Date) {
       players,
       signedInPlayers: counted(gamePlayers),
       picks,
+      opens,
       steals,
       finalRound,
       // Old Photos are swept away after a while (and their Posts with them): what was shared still counts.
@@ -590,8 +600,12 @@ export function createStats(db: Db, now: () => Date) {
           minutes: length === null ? null : minutes(length),
           activeMinutes: g.firstPickAt ? minutes(g.activeMs) : null,
           players: g.players,
+          signedInPlayers: g.signedInPlayers,
           picks: g.picks,
+          opens: g.opens,
           steals: g.steals,
+          peakScreens: g.peakScreens,
+          photos: g.photos,
           rating: ratings.get(g.gameId) ?? null,
           demo: g.demo,
           test: g.test,

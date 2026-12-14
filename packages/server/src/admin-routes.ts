@@ -1,7 +1,7 @@
-import { and, asc, count, desc, eq, inArray, like, sql } from "drizzle-orm";
+import { and, asc, count, desc, eq, inArray, isNotNull, like, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { phase, roster } from "@elephant/rules";
-import { gameHosts, games, organizations, sessions, signInLinks, users, type Db } from "./db.js";
+import { gameHosts, gameNames, gamePlayers, games, organizations, sessions, signInLinks, users, type Db } from "./db.js";
 import type { createFeedback } from "./feedback.js";
 import type { createFrontPage } from "./front-page.js";
 import type { GameStore, LoadedGame } from "./game-store.js";
@@ -63,19 +63,59 @@ export function adminRoutes(deps: {
     const orgs = db.select({ email: organizations.organizerEmail, name: organizations.name }).from(organizations).orderBy(asc(organizations.createdAt)).all();
     // Demo visitors aren't people who signed in: they're counted on the Stats page instead.
     const people = db.select().from(users).orderBy(desc(users.createdAt)).all().filter((u) => !isVisitor(u.email));
+    const { namesOf, playedIn } = namesAndPlays();
     return c.json(
       people.map((u) => ({
         email: u.email,
+        names: [...(namesOf.get(u.email) ?? [])],
         firstSeen: u.createdAt.toISOString(),
         lastSignIn: u.lastSignInAt?.toISOString() ?? null,
         feedbackOk: u.feedbackOk,
         tipNoteRead: u.tipNoteRead,
         games: hosted.find((h) => h.email === u.email && !h.demo)?.n ?? 0,
+        played: playedIn.get(u.email)?.size ?? 0,
         demoGames: hosted.find((h) => h.email === u.email && h.demo)?.n ?? 0,
         organizations: orgs.filter((o) => o.email === u.email).map((o) => o.name),
       }) satisfies Wire.AdminPerson),
     );
   });
+
+  /**
+   * The names each person went by in Games that aren't demos, so a feedback email can say "Hi Ann": the Player they
+   * joined as or the Host says they play as, else the name they gave as a Guest. And the Games each played in.
+   */
+  function namesAndPlays() {
+    const demos = new Set(db.select({ id: games.id }).from(games).where(eq(games.demo, true)).all().map((g) => g.id));
+    const notDemo = <T extends { gameId: string }>(rows: T[]) => rows.filter((r) => !demos.has(r.gameId));
+    const playing = notDemo([
+      ...db.select({ gameId: gamePlayers.gameId, email: gamePlayers.email, playerId: gamePlayers.playerId }).from(gamePlayers).all(),
+      ...db
+        .select({ gameId: gameHosts.gameId, email: gameHosts.email, playerId: gameHosts.playerId })
+        .from(gameHosts)
+        .where(isNotNull(gameHosts.playerId))
+        .all(),
+    ]);
+    const guests = notDemo(db.select({ gameId: gameNames.gameId, email: gameNames.email, name: gameNames.name }).from(gameNames).where(isNotNull(gameNames.name)).all());
+    const states = new Map<string, LoadedGame["state"]>();
+    const stateOf = (gameId: string) => {
+      if (!states.has(gameId)) states.set(gameId, load(gameId).state);
+      return states.get(gameId)!;
+    };
+    const namesOf = new Map<string, Set<string>>();
+    const playedIn = new Map<string, Set<string>>();
+    const addName = (email: string, name: string | null | undefined) => {
+      const trimmed = name?.trim();
+      if (trimmed) namesOf.set(email, (namesOf.get(email) ?? new Set()).add(trimmed));
+    };
+    for (const p of playing) {
+      const name = stateOf(p.gameId).players.find((player) => player.id === p.playerId)?.name;
+      if (name === undefined) continue; // taken off the Roster since
+      playedIn.set(p.email, (playedIn.get(p.email) ?? new Set()).add(p.gameId));
+      addName(p.email, name);
+    }
+    for (const g of guests) if (!namesOf.has(g.email)) addName(g.email, g.name);
+    return { namesOf, playedIn };
+  }
 
   /** Each demo visitor's demo Games, by email. */
   function demoGamesOf(): Map<string, number> {

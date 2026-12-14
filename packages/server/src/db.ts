@@ -369,6 +369,8 @@ export const gameStats = sqliteTable("game_stats", {
   /** Players who signed up on their own phones. */
   signedInPlayers: integer("signed_in_players").notNull().default(0),
   picks: integer("picks").notNull().default(0),
+  /** Gifts opened: the Picks that weren't Steals or a returned or kept Gift. */
+  opens: integer("opens").notNull().default(0),
   steals: integer("steals").notNull().default(0),
   finalRound: integer("final_round", { mode: "boolean" }).notNull().default(false),
   posts: integer("posts").notNull().default(0),
