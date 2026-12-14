@@ -20,7 +20,7 @@ describe("The party keyword in a Game's settings", () => {
     const box = await screen.findByRole("region", { name: /party keyword/i });
     const field = within(box).getByLabelText(/keyword/i);
 
-    await user.type(field, "sack-lan");
+    await user.type(field, "SACKLAN");
     await user.click(within(box).getByRole("button", { name: /save keyword/i }));
     expect(await within(box).findByRole("alert")).toHaveTextContent(/another party is using that keyword/i);
 

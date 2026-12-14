@@ -24,32 +24,31 @@ function setup() {
 }
 
 describe("Party keywords", () => {
-  it("are matched as the ear hears them: case, accents, spaces and dashes don't count", () => {
-    expect(keywordKey("Sack-Lan")).toBe("sacklan");
-    expect(keywordKey("  SÄCK lan ")).toBe("sacklan");
+  it("need at least 4 letters or numbers, and nothing odd", () => {
+    expect(keywordKey(" Saklan ")).toBe("saklan");
     expect(keywordProblem("")).toBeNull();
-    expect(keywordProblem("Sacklan 2026")).toBeNull();
+    expect(keywordProblem("Saklan 2026")).toBeNull();
     expect(keywordProblem("abc")).toMatch(/at least 4/);
     expect(keywordProblem("a-b-c")).toMatch(/at least 4/);
     expect(keywordProblem("sack/lan")).toMatch(/letters and numbers/);
     expect(keywordProblem("x".repeat(25))).toMatch(/24/);
   });
 
-  it("let a guest find the Game by typing its keyword, any case", async () => {
+  it("let a guest find the Game by typing its keyword exactly as the Host wrote it, capitals and all", async () => {
     const { host, setKeyword, find, shown } = setup();
     const { id, cookie } = await host();
     expect((await shown(id)).keyword).toBe("");
 
-    const res = await setKeyword(id, " Sacklan ", cookie);
+    const res = await setKeyword(id, " Saklan ", cookie);
     expect(res.status).toBe(200);
-    expect((await shown(id)).keyword).toBe("Sacklan");
+    expect((await shown(id)).keyword).toBe("Saklan");
 
-    for (const typed of ["sacklan", "SACKLAN", "Sack Lan"]) {
+    for (const typed of ["Saklan", " Saklan "]) {
       const found = await find(typed);
       expect(found.status).toBe(200);
       expect(await found.json()).toEqual({ gameId: id });
     }
-    expect((await find("sacklam")).status).toBe(404);
+    for (const typed of ["saklan", "SAKLAN", "Sacklan", "Sak lan", "Sak-lan"]) expect((await find(typed)).status).toBe(404);
   });
 
   it("can be set only by the Host or a Co-host", async () => {
@@ -68,19 +67,19 @@ describe("Party keywords", () => {
     expect(((await res.json()) as { message: string }).message).toMatch(/at least 4/);
   });
 
-  it("are one live Game's at a time, however they're typed", async () => {
+  it("are one live Game's at a time, and can't differ from another's only in capitals", async () => {
     const { host, setKeyword } = setup();
     const ann = await host("ann@example.com");
     const bob = await host("bob@example.com");
     expect((await setKeyword(ann.id, "Sacklan", ann.cookie)).status).toBe(200);
 
-    const res = await setKeyword(bob.id, "sack-lan", bob.cookie);
+    const res = await setKeyword(bob.id, "SACKLAN", bob.cookie);
     expect(res.status).toBe(409);
     expect(((await res.json()) as { code: string }).code).toBe("Taken");
 
     // Ann changes hers, and the word is free again.
     expect((await setKeyword(ann.id, "Annfest", ann.cookie)).status).toBe(200);
-    expect((await setKeyword(bob.id, "sack-lan", bob.cookie)).status).toBe(200);
+    expect((await setKeyword(bob.id, "SACKLAN", bob.cookie)).status).toBe(200);
   });
 
   it("can be taken off, and then find nothing", async () => {
@@ -89,7 +88,7 @@ describe("Party keywords", () => {
     await setKeyword(id, "Sacklan", cookie);
     expect((await setKeyword(id, "", cookie)).status).toBe(200);
     expect((await shown(id)).keyword).toBe("");
-    expect((await find("sacklan")).status).toBe(404);
+    expect((await find("Sacklan")).status).toBe(404);
   });
 
   it("stop working once the Game ends, and the next party may use the word", async () => {
@@ -98,13 +97,13 @@ describe("Party keywords", () => {
     await setKeyword(ann.id, "Sacklan", ann.cookie);
     await app.request(`/api/games/${ann.id}/commands`, post({ type: "EndGame" }, ann.cookie));
 
-    expect((await find("sacklan")).status).toBe(404);
+    expect((await find("Sacklan")).status).toBe(404);
     expect((await shown(ann.id)).keyword).toBe("");
     expect((await setKeyword(ann.id, "Sacklan", ann.cookie)).status).toBe(409);
 
     const bob = await host("bob@example.com");
     expect((await setKeyword(bob.id, "Sacklan", bob.cookie)).status).toBe(200);
-    expect(await (await find("sacklan")).json()).toEqual({ gameId: bob.id });
+    expect(await (await find("Sacklan")).json()).toEqual({ gameId: bob.id });
   });
 
   it("run out 60 days after they're set, if the Game never ends", async () => {
@@ -114,14 +113,14 @@ describe("Party keywords", () => {
 
     advance(59);
     let bob = await host("bob@example.com");
-    expect((await find("sacklan")).status).toBe(200);
+    expect((await find("Sacklan")).status).toBe(200);
     expect((await setKeyword(bob.id, "Sacklan", bob.cookie)).status).toBe(409);
 
     advance(2);
     bob = await host("bob@example.com");
-    expect((await find("sacklan")).status).toBe(404);
+    expect((await find("Sacklan")).status).toBe(404);
     expect((await setKeyword(bob.id, "Sacklan", bob.cookie)).status).toBe(200);
-    expect(await (await find("sacklan")).json()).toEqual({ gameId: bob.id });
+    expect(await (await find("Sacklan")).json()).toEqual({ gameId: bob.id });
     expect((await shown(ann.id)).keyword).toBe("");
   });
 
@@ -133,7 +132,7 @@ describe("Party keywords", () => {
     for (let i = 0; i < 30; i++) expect((await find(`guess${i}`)).status).toBe(404);
     expect((await find("guess-more")).status).toBe(429);
     // Someone else at the party, on another network, isn't held up.
-    expect((await find("sacklan", "198.51.100.9")).status).toBe(200);
+    expect((await find("Sacklan", "198.51.100.9")).status).toBe(200);
   });
 
   it("aren't offered on a demo Game, so a word isn't held by a made-up party", async () => {

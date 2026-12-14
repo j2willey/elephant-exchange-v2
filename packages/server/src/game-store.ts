@@ -1,7 +1,7 @@
 import { activePlayers, decide, evolve, newGame, phase, roster, type Command, type DrawFn, type Event, type GameSettings, type GameState, type RuleError } from "@elephant/rules";
 import { and, asc, eq, gt, isNull, ne, or } from "drizzle-orm";
 import { gameEvents, games, turnClocks, votes, type Db, type Tx } from "./db.js";
-import { KEYWORD_MS, keywordKey } from "./keywords.js";
+import { KEYWORD_MS, keywordAsTyped, keywordKey } from "./keywords.js";
 
 /** A Theme's parts, each null when unset: colors as "#rrggbb", images as the version of the stored file. */
 export interface ThemeParts {
@@ -248,6 +248,7 @@ export function createGameStore(deps: {
     const game = get(id);
     if (!game) return undefined;
     const key = keywordKey(keyword) || null;
+    keyword = keywordAsTyped(keyword);
     const at = now();
     let freed: string | null = null;
     const taken = db.transaction((tx) => {
@@ -272,15 +273,15 @@ export function createGameStore(deps: {
     return keep(id, { ...game, keyword: key ? keyword : "" });
   }
 
-  /** The id of the live Game with this keyword (as typed, any case), or undefined if none has it. */
+  /** The id of the live Game with exactly this keyword, capitals and all, or undefined if none has it. */
   function findByKeyword(keyword: string): string | undefined {
-    const key = keywordKey(keyword);
-    if (!key) return undefined;
+    const typed = keywordAsTyped(keyword);
+    if (!typed) return undefined;
     const since = new Date(now().getTime() - KEYWORD_MS);
     return db
       .select({ id: games.id })
       .from(games)
-      .where(and(eq(games.keywordKey, key), or(isNull(games.phase), ne(games.phase, "ended")), gt(games.keywordSetAt, since)))
+      .where(and(eq(games.keywordKey, keywordKey(typed)), eq(games.keyword, typed), or(isNull(games.phase), ne(games.phase, "ended")), gt(games.keywordSetAt, since)))
       .get()?.id;
   }
 

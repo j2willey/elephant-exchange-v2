@@ -326,7 +326,7 @@ function OpenGame({ compact = false }: { compact?: boolean }) {
     const found = await api.findByKeyword(text);
     setLooking(false);
     if (found === "tooMany") return setAnswer("That's a lot of tries. Please wait a while, or ask your host for the game's link.");
-    if (found === "none") return setAnswer("No party is using that keyword right now. Check the spelling with your host.");
+    if (found === "none") return setAnswer("No party is using that keyword right now. Check the spelling and capitals with your host.");
     navigate(`/games/${found.gameId}`);
   }
 
@@ -340,7 +340,7 @@ function OpenGame({ compact = false }: { compact?: boolean }) {
           autoCapitalize="off"
           spellCheck={false}
           enterKeyHint="go"
-          placeholder={compact ? "Your host's word, like Sacklan" : undefined}
+          placeholder={compact ? "Exactly as your host wrote it" : undefined}
           aria-describedby={hint ? "game-link-hint" : undefined}
           value={text}
           onChange={(e) => {
@@ -583,8 +583,9 @@ export function Playbook() {
         </p>
         <p id="party-keyword">
           <strong>Set a party keyword.</strong> Some phones can't scan a QR code or open links (locked-down work phones
-          especially). In ⚙ Settings, give your Game a short word, such as <em>Sacklan</em>: the big screen shows it under
-          the QR code, and anyone can go to the Elephant Exchange front page, type it, and land in your Game. They still
+          especially). In ⚙ Settings, give your Game a short word, such as <em>Saklan</em>: the big screen shows it under
+          the QR code, and anyone can go to the Elephant Exchange front page, type it exactly as you wrote it (capitals
+          too), and land in your Game. Make it plain: put it on a slide or on cards on the tables. They still
           sign in with their email as usual. It works until the Game ends.
         </p>
         <p id="from-home">

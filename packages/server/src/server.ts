@@ -933,7 +933,7 @@ export function createServer({
     return c.json(view(id, game, now()));
   });
 
-  // The Host or a Co-host sets the party keyword ("Sacklan") guests can type on the front page, or clears it ("").
+  // The Host or a Co-host sets the party keyword ("Saklan") guests can type on the front page, or clears it ("").
   app.put("/api/games/:id/keyword", access.need("staff", "Only the Host and Co-hosts can change this Game"), async (c) => {
     const { id } = c.var.access;
     const body = await parseBody(c, gameKeywordBody);

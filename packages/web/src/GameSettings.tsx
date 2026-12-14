@@ -82,7 +82,7 @@ function PartyKeyword({ game, onSaved }: { game: GameView; onSaved: (game: Share
           autoComplete="off"
           autoCapitalize="off"
           spellCheck={false}
-          placeholder="Sacklan"
+          placeholder="Saklan"
           aria-describedby="opt-keyword-hint"
           value={keyword}
           onChange={(e) => {
@@ -91,8 +91,9 @@ function PartyKeyword({ game, onSaved }: { game: GameView; onSaved: (game: Share
           }}
         />
         <p id="opt-keyword-hint" className="muted hint">
-          At least 4 letters or numbers; capitals, spaces and dashes don't matter. Pick something easy to say out loud
-          but not easy to guess. It works until the Game ends, then any party may use it.
+          At least 4 letters or numbers. Guests must type it exactly as you write it here, capitals and all, so show it
+          plainly: it's under the QR code on the big screen, and a slide or cards on the tables help. It works until the
+          Game ends, then any party may use it.
         </p>
         <button type="submit" className="secondary" disabled={status === "saving" || keyword.trim() === game.keyword}>
           {keyword.trim() === "" && game.keyword ? "Remove keyword" : "Save keyword"}

@@ -63,7 +63,7 @@ An email the Host sends from the app to someone on the guest list, with a link o
 _Avoid_: Invite code, ticket
 
 **Party keyword**:
-A short word the Host or a Co-host gives a Game ("Sacklan") that anyone can type on the front page to reach it, for a phone that can't scan the QR code or open the link. It only finds the Game: people still sign in with their email as usual, and it lets in nobody the Game's link wouldn't. Typed as the ear hears it (case, accents, spaces and dashes don't count), at least 4 letters or numbers. One live Game's at a time: free again once that Game ends, or 60 days after it was set. Wrong guesses from one address are limited, so keywords are slow to guess. Demo Games have none.
+A short word the Host or a Co-host gives a Game ("Saklan") that anyone can type on the front page to reach it, for a phone that can't scan the QR code or open the link. It only finds the Game: people still sign in with their email as usual, and it lets in nobody the Game's link wouldn't. Typed exactly as the Host wrote it, capitals and all: "saklan" or "Sacklan" finds nothing; the Host makes the word plain at the party (Jim, 2026-12-14). At least 4 letters or numbers. One live Game's at a time, and two can't differ only in capitals: free again once that Game ends, or 60 days after it was set. Wrong guesses from one address are limited. Demo Games have none.
 _Avoid_: Join code, PIN, password
 
 **Check-in**:

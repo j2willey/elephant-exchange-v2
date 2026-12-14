@@ -185,28 +185,30 @@ describe("The landing page", () => {
     });
   }
 
-  it("opens a Game from the party keyword a guest types on the front page, any case", async () => {
+  it("opens a Game from the party keyword a guest types on the front page, exactly as the Host wrote it", async () => {
     const { origin, signedIn } = await startServer();
     const host = await signedIn("host@example.com");
     const id = await host.createGame({ name: "Acme Holiday Party", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3 } });
-    expect(await host.setKeyword(id, "Sacklan")).toMatchObject({ ok: true });
+    expect(await host.setKeyword(id, "Saklan")).toMatchObject({ ok: true });
     const user = userEvent.setup();
     openApp(browser(origin));
 
     const find = await screen.findByRole("form", { name: /find your party/i });
-    await user.type(within(find).getByLabelText(/party keyword/i), "sack lan");
+    await user.type(within(find).getByLabelText(/party keyword/i), "Saklan");
     await user.click(within(find).getByRole("button", { name: /go/i }));
 
     expect(await screen.findByText(/acme holiday party/i)).toBeInTheDocument();
   });
 
-  it("says so when no party is using the keyword typed", async () => {
-    const { origin } = await startServer();
+  it("says so when no party is using the keyword typed, a wrong capital included", async () => {
+    const { origin, signedIn } = await startServer();
+    const host = await signedIn("host@example.com");
+    await host.setKeyword(await host.createGame({ name: "Acme Holiday Party", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3 } }), "Saklan");
     const user = userEvent.setup();
     openApp(browser(origin));
 
     const find = await screen.findByRole("form", { name: /find your party/i });
-    await user.type(within(find).getByLabelText(/party keyword/i), "Nopartyhere");
+    await user.type(within(find).getByLabelText(/party keyword/i), "saklan");
     await user.click(within(find).getByRole("button", { name: /go/i }));
 
     expect(await within(find).findByRole("status")).toHaveTextContent(/no party is using that keyword/i);

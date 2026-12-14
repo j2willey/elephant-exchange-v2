@@ -19,8 +19,8 @@ export const games = sqliteTable("games", {
    */
   later: integer("later", { mode: "boolean" }).notNull().default(false),
   /**
-   * The party keyword guests can type on the front page to reach the Game, as the Host wrote it ("Sacklan"); "" for
-   * none. `keywordKey` is how it's matched (keywords.ts), null for none: unique among Games that haven't ended.
+   * The party keyword guests can type on the front page to reach the Game, as the Host wrote it ("Saklan"); "" for
+   * none. `keywordKey` is it in lower case, null for none: unique among Games that have not ended (keywords.ts).
    * `keywordSetAt` is when it was set, so a Game that never ends gives its keyword up after KEYWORD_DAYS.
    */
   keyword: text("keyword").notNull().default(""),
