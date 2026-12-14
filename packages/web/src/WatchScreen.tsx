@@ -39,7 +39,7 @@ export function WatchScreen() {
       {game.screen === "rules" ? (
         <Rules game={game} />
       ) : game.screen === "qr" ? (
-        <Join gameId={game.id} big waiting={game.phase === "setup" ? waitingLine(game) : undefined} />
+        <Join gameId={game.id} keyword={game.keyword} big waiting={game.phase === "setup" ? waitingLine(game) : undefined} />
       ) : game.screen === "catalog" ? (
         <Catalog game={game} posts={posts} />
       ) : game.screen === "highlights" ? (
@@ -76,7 +76,7 @@ export function WatchScreen() {
           </div>
           <aside className="screen-side">
             <LatestPosts game={game} posts={posts} />
-            <Join gameId={game.id} />
+            <Join gameId={game.id} keyword={game.keyword} />
           </aside>
         </div>
       )}
@@ -702,7 +702,7 @@ function waitingLine(game: GameView): string {
   return `Waiting for the Host to start · ${players} ${players === 1 ? "player" : "players"} so far`;
 }
 
-function Join({ gameId, big = false, waiting }: { gameId: string; big?: boolean; waiting?: string | undefined }) {
+function Join({ gameId, keyword = "", big = false, waiting }: { gameId: string; keyword?: string; big?: boolean; waiting?: string | undefined }) {
   const url = `${window.location.origin}/games/${gameId}`;
   const qr = useMemo(() => `data:image/svg+xml;utf8,${encodeURIComponent(renderSVG(url, { border: 2 }))}`, [url]);
   return (
@@ -711,6 +711,11 @@ function Join({ gameId, big = false, waiting }: { gameId: string; big?: boolean;
       <div>
         <p className="label">Follow along on your phone</p>
         <p className="url">{url}</p>
+        {keyword && (
+          <p className="join-keyword">
+            Can't scan? Go to <strong>{window.location.host}</strong> and type <strong className="keyword">{keyword}</strong>
+          </p>
+        )}
         <p className="join-note">Phones can't change the game: only the Hosts can.</p>
         {waiting !== undefined && (
           <p className="join-waiting" aria-live="polite">

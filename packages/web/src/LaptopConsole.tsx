@@ -635,6 +635,13 @@ function InviteDialog({ game, guestList, onClose }: { game: GameView; guestList:
         <img src={qr} alt="QR code to join this Game" width={220} height={220} />
         <p className="select-all">{url}</p>
         <p className="muted hint">
+          {game.keyword ? (
+            <>
+              Can't scan or open the link? Guests go to <strong>{window.location.host}</strong> and type <strong>{game.keyword}</strong>.{" "}
+            </>
+          ) : (
+            <>Guests who can't scan can type a party keyword instead: set one in ⚙ Settings. </>
+          )}
           Sending it ahead? Copy invitation gives a few lines with the Game's name, When &amp; where
           {game.whenWhere ? "" : " (set it in ⚙ Settings)"} and this link, to paste into your own email or team chat.
         </p>

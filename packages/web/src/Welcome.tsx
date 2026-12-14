@@ -389,7 +389,7 @@ export function useWelcomeReturn(game: GameView | null | "loading", signedIn: bo
  * The invitation a Host pastes into their own email or team chat: the Game, When & where and its link. Sent from the
  * Host's own address, it reaches people far better than an email from the app would (docs/invite-plan.md).
  */
-export function invitationText(game: Pick<GameView, "id" | "name" | "tagline" | "whenWhere" | "rosterMode">, origin: string): string {
+export function invitationText(game: Pick<GameView, "id" | "name" | "tagline" | "whenWhere" | "rosterMode"> & { keyword?: string }, origin: string): string {
   const lines = [`You're invited: ${game.name}`];
   if (game.tagline) lines.push(game.tagline);
   if (game.whenWhere) lines.push(game.whenWhere);
@@ -401,6 +401,7 @@ export function invitationText(game: Pick<GameView, "id" | "name" | "tagline" | 
       : "On the day, follow along on your phone if you like: every gift, who's up next, and the chat.",
     `${origin}/games/${game.id}`,
   );
+  if (game.keyword) lines.push(`Link won't open? Go to ${origin.replace(/^https?:\/\//, "")} and type the party keyword: ${game.keyword}`);
   return lines.join("\n");
 }
 

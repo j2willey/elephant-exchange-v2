@@ -38,11 +38,77 @@ export function GameSettings() {
         <h2>{game.name}: settings</h2>
       </section>
       <GameOptions game={game} onSaved={accept} />
+      {!game.demo && game.phase !== "ended" && <PartyKeyword game={game} onSaved={accept} />}
       <Posting game={game} />
       <GameLook game={game} />
       <Cohosts game={game} />
       {game.phase !== "ended" && <EndGame game={game} onEnded={accept} />}
     </div>
+  );
+}
+
+/**
+ * The party keyword: a word guests type on the front page to reach the Game when they can't scan the QR code or type
+ * its link (a locked-down work phone). Saved on its own, so the Host hears at once if another party has it.
+ */
+function PartyKeyword({ game, onSaved }: { game: GameView; onSaved: (game: SharedGame) => void }) {
+  const api = useApi();
+  const [keyword, setKeyword] = useState(game.keyword);
+  const [status, setStatus] = useState<"idle" | "saving" | "saved" | string>("idle");
+  const site = window.location.host;
+
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    setStatus("saving");
+    const result = await api.setKeyword(game.id, keyword.trim());
+    if (!result.ok) return setStatus(result.message.endsWith(".") ? result.message : `${result.message}.`);
+    onSaved(result.game);
+    setKeyword(result.game.keyword);
+    setStatus("saved");
+  }
+
+  return (
+    <section className="card" aria-label="Party keyword">
+      <form className="stack" onSubmit={save}>
+        <h2>Party keyword</h2>
+        <p className="muted">
+          For guests who can't scan the QR code: they go to <strong>{site}</strong>, type this word, and land in your
+          Game. They still sign in with their email as usual.
+        </p>
+        <label htmlFor="opt-keyword">Keyword (optional)</label>
+        <input
+          id="opt-keyword"
+          maxLength={24}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          placeholder="Saklan"
+          aria-describedby="opt-keyword-hint"
+          value={keyword}
+          onChange={(e) => {
+            setKeyword(e.target.value);
+            setStatus("idle");
+          }}
+        />
+        <p id="opt-keyword-hint" className="muted hint">
+          At least 4 letters or numbers. Guests must type it exactly as you write it here, capitals and all, so show it
+          plainly: it's under the QR code on the big screen, and a slide or cards on the tables help. It works until the
+          Game ends, then any party may use it.
+        </p>
+        <button type="submit" className="secondary" disabled={status === "saving" || keyword.trim() === game.keyword}>
+          {keyword.trim() === "" && game.keyword ? "Remove keyword" : "Save keyword"}
+        </button>
+        {status === "saved" ? (
+          <p className="muted" role="status">
+            {game.keyword ? "Saved." : "Removed."}
+          </p>
+        ) : status !== "idle" && status !== "saving" ? (
+          <p className="error" role="alert">
+            {status}
+          </p>
+        ) : null}
+      </form>
+    </section>
   );
 }
 

@@ -34,6 +34,11 @@ export function InviteQr({ game, accept, onClose }: { game: GameView; accept: (g
           <p className="muted">Scan to follow along, or join in</p>
           <img src={qr} alt="QR code to join this Game" />
           <p className="url">{url}</p>
+          {game.keyword && (
+            <p className="muted">
+              Can't scan? Go to <strong>{window.location.host}</strong> and type <strong>{game.keyword}</strong>
+            </p>
+          )}
           <ShareLink game={game} url={url} />
         </>
       )}

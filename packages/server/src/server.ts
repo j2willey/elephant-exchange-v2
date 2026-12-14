@@ -44,6 +44,7 @@ import { feedRoutes } from "./feed-routes.js";
 import { parseBody, photoSizeLimit } from "./http.js";
 import { isServerTag, peerOf, webAddress } from "./overflow.js";
 import { createGameStore, type LoadedGame, type OrgTheme } from "./game-store.js";
+import { KEYWORD_MISSES_PER_HOUR, keywordProblem } from "./keywords.js";
 import { createAuth, DEFAULT_LIMITS, logMailer, SESSION_LIFETIME_MS, type LinkLimits, type Mailer } from "./auth.js";
 import { cleanRef, createStats, isVisitor, VISITOR_DAYS, VISITOR_DOMAIN } from "./stats.js";
 import { createFeedback } from "./feedback.js";
@@ -62,6 +63,7 @@ import {
   command,
   createGameBody,
   gameOptionsEdit,
+  gameKeywordBody,
   gameOrgBody,
   gameThemeEdit,
   visitBody,
@@ -233,7 +235,7 @@ function tally(ballots: ReadonlyMap<string, string>): Record<string, number> {
 
 /** What screens are shown about a Game: answers from the rules module, never its internal state. */
 export function view(id: string, game: LoadedGame, now: Date) {
-  const { name, tagline, whenWhere, later, demo, rosterMode, moderation, approveNames, turnSeconds, postsPerMinute, repitchMinutes, clocks, state, seq, vote, screen, startedAt } = game;
+  const { name, tagline, whenWhere, later, keyword, demo, rosterMode, moderation, approveNames, turnSeconds, postsPerMinute, repitchMinutes, clocks, state, seq, vote, screen, startedAt } = game;
   return {
     id,
     name,
@@ -242,6 +244,8 @@ export function view(id: string, game: LoadedGame, now: Date) {
     whenWhere,
     /** Made for later: on the day, check-in comes before the start. */
     later,
+    /** The party keyword guests can type on the front page to find the Game; "" for none, and once the Game is over. */
+    keyword: phase(state) === "ended" ? "" : keyword,
     /** Whether check-in has opened, and the Players who haven't checked in yet (they won't be called until they do). */
     checkIn: checkIn(state),
     demo,
@@ -929,6 +933,37 @@ export function createServer({
     return c.json(view(id, game, now()));
   });
 
+  // The Host or a Co-host sets the party keyword ("Saklan") guests can type on the front page, or clears it ("").
+  app.put("/api/games/:id/keyword", access.need("staff", "Only the Host and Co-hosts can change this Game"), async (c) => {
+    const { id } = c.var.access;
+    const body = await parseBody(c, gameKeywordBody);
+    if (!body.ok) return body.res;
+    const keyword = body.data.keyword;
+    const before = load(id)!;
+    if (before.demo) return c.json({ code: "Demo", message: "A demo Game can't have a keyword" }, 409);
+    if (phase(before.state) === "ended") return c.json({ code: "WrongPhase", message: "The Game is over" }, 409);
+    const problem = keywordProblem(keyword);
+    if (problem) return c.json({ code: "BadKeyword", message: problem }, 400);
+    const game = store.setKeyword(id, keyword);
+    if (game === "taken") return c.json({ code: "Taken", message: "Another party is using that keyword. Try another, or add a word or year" }, 409);
+    if (keyword && keyword !== before.keyword) stats.noteFeature(id, "keyword");
+    return c.json(view(id, game!, now()));
+  });
+
+  // A guest types the party keyword on the front page: the Game it's for, if a live one has it. Only wrong guesses
+  // count against an address, so a whole party on the venue's Wi-Fi gets in, while guessing at keywords is slow.
+  const keywordMissesFrom = new Map<string, number[]>();
+  app.get("/api/keywords/:keyword", (c) => {
+    const ip = clientIp(c);
+    const hourAgo = now().getTime() - 60 * 60_000;
+    const misses = (keywordMissesFrom.get(ip) ?? []).filter((t) => t > hourAgo);
+    if (misses.length >= KEYWORD_MISSES_PER_HOUR) return c.json({ error: "tooMany" }, 429);
+    const gameId = store.findByKeyword(c.req.param("keyword").slice(0, 100));
+    if (gameId) return c.json({ gameId });
+    keywordMissesFrom.set(ip, [...misses, now().getTime()]);
+    return c.json({ error: "notFound" }, 404);
+  });
+
   app.patch("/api/games/:id/theme", access.need("staff", "Only the Host and Co-hosts can change the Game's look"), async (c) => {
     const { id } = c.var.access;
     const body = await parseBody(c, gameThemeEdit);
@@ -1221,7 +1256,7 @@ export function createServer({
   function sweepHourlyLimits(): number {
     const hourAgo = now().getTime() - 60 * 60_000;
     let gone = 0;
-    for (const from of [visitorsFrom, contactsFrom]) {
+    for (const from of [visitorsFrom, contactsFrom, keywordMissesFrom]) {
       for (const [ip, times] of from) {
         const recent = times.filter((t) => t > hourAgo);
         if (recent.length > 0) from.set(ip, recent);

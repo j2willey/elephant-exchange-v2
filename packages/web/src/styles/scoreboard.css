@@ -415,6 +415,16 @@ img.board-photo {
   overflow-wrap: anywhere;
 }
 
+/* The party keyword, for anyone who can't scan: the word itself big enough to read from the back of the room. */
+.join .join-keyword {
+  margin: 6px 0 0;
+}
+.join .join-keyword .keyword {
+  font-size: 1.3em;
+  letter-spacing: 0.02em;
+  color: var(--brand-text, inherit);
+}
+
 /* Reassurance under the guest link: guests follow along, only the Hosts run the Game. */
 .join .join-note {
   margin: 4px 0 0;

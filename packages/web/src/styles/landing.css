@@ -286,3 +286,27 @@ a.button.secondary-button {
   align-content: start;
   gap: 8px;
 }
+
+/* Finding a party by its keyword (or link): the field and its button side by side, the button never squeezed. */
+.open-game-row {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+}
+.open-game-row input {
+  flex: 1;
+  min-width: 0;
+}
+.open-game-row button {
+  flex: none;
+}
+.open-game-compact {
+  display: grid;
+  gap: 4px;
+  width: min(100%, 420px);
+  margin: 8px auto 0;
+  text-align: left;
+}
+.open-game-compact label {
+  font-weight: 600;
+}

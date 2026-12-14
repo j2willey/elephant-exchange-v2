@@ -81,6 +81,9 @@ export const gameOptionsEdit = z.object({
   repitchMinutes: z.int().min(0).max(120).optional(),
 });
 
+/** A party keyword as typed; what it may be is checked in keywords.ts, so the Host hears why. "" takes it away. */
+export const gameKeywordBody = z.object({ keyword: z.string().trim().max(100) });
+
 export const gameThemeEdit = z.object({ color: themeColor, page: themeColor });
 
 export const timerBody = z.object({ playerId: id });

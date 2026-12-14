@@ -19,6 +19,14 @@ export const games = sqliteTable("games", {
    */
   later: integer("later", { mode: "boolean" }).notNull().default(false),
   /**
+   * The party keyword guests can type on the front page to reach the Game, as the Host wrote it ("Saklan"); "" for
+   * none. `keywordKey` is it in lower case, null for none: unique among Games that have not ended (keywords.ts).
+   * `keywordSetAt` is when it was set, so a Game that never ends gives its keyword up after KEYWORD_DAYS.
+   */
+  keyword: text("keyword").notNull().default(""),
+  keywordKey: text("keyword_key"),
+  keywordSetAt: integer("keyword_set_at", { mode: "timestamp_ms" }),
+  /**
    * The Game's phase and how many Players it has, kept in step with its log as each command is logged, so My Games
    * lists them without replaying the log. Null in a row from before they were kept (or from an older backup): filled
    * in from the log the first time the Game is listed.
@@ -66,6 +74,8 @@ export const games = sqliteTable("games", {
   check("games_vote_status", sql`${t.voteStatus} IN ('none', 'open', 'closed')`),
   check("games_vote_display", sql`${t.voteDisplay} IN ('live', 'hidden', 'parade')`),
   check("games_screen_mode", sql`${t.screenMode} IN ('gifts', 'rules', 'qr', 'catalog', 'highlights')`),
+  // A keyword is one live Game's; an ended Game's is free for the next party.
+  uniqueIndex("games_live_keyword").on(t.keywordKey).where(sql`keyword_key IS NOT NULL AND phase IS NOT 'ended'`),
 ]);
 
 /** A group whose exchanges share a Theme. Only its Organizer (who created it) can change it. */
