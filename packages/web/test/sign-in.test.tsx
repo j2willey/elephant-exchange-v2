@@ -1,5 +1,5 @@
 import { RECOMMENDED_OPTIONS } from "@elephant/rules";
-import { screen } from "@testing-library/react";
+import { screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
 import { browser, clock, openApp, startServer } from "./harness.js";
@@ -57,7 +57,7 @@ describe("Signing in", () => {
     expect(screen.queryByText(/signed in as ann@example\.com/i)).not.toBeInTheDocument();
   });
 
-  it("signs them in again when the same link is opened a second time, on another browser", async () => {
+  it("asks whether it's theirs when the same link is opened a second time, on another browser, then signs them in", async () => {
     const { origin, linkFor } = await startServer();
     const ann = browser(origin);
     openApp(ann, "/login");
@@ -68,9 +68,32 @@ describe("Signing in", () => {
     await screen.findByRole("button", { name: /show my email/i });
     first.unmount();
 
-    openApp(browser(origin), link); // the email app's own browser first, then Safari or Chrome
+    openApp(browser(origin), link); // the email app's own browser first, then Safari or Chrome (or a laptop)
 
+    const ask = await screen.findByRole("region", { name: /is this you/i });
+    expect(ask).toHaveTextContent(/signs in as an…@example\.com/i);
+    await userEvent.setup().click(within(ask).getByRole("button", { name: /yes, that's my email/i }));
     expect(await screen.findByRole("button", { name: /show my email/i })).toBeInTheDocument();
+  });
+
+  it("offers someone a forwarded link their own link instead, back to the same Game", async () => {
+    const { origin, linkFor, sent } = await startServer();
+    await browser(origin).requestLink("ann@example.com", "/games/abc");
+    const link = linkFor("ann@example.com");
+    const first = openApp(browser(origin), link); // Ann
+    await waitFor(() => expect(screen.queryByText(/signing you in/i)).not.toBeInTheDocument());
+    first.unmount();
+
+    const bob = browser(origin);
+    openApp(bob, link); // Ann forwarded it to Bob
+    await userEvent.setup().click(await screen.findByRole("button", { name: /someone sent me this link/i }));
+
+    expect(await screen.findByRole("heading", { name: /get your own link to the game/i })).toBeInTheDocument();
+    await askForLink("bob@example.com");
+    await screen.findByText(/check your email/i);
+    expect(sent.at(-1)!.email).toBe("bob@example.com");
+    expect(new URL(sent.at(-1)!.url).searchParams.get("next")).toBe("/games/abc");
+    expect(await bob.session()).toBeUndefined();
   });
 
   it("carries on when an expired link is opened on a browser that's signed in already", async () => {

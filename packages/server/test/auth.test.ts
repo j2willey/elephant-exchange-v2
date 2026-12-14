@@ -42,11 +42,16 @@ describe("Signing in by emailed link", () => {
 
     expect((await app.request("/api/auth/verify", post({ token }))).status).toBe(200);
     advance(10);
+    // Opened again, it first asks whether it's theirs (it may have been forwarded), and signs nobody in yet.
     const again = await app.request("/api/auth/verify", post({ token }));
-    expect(again.status).toBe(200);
-    expect(await again.json()).toEqual({ email: "ann@example.com" });
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ reopened: true, hint: "an…@example.com" });
+    expect(again.headers.get("set-cookie")).toBeNull();
+    const confirmed = await app.request("/api/auth/verify", post({ token, confirmed: true }));
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toEqual({ email: "ann@example.com" });
     advance(6);
-    expect((await app.request("/api/auth/verify", post({ token }))).status).toBe(401);
+    expect((await app.request("/api/auth/verify", post({ token, confirmed: true }))).status).toBe(401);
   });
 
   it("refuses a link more than 15 minutes old", async () => {

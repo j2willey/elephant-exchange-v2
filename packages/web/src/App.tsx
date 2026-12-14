@@ -529,7 +529,9 @@ function RedeemLink() {
   const api = useApi();
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const [failed, setFailed] = useState(false);
+  // "reopened": the link was opened before, maybe by someone it was forwarded to; `hint` is whose it is.
+  const [state, setState] = useState<"signingIn" | "failed" | "notMe" | { reopened: string }>("signingIn");
+  const token = params.get("token");
   const next = params.get("next");
   const back = next && isReturnPath(next) ? next : null;
   // Sent only once, even when React runs effects twice in development: each use opens another session.
@@ -538,32 +540,64 @@ function RedeemLink() {
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
-    const token = params.get("token");
     const goOn = () => navigate(back ?? "/", { replace: true });
-    // A link that doesn't work any more may not matter: this browser may be signed in already (the same link
-    // opened before here, or a newer one). Then it carries on to where the link was going.
-    const signedInAnyway = () =>
+    // This browser may be signed in already (the same link opened here before, or a newer one): then a link
+    // that's expired, or already opened, doesn't matter, and it carries on to where the link was going.
+    const signedInAnyway = (otherwise: () => void) =>
       api.session().then(
-        (session) => (session && !session.visitor ? goOn() : setFailed(true)),
-        () => setFailed(true),
+        (session) => (session && !session.visitor ? goOn() : otherwise()),
+        otherwise,
       );
-    if (!token) return void signedInAnyway();
+    if (!token) return void signedInAnyway(() => setState("failed"));
     api.redeemLink(token).then(
-      (session) => (session ? goOn() : void signedInAnyway()),
-      () => setFailed(true),
+      (session) => {
+        if (!session) return void signedInAnyway(() => setState("failed"));
+        if ("reopened" in session) return void signedInAnyway(() => setState(session));
+        goOn();
+      },
+      () => setState("failed"),
     );
-  }, [api, navigate, params, back]);
+  }, [api, navigate, token, back]);
 
-  if (!failed) return <p className="muted">Signing you in…</p>;
+  async function itsMe() {
+    if (!token) return;
+    setState("signingIn");
+    const session = await api.redeemLink(token, true).catch(() => undefined);
+    if (session && "email" in session) navigate(back ?? "/", { replace: true });
+    else setState("failed");
+  }
+
   const toGame = back?.startsWith("/games/") ?? false;
+  /** A new link, to their own address, going where this one was going (such as back to the Game). */
+  const ownLink = (heading: string) => <SignInForm {...(back ? { next: back } : {})} heading={heading} />;
+
+  if (state === "signingIn") return <p className="muted">Signing you in…</p>;
+  if (state === "notMe") return ownLink(toGame ? "Get your own link to the Game" : "Sign in with your own email");
+  if (state === "failed")
+    return (
+      <>
+        <p className="error" role="alert">
+          This sign-in link has expired (they last 15 minutes). Ask for a new one below
+          {toGame ? ", and it will bring you back to the Game." : "."}
+        </p>
+        {ownLink(toGame ? "Get a new link to the Game" : "Sign in")}
+      </>
+    );
   return (
-    <>
-      <p className="error" role="alert">
-        This sign-in link has expired (they last 15 minutes). Ask for a new one below
-        {toGame ? ", and it will bring you back to the Game." : "."}
+    <section className="card stack" aria-label="Is this you?">
+      <h2>Is this you?</h2>
+      <p>
+        This link has been opened already. It signs in as <strong>{state.reopened}</strong>, and everything you post or
+        play here will be as them.
       </p>
-      {/* The new link goes where this one was going, such as back to the Game they were joining. */}
-      <SignInForm {...(back ? { next: back } : {})} heading={toGame ? "Get a new link to the Game" : "Sign in"} />
-    </>
+      <div className="inline">
+        <button type="button" onClick={() => void itsMe()}>
+          Yes, that's my email
+        </button>
+        <button type="button" className="secondary" onClick={() => setState("notMe")}>
+          No, someone sent me this link
+        </button>
+      </div>
+    </section>
   );
 }
