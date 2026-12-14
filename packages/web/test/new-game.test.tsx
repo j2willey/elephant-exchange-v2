@@ -86,7 +86,7 @@ describe("Starting a new Game", () => {
 
     const infos = screen.getAllByRole("button", { name: /what's this for/i });
     expect(infos).toHaveLength(6);
-    expect(screen.queryByText(/2 or 3/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/keeps the party moving/i)).not.toBeInTheDocument();
     await user.click(infos[0]!);
     expect(infos[0]).toHaveAttribute("aria-expanded", "true");
     expect(screen.getByText(/keeps the party moving/i)).toBeInTheDocument();

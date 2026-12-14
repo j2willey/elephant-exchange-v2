@@ -105,6 +105,7 @@ export function BeforeTheParty({ game, onInvite }: { game: GameView; onInvite?: 
           ),
         }}
       />
+      <BigPartyNote />
       {game.later && (
         <>
           <OnTheDay />
@@ -126,6 +127,34 @@ export function BeforeTheParty({ game, onInvite }: { game: GameView; onInvite?: 
         Got it, hide this
       </button>
     </section>
+  );
+}
+
+/**
+ * For 30 or more guests: what the first live game (2026-12-13: 51 Players, 48 Steals, 81 minutes one at a time)
+ * taught. Turns at once, helpers beside the Host, and a steady connection. In the create form and Before the party,
+ * with the details in the Host's Guide.
+ */
+export function BigPartyNote() {
+  return (
+    <div className="big-party" role="note" aria-label="For a big party">
+      <strong>Expecting 30 or more?</strong>
+      <ul>
+        <li>
+          <strong>Plan on 2 or 3 turns at once.</strong> A turn takes about a minute and a half, plus Steals: 50 guests one
+          at a time is well over an hour. Start with 1 for the first few turns, then raise it in Settings.{" "}
+          <Link to="/guide#keeping-it-moving">The math</Link>
+        </li>
+        <li>
+          <strong>Bring helpers.</strong> Someone other than the MC at the keyboard, a spotter watching the room for
+          Steals, and one more for each extra turn at once. <Link to="/guide#your-team">Who does what</Link>
+        </li>
+        <li>
+          <strong>Check the internet in the room.</strong> Every Open and Steal is saved online, and a phone hotspot can
+          drop. <Link to="/guide#internet">More</Link>
+        </li>
+      </ul>
+    </div>
   );
 }
 
