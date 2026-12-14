@@ -10,6 +10,11 @@ const isTestAccount = (email: string) => email.toLowerCase().endsWith("@example.
 
 const day = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString(undefined, { timeZone: STATS_TIME_ZONE, month: "short", day: "numeric", year: "numeric" }) : "—");
 const phaseWords = { setup: "Not started", playing: "In progress", finalRound: "Final Round", ended: "Finished" } as const;
+/** "Ann Lee <ann@example.com>" for someone with a name in a Game, else just the address. */
+const addressOf = (p: AdminPerson) => {
+  const name = p.names[0]?.replace(/["<>]/g, "");
+  return name ? `"${name}" <${p.email}>` : p.email;
+};
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 /** Who made a Game, in words: someone signed in, the smoke test, or a demo visitor as the server reads them. */
@@ -179,7 +184,8 @@ export function AdminPage() {
         <h2>People</h2>
         {okToAsk.length > 0 && (
           <p className="muted hint">
-            OK to email for feedback: <span className="select-all">{okToAsk.map((p) => p.email).join(", ")}</span>
+            OK to email for feedback, by the name they played under where there is one (ready to paste into an
+            email's To line): <span className="select-all">{okToAsk.map(addressOf).join(", ")}</span>
           </p>
         )}
         <div className="table-scroll">
@@ -187,9 +193,11 @@ export function AdminPage() {
             <thead>
               <tr>
                 <th>Email</th>
+                <th>Name in Games</th>
                 <th>First seen</th>
                 <th>Last sign-in</th>
-                <th>Games</th>
+                <th>Hosted</th>
+                <th>Played in</th>
                 <th>Organizations</th>
                 <th>Feedback OK</th>
                 <th>Read tip note</th>
@@ -199,9 +207,11 @@ export function AdminPage() {
               {shownPeople.map((p) => (
                 <tr key={p.email}>
                   <td>{p.email}</td>
+                  <td>{p.names.join(", ") || "—"}</td>
                   <td>{day(p.firstSeen)}</td>
                   <td>{day(p.lastSignIn)}</td>
                   <td>{p.demoGames ? `${p.games} + ${p.demoGames} demo` : p.games}</td>
+                  <td>{p.played}</td>
                   <td>{p.organizations.join(", ") || "—"}</td>
                   <td>{p.feedbackOk ? "Yes" : "—"}</td>
                   <td>{p.tipNoteRead ? "Yes" : "—"}</td>

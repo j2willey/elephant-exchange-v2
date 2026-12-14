@@ -21,7 +21,7 @@ type Summary = {
   organizations: { name: string; deleted: boolean; games: number }[];
   sources: { ref: string; visits: number; signUps: number }[];
   records: { record: string; top: { name: string; value: number; players: number; minutes: number | null; activeMinutes: number | null; host: string | null }[] }[];
-  games: { id: string; name: string; minutes: number | null; activeMinutes: number | null; played: boolean; counted: boolean; deleted: boolean; excluded: boolean }[];
+  games: { id: string; name: string; opens: number; steals: number; minutes: number | null; activeMinutes: number | null; played: boolean; counted: boolean; deleted: boolean; excluded: boolean }[];
 };
 
 async function setup(dbPath = ":memory:") {
@@ -190,6 +190,21 @@ describe("Usage statistics", () => {
     // The undone steal doesn't count: one steal, which froze the Mug.
     expect(gameplay).toMatchObject({ averageSteals: 1, averageFrozenGifts: 1, undosPerGame: 1, skipsPerGame: 1, voteShare: 0, finalRoundShare: 0 });
     expect(gameplay.averageSecondsPerPick).toBeGreaterThan(0);
+    // Each Game's own row: five Gifts opened, one Steal.
+    expect((await stats()).games.find((g) => g.id === id)).toMatchObject({ opens: 5, steals: 1 });
+  });
+
+  it("don't count an undone Gift opening as an Open", async () => {
+    const { as, stats, newGame, send } = await setup();
+    const ann = await as("ann@willey.test");
+    const id = await newGame(ann, { name: "Oops" });
+    for (const p of ["a", "b", "c", "d"]) await send(id, ann, { type: "AddPlayer", playerId: p, name: p.toUpperCase() });
+    await send(id, ann, { type: "StartGame" });
+    await send(id, ann, { type: "OpenGift", playerId: "a", giftId: "g1", name: "Mug" });
+    await send(id, ann, { type: "Undo" });
+    await send(id, ann, { type: "OpenGift", playerId: "a", giftId: "g2", name: "Socks" });
+
+    expect((await stats()).games.find((g) => g.id === id)).toMatchObject({ opens: 1 });
   });
 
   it("count features used, returning Hosts, and sign-in emails a day against the cap", async () => {

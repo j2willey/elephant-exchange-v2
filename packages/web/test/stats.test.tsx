@@ -49,6 +49,12 @@ describe("The admin's Stats page", () => {
 
     const row = within(screen.getByRole("table", { name: /games in the statistics/i })).getByRole("row", { name: "Office party" });
     expect(row).toHaveTextContent(/ann@example.org.*yes/i);
+    // Each Game's own figures: 4 Players, 4 Gifts opened, no Steals.
+    const cells = within(row).getAllByRole("cell").map((c) => c.textContent);
+    const header = within(screen.getByRole("table", { name: /games in the statistics/i })).getAllByRole("columnheader").map((h) => h.textContent);
+    expect(cells[header.indexOf("Players")]).toBe("4");
+    expect(cells[header.indexOf("Opens")]).toBe("4");
+    expect(cells[header.indexOf("Steals")]).toBe("0");
 
     await user.click(within(row).getByRole("checkbox", { name: /exclude office party/i }));
 

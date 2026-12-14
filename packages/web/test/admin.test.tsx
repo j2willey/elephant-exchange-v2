@@ -37,6 +37,24 @@ describe("The admin page", () => {
     expect(emails()).toContain("guest-abc@example.com");
   });
 
+  it("names the people who played, and lists those OK to email by name, ready for an email's To line", async () => {
+    const server = await startServer({ adminEmails: [admin] });
+    const ann = await server.signedIn("ann@willey.test");
+    const party = await ann.createGame({ name: "Ann's party", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3, rosterMode: "self" } });
+    const dan = browser(server.origin);
+    await dan.requestLink("dan@willey.test", undefined, true);
+    await dan.redeemLink(new URLSearchParams(server.linkFor("dan@willey.test").split("?")[1]).get("token")!);
+    expect(await dan.join(party, "Dan Lee")).toMatchObject({ ok: true });
+    openApp(await server.signedIn(admin), "/admin");
+
+    await screen.findByRole("table", { name: /people/i });
+    const danRow = peopleRows().find((r) => r.textContent!.includes("dan@willey.test"))!;
+    expect(within(danRow).getByRole("cell", { name: "Dan Lee" })).toBeInTheDocument();
+    // Hosted none, played in one: not the 0 a guest used to show.
+    expect(within(danRow).getAllByRole("cell").map((c) => c.textContent)).toEqual(expect.arrayContaining(["0", "1"]));
+    expect(screen.getByText('"Dan Lee" <dan@willey.test>')).toBeInTheDocument();
+  });
+
   it("isn't there for anyone else", async () => {
     const { signedIn } = await withPeople();
     const ann = await signedIn("ann@willey.test");

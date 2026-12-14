@@ -260,6 +260,13 @@
       "when": 1797275597821,
       "tag": "0036_party_keyword",
       "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "6",
+      "when": 1797280908650,
+      "tag": "0037_game_stats_opens",
+      "breakpoints": true
     }
   ]
 }
