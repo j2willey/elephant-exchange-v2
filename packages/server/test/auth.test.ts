@@ -35,13 +35,23 @@ describe("Signing in by emailed link", () => {
     expect(res.headers.get("set-cookie")).toMatch(/SameSite=Lax/i);
   });
 
-  it("refuses a link the second time it is used", async () => {
-    const { app, sent } = setup();
+  it("works again when the same link is opened twice in its 15 minutes (email app's browser, then Safari)", async () => {
+    const { app, sent, advance } = setup();
     await app.request("/api/auth/link", post({ email: "ann@example.com" }));
     const token = tokenFor(sent, "ann@example.com");
 
     expect((await app.request("/api/auth/verify", post({ token }))).status).toBe(200);
-    expect((await app.request("/api/auth/verify", post({ token }))).status).toBe(401);
+    advance(10);
+    // Opened again, it first asks whether it's theirs (it may have been forwarded), and signs nobody in yet.
+    const again = await app.request("/api/auth/verify", post({ token }));
+    expect(again.status).toBe(409);
+    expect(await again.json()).toEqual({ reopened: true, hint: "an…@example.com" });
+    expect(again.headers.get("set-cookie")).toBeNull();
+    const confirmed = await app.request("/api/auth/verify", post({ token, confirmed: true }));
+    expect(confirmed.status).toBe(200);
+    expect(await confirmed.json()).toEqual({ email: "ann@example.com" });
+    advance(6);
+    expect((await app.request("/api/auth/verify", post({ token, confirmed: true }))).status).toBe(401);
   });
 
   it("refuses a link more than 15 minutes old", async () => {

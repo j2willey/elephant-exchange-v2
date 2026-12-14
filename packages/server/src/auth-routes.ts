@@ -9,6 +9,7 @@ import { parseBody } from "./http.js";
 import { feedbackBody, gameOptions, linkRedemption, linkRequest } from "./schemas.js";
 import { cleanRef, isVisitor, type createStats } from "./stats.js";
 import type * as Wire from "./wire.js";
+import { emailHint } from "./people.js";
 
 /**
  * The routes about signing in and out: asking for a sign-in link and redeeming it, signing out, the session (who is
@@ -62,8 +63,10 @@ export function authRoutes(deps: {
   routes.post("/api/auth/verify", async (c) => {
     const body = await parseBody(c, linkRedemption);
     if (!body.ok) return body.res;
-    const session = auth.redeemLink(body.data.token);
-    if (!session) return c.json({ error: "This sign-in link is used or expired; ask for a new one" }, 401);
+    const session = auth.redeemLink(body.data.token, body.data.confirmed);
+    if (!session) return c.json({ error: "This sign-in link has expired; ask for a new one" }, 401);
+    // Opened before: whose it is, partly hidden, for them to say it's theirs (it may have been forwarded).
+    if ("reopened" in session) return c.json({ reopened: true, hint: emailHint(session.reopened) }, 409);
     startSession(c, session.sessionToken, session.email, session.ref);
     return c.json({ email: session.email });
   });

@@ -66,6 +66,21 @@ describe("Personal invitations", () => {
     expect(await screen.findByText(/you're playing as ann lee/i)).toBeInTheDocument();
   });
 
+  it("go straight to the Game when opened again on the browser it signed in", async () => {
+    const { host, id, origin, invitationFor } = await party();
+    await host.sendInvitations(id);
+    const invitation = invitationFor("ann@corp.example");
+    const ann = browser(origin);
+    openApp(ann, invitation);
+    await screen.findByRole("tab", { name: /^you$/i });
+    cleanup();
+
+    openApp(ann, invitation); // a reload, or the email app's browser opening it again
+
+    await screen.findByRole("tab", { name: /^you$/i });
+    expect(screen.queryByRole("heading", { name: /opened already/i })).not.toBeInTheDocument();
+  });
+
   it("say so when they've expired", async () => {
     const { origin } = await party();
     openApp(browser(origin), "/invite?token=nonsense");

@@ -191,7 +191,8 @@ export const contactBody = z.object({
   website: z.string().max(500).optional(),
 });
 export const feedbackBody = z.object({ ok: z.boolean() });
-export const linkRedemption = z.object({ token: z.string().min(1).max(100) });
+/** `confirmed`: opening a sign-in link again, they said it's their address (see auth.redeemLink). */
+export const linkRedemption = z.object({ token: z.string().min(1).max(100), confirmed: z.boolean().optional() });
 /** Emails personal invitations: to these Players, or to everyone on the guest list not in or invited yet. */
 export const invitationsBody = z.object({ playerIds: z.array(id).min(1).max(200).optional() });
 /** A Co-host by email; `playsAs` links them to a Player the Host typed in, who hasn't signed in yet. */

@@ -25,7 +25,17 @@ export function InvitePage() {
     if (!token) return setOpened("expired");
     api.openInvitation(token).then(
       (result) => {
-        if (result === "expired" || "refused" in result) return setOpened(result);
+        if (result === "expired") return setOpened(result);
+        if ("refused" in result) {
+          // Opened before on this browser (a reload, or the email app's browser and then this one): it's signed in
+          // already, so on to the Game rather than asking for a sign-in link.
+          if (result.refused === "used")
+            return void api.session().then(
+              (session) => (session && !session.visitor ? navigate(`/games/${encodeURIComponent(result.gameId)}`, { replace: true }) : setOpened(result)),
+              () => setOpened(result),
+            );
+          return setOpened(result);
+        }
         navigate(`/games/${encodeURIComponent(result.gameId)}`, { replace: true });
       },
       () => setOpened("expired"),

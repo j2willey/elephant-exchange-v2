@@ -430,9 +430,14 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
     },
 
     /** Uses up an emailed link; undefined if it was already used or has expired. */
-    async redeemLink(token: string): Promise<{ email: string } | undefined> {
-      const res = await postJson("/api/auth/verify", { token });
+    /**
+     * Signs in with an emailed link; undefined if it has expired. A link opened before answers `{ reopened: hint }`
+     * (whose it is, partly hidden) until it's sent again with `confirmed`: they said it's their address.
+     */
+    async redeemLink(token: string, confirmed = false): Promise<{ email: string } | { reopened: string } | undefined> {
+      const res = await postJson("/api/auth/verify", confirmed ? { token, confirmed } : { token });
       if (res.status === 401 || res.status === 400) return undefined;
+      if (res.status === 409) return { reopened: ((await res.json()) as { hint: string }).hint };
       if (!res.ok) throw new Error(`signing in failed: ${res.status}`);
       return (await res.json()) as { email: string };
     },
