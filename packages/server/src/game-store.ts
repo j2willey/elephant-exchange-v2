@@ -1,6 +1,7 @@
 import { activePlayers, decide, evolve, newGame, phase, roster, type Command, type DrawFn, type Event, type GameSettings, type GameState, type RuleError } from "@elephant/rules";
-import { and, asc, eq } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, ne, or } from "drizzle-orm";
 import { gameEvents, games, turnClocks, votes, type Db, type Tx } from "./db.js";
+import { KEYWORD_MS, keywordKey } from "./keywords.js";
 
 /** A Theme's parts, each null when unset: colors as "#rrggbb", images as the version of the stored file. */
 export interface ThemeParts {
@@ -23,6 +24,8 @@ export interface LoadedGame {
   whenWhere: string;
   /** Made for later: on the day, check-in comes before the start. */
   later: boolean;
+  /** The party keyword guests can type on the front page to find the Game, as the Host wrote it; "" for none. */
+  keyword: string;
   rosterMode: "host" | "self";
   moderation: "open" | "approval" | "paused";
   approveNames: boolean;
@@ -166,6 +169,7 @@ export function createGameStore(deps: {
       tagline: row.tagline,
       whenWhere: row.whenWhere,
       later: row.later,
+      keyword: row.keyword,
       demo: row.demo,
       rosterMode: row.rosterMode,
       moderation: row.moderation,
@@ -236,6 +240,50 @@ export function createGameStore(deps: {
     return keep(id, applied(game, patch, org));
   }
 
+  /**
+   * Gives the Game a party keyword, or takes it away (""). "taken" if another live Game has it; one whose hold has
+   * run out (KEYWORD_DAYS since it was set) gives it up here. Undefined if there's no such Game.
+   */
+  function setKeyword(id: string, keyword: string): LoadedGame | "taken" | undefined {
+    const game = get(id);
+    if (!game) return undefined;
+    const key = keywordKey(keyword) || null;
+    const at = now();
+    let freed: string | null = null;
+    const taken = db.transaction((tx) => {
+      if (key) {
+        const holder = tx
+          .select({ id: games.id, setAt: games.keywordSetAt })
+          .from(games)
+          .where(and(eq(games.keywordKey, key), ne(games.id, id), or(isNull(games.phase), ne(games.phase, "ended"))))
+          .get();
+        if (holder && (holder.setAt?.getTime() ?? 0) > at.getTime() - KEYWORD_MS) return true;
+        if (holder) {
+          tx.update(games).set({ keyword: "", keywordKey: null, keywordSetAt: null }).where(eq(games.id, holder.id)).run();
+          freed = holder.id;
+        }
+      }
+      tx.update(games).set({ keyword: key ? keyword : "", keywordKey: key, keywordSetAt: key ? at : null }).where(eq(games.id, id)).run();
+      return false;
+    });
+    if (taken) return "taken";
+    const old = freed === null ? undefined : cache.get(freed);
+    if (freed !== null && old) keep(freed, { ...old, keyword: "" });
+    return keep(id, { ...game, keyword: key ? keyword : "" });
+  }
+
+  /** The id of the live Game with this keyword (as typed, any case), or undefined if none has it. */
+  function findByKeyword(keyword: string): string | undefined {
+    const key = keywordKey(keyword);
+    if (!key) return undefined;
+    const since = new Date(now().getTime() - KEYWORD_MS);
+    return db
+      .select({ id: games.id })
+      .from(games)
+      .where(and(eq(games.keywordKey, key), or(isNull(games.phase), ne(games.phase, "ended")), gt(games.keywordSetAt, since)))
+      .get()?.id;
+  }
+
   /** Casts or moves this person's one vote. Undefined if there's no such Game. */
   function castBallot(id: string, email: string, giftId: string): LoadedGame | undefined {
     const game = get(id);
@@ -292,6 +340,8 @@ export function createGameStore(deps: {
     get,
     command,
     change,
+    setKeyword,
+    findByKeyword,
     castBallot,
     resetClock,
     orgChanged,

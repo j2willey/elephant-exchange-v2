@@ -92,6 +92,7 @@ export function Landing() {
           <strong>Invited to a swap?</strong> Bring one wrapped gift; there's nothing else to do.{" "}
           <a href="#invited">More for guests</a> · <Link to="/join">Have your game's link?</Link>
         </p>
+        <OpenGame compact />
       </section>
 
       {shown.counter && <CounterStrip counter={shown.counter} />}
@@ -204,7 +205,7 @@ function GuestIntro() {
           <strong>Bring one wrapped gift.</strong> Your host sets the price.
         </li>
         <li>
-          <strong>Scan the QR code</strong> on the big screen, or open the link your host sent.
+          <strong>Scan the QR code</strong> on the big screen, open the link your host sent, or type the party keyword your host gives out.
         </li>
         <li>
           <strong>Phones are optional</strong> and there's nothing to install. The big screen shows everyone everything.
@@ -302,40 +303,74 @@ export function TipLine() {
   );
 }
 
-/** v1's "Join Existing": a guest who has the Host's link or code but not the QR code goes straight to the Game. */
-function OpenGame() {
+/**
+ * v1's "Join Existing": a guest who has the Host's link, or the party keyword the Host gave out, but can't scan the QR
+ * code (a locked-down work phone, say) goes straight to the Game. On /join, and in short on the front page.
+ */
+function OpenGame({ compact = false }: { compact?: boolean }) {
+  const api = useApi();
   const navigate = useNavigate();
   const [text, setText] = useState("");
-  const id = gameIdFrom(text);
-  const hint = text.trim() && !id ? notAGameLink(text) : null;
+  const [answer, setAnswer] = useState<string | null>(null);
+  const [looking, setLooking] = useState(false);
+  const link = looksLikeLink(text);
+  const id = link ? gameIdFrom(text) : null;
+  const oddWord = !link && text.trim() !== "" && !/^[\p{L}\p{N} '’-]+$/u.test(text.trim());
+  const hint = answer ?? (link && !id ? notAGameLink(text) : oddWord ? "That doesn't look like a party keyword or a game link." : null);
 
-  function open(e: FormEvent) {
+  async function open(e: FormEvent) {
     e.preventDefault();
-    if (id) navigate(`/games/${id}`);
+    if (id) return navigate(`/games/${id}`);
+    if (link || !text.trim()) return;
+    setLooking(true);
+    const found = await api.findByKeyword(text);
+    setLooking(false);
+    if (found === "tooMany") return setAnswer("That's a lot of tries. Please wait a while, or ask your host for the game's link.");
+    if (found === "none") return setAnswer("No party is using that keyword right now. Check the spelling with your host.");
+    navigate(`/games/${found.gameId}`);
   }
 
-  return (
-    <form className="card stack" aria-label="Open a Game" onSubmit={open}>
-      <h2>Got a link from your host?</h2>
-      <p className="muted">Scan the QR code on the big screen, or paste the link your Host sent.</p>
-      <label htmlFor="game-link">Game link</label>
-      <input
-        id="game-link"
-        autoComplete="off"
-        autoCapitalize="off"
-        spellCheck={false}
-        aria-describedby={hint ? "game-link-hint" : undefined}
-        value={text}
-        onChange={(e) => setText(e.target.value)}
-      />
+  const field = (
+    <>
+      <label htmlFor={compact ? "party-keyword" : "game-link"}>{compact ? "Party keyword" : "Party keyword or game link"}</label>
+      <div className="open-game-row">
+        <input
+          id={compact ? "party-keyword" : "game-link"}
+          autoComplete="off"
+          autoCapitalize="off"
+          spellCheck={false}
+          enterKeyHint="go"
+          placeholder={compact ? "Your host's word, like Sacklan" : undefined}
+          aria-describedby={hint ? "game-link-hint" : undefined}
+          value={text}
+          onChange={(e) => {
+            setText(e.target.value);
+            setAnswer(null);
+          }}
+        />
+        <button type="submit" disabled={looking || !text.trim() || (link && !id) || oddWord}>
+          {compact ? "Go" : "Open the Game"}
+        </button>
+      </div>
       {hint && (
         <p id="game-link-hint" className="muted hint" role="status">
           {hint}
         </p>
       )}
-      <button type="submit" disabled={!id}>
-        Open the Game
-      </button>
+    </>
+  );
+
+  if (compact)
+    return (
+      <form className="landing-party-link open-game open-game-compact" aria-label="Find your party" onSubmit={open}>
+        {field}
+      </form>
+    );
+  return (
+    <form className="card stack open-game" aria-label="Open a Game" onSubmit={open}>
+      <h2>Got a keyword or link from your host?</h2>
+      <p className="muted">Scan the QR code on the big screen, type the party keyword your host gave out, or paste the link your host sent.</p>
+      {field}
     </form>
   );
 }
@@ -440,6 +475,11 @@ function notAGameLink(text: string): string {
     : "That doesn't look like a game link. It has /games/ in it.";
 }
 
+/** Whether what someone typed is a link or a Game's id (which has a dot in it), not a party keyword. */
+function looksLikeLink(text: string): boolean {
+  return /[./:]/.test(text.trim());
+}
+
 function gameIdFrom(text: string): string | null {
   const trimmed = text.trim();
   const fromLink = trimmed.match(/\/games\/([A-Za-z0-9._-]+)/);
@@ -540,6 +580,12 @@ export function Playbook() {
           <strong>Brought a gift, but not on your list?</strong> When you let the Players in yourself, a guest can ask to
           play from their phone. They wait under <em>Waiting room</em> on your console until you tap <em>Let in</em>, or{" "}
           <em>Let everyone in</em>. It's a moment to check with anyone you don't know: did they bring a gift?
+        </p>
+        <p id="party-keyword">
+          <strong>Set a party keyword.</strong> Some phones can't scan a QR code or open links (locked-down work phones
+          especially). In ⚙ Settings, give your Game a short word, such as <em>Sacklan</em>: the big screen shows it under
+          the QR code, and anyone can go to the Elephant Exchange front page, type it, and land in your Game. They still
+          sign in with their email as usual. It works until the Game ends.
         </p>
         <p id="from-home">
           <strong>Someone joining from home?</strong> Send them the Game's link: they can follow along from wherever they

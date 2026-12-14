@@ -451,6 +451,25 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       return res.ok ? ((await res.json()) as SharedGame) : undefined;
     },
 
+    /**
+     * Sets the Game's party keyword, or takes it off (""): the Game as it now stands, or why not, in the Host's terms
+     * (another party has it, or it's too short).
+     */
+    async setKeyword(gameId: string, keyword: string): Promise<{ ok: true; game: SharedGame } | { ok: false; message: string }> {
+      const res = await sendJson("PUT", `/api/games/${encodeURIComponent(gameId)}/keyword`, { keyword });
+      if (res.ok) return { ok: true, game: (await res.json()) as SharedGame };
+      const said = (await res.json().catch(() => ({}))) as { message?: string };
+      return { ok: false, message: said.message ?? "That didn't save. Please try again." };
+    },
+
+    /** The Game a party keyword is for, typed on the front page: "none" if no live Game has it, "tooMany" after many wrong tries. */
+    async findByKeyword(keyword: string): Promise<{ gameId: string } | "none" | "tooMany"> {
+      const res = await fetchFn(`/api/keywords/${encodeURIComponent(keyword.trim())}`);
+      if (res.status === 429) return "tooMany";
+      if (!res.ok) return "none";
+      return (await res.json()) as { gameId: string };
+    },
+
     /** The admin pages' lists: "notFound" for anyone who isn't an admin. */
     async adminPeople(): Promise<AdminPerson[] | "notFound"> {
       const res = await fetchFn("/api/admin/people");
