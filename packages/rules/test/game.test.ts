@@ -1329,14 +1329,15 @@ describe("Two Hosts entering at once", () => {
   });
 
   it("refuses a Skip that crossed with the Player's own Pick, so they're never drawn again", () => {
-    const draw = scriptedDraw(["ann", "bob", "cat", "dev"]);
+    const draw = scriptedDraw(["ann", "bob", "cat", "dev", "eve"]);
     const state = play(
       { activeSlots: 1, maxSteals: 3 },
-      [...addPlayers("ann", "bob", "cat", "dev"), { type: "StartGame" }, { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Mug" }],
+      [...addPlayers("ann", "bob", "cat", "dev", "eve"), { type: "StartGame" }, { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Mug" }],
       draw,
     );
     expect(decide(state, { type: "Skip", playerId: "ann" }, draw)).toMatchObject({ code: "NotActive" });
-    expect(decide(state, { type: "Skip", playerId: "dev" }, draw)).toMatchObject({ code: "NotActive" }); // not drawn yet
+    // Bob is up; Cat and Dev are On Deck (one slot, plus the heads-up after it), so Eve hasn't been drawn yet.
+    expect(decide(state, { type: "Skip", playerId: "eve" }, draw)).toMatchObject({ code: "NotActive" });
   });
 });
 
