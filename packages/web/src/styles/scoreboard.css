@@ -7,16 +7,25 @@
 
 .screen {
   display: grid;
+  /* Nothing in it may widen the page: long names are cut short instead. */
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
   font-size: clamp(1rem, 0.6rem + 1.2vw, 1.6rem);
 }
 
-/* The Host's Sound switch for the chimes: tucked in a corner (Reconnecting takes the other one), quiet until used. */
-.tv-sound {
+/* The Host's Sound switch and text size: tucked in a corner (Reconnecting takes the other one), quiet until used. */
+.tv-controls {
   position: fixed;
   bottom: 16px;
   left: 16px;
   z-index: 20;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.tv-sound,
+.tv-size {
   min-height: 40px;
   padding: 6px 14px;
   font-size: 0.9rem;
@@ -31,22 +40,49 @@
 
 .tv-sound:hover,
 .tv-sound:focus-visible,
-.tv-sound[aria-pressed="true"] {
+.tv-sound[aria-pressed="true"],
+.tv-size:hover,
+.tv-size:focus-within {
   opacity: 1;
 }
 
+.tv-size {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 6px;
+  font-variant-numeric: tabular-nums;
+}
+
+.tv-size button {
+  min-height: 36px;
+  padding: 2px 10px;
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: var(--muted);
+  background: none;
+  border: 0;
+}
+
+.tv-size button:disabled {
+  opacity: 0.35;
+}
+
 @media (prefers-reduced-motion: reduce) {
-  .tv-sound {
+  .tv-sound,
+  .tv-size {
     transition: none;
   }
 }
 
 .screen-banner {
+  position: relative;
+  z-index: 1;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 24px;
-  padding: 16px 24px;
+  padding: 12px 24px;
   text-align: center;
   color: var(--brand-ink);
   background: var(--brand);
@@ -55,7 +91,7 @@
 
 .screen-banner h2 {
   margin: 0;
-  font-size: 2em;
+  font-size: 1.8em;
   line-height: 1.1;
 }
 
@@ -90,9 +126,9 @@
 .screen-medallion {
   flex: none;
   position: relative;
-  width: 5em;
-  height: 5em;
-  margin: -1.1em 0;
+  width: 4.2em;
+  height: 4.2em;
+  margin: -1em 0;
   filter: drop-shadow(0 0 3px rgb(255 255 255 / 60%));
 }
 
@@ -114,20 +150,48 @@
 }
 
 @media (min-width: 60rem) {
+  /*
+   * On a TV or projector: sized to the window's height as well as its width, so a 1080p screen (or a laptop scaled to
+   * 125%, which leaves the browser about 1536 x 730) shows a dozen Gifts, not two. The Host's A−/A+ scales it all.
+   */
   .screen {
     height: calc(100dvh - 32px);
     grid-template-rows: auto minmax(0, 1fr);
+    gap: 12px;
+    font-size: calc(var(--screen-scale, 1) * clamp(14px, min(1.05vw, 2.1vh), 28px));
+  }
+
+  /* Who's up, on its own row under the banner. */
+  .screen:has(> .turn-strip) {
+    grid-template-rows: auto auto minmax(0, 1fr);
   }
 
   .screen-body {
-    grid-template-columns: minmax(0, 1fr) minmax(16rem, 28%);
+    grid-template-columns: minmax(0, 1fr) minmax(14rem, 22%);
+    gap: 12px;
     min-height: 0;
     align-content: stretch;
   }
 
+  /* The board (or the vote's tally) takes what's left under whatever sits above it, and scrolls inside it. */
   .screen-main {
-    grid-template-rows: auto minmax(0, 1fr);
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
     min-height: 0;
+  }
+
+  .screen-main > * {
+    flex: none;
+  }
+
+  .screen-main > .board,
+  .screen-main > .tally-card {
+    flex: 1 1 0;
+  }
+
+  .screen-side {
+    gap: 12px;
   }
 
   .screen-side {
@@ -181,10 +245,10 @@
 
 .board-row {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(6em, 24%) 8.5em;
+  grid-template-columns: minmax(0, 1fr) minmax(6em, 28%) 7.5em;
   gap: 16px;
   align-items: center;
-  padding: 10px 20px;
+  padding: 6px 16px;
   border-bottom: 1px solid var(--line);
 }
 
@@ -278,6 +342,30 @@
   white-space: nowrap;
 }
 
+/* On the big screen a Gift's details follow its name on the same line, so each row is one line tall. */
+@media (min-width: 60rem) {
+  .board .board-name {
+    display: flex;
+    align-items: baseline;
+    gap: 0.6em;
+    min-width: 0;
+  }
+
+  .board .board-name strong {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+
+  .board .board-name .gift-desc {
+    flex: 0 1000 auto;
+    font-size: 0.85em;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
 .board-holder {
   font-weight: 500;
 }
@@ -285,8 +373,8 @@
 /* Every row keeps the thumbnail's space, so the names line up whether or not there's a Photo. */
 .board-photo {
   flex: none;
-  width: 2.4em;
-  height: 2.4em;
+  width: 2em;
+  height: 2em;
   object-fit: cover;
   border-radius: 6px;
 }
@@ -297,7 +385,7 @@ img.board-photo {
 
 .chip {
   display: inline-block;
-  padding: 4px 12px;
+  padding: 2px 10px;
   font-size: 0.8em;
   font-weight: 700;
   white-space: nowrap;
@@ -324,27 +412,97 @@ img.board-photo {
   border-color: #374151;
 }
 
-.screen-top {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
-  gap: 16px;
+/*
+ * Who's up, with their timers, then who's On Deck and the heads-up after them: one slim strip under the banner on every
+ * view. Long names get smaller, then are cut short with "…" (the whole name is in the tooltip and on phones).
+ */
+.turn-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 36px;
+  padding: 8px 20px;
 }
 
-/* Who's up, compact so the board gets the height: the name with its timer beside it. */
-.screen-top .card {
-  gap: 4px;
-  padding: 12px 20px;
-  align-content: center;
+.strip-final {
+  margin: 0;
+  padding: 2px 12px;
+  font-size: 1em;
+  color: var(--brand-ink);
+  background: var(--brand);
+  border-radius: 999px;
 }
 
-.screen-top .now {
-  grid-template-columns: auto 1fr;
-  column-gap: 24px;
+.strip-group {
+  display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
 }
 
-.screen-top .now > .label {
-  grid-column: 1 / -1;
+.strip-group > .label {
+  flex: none;
+  margin: 0;
+}
+
+.strip-names {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 24px;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.strip-names > li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.strip-name {
+  min-width: 0;
+  max-width: 16em;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.strip-now .strip-name {
+  max-width: 13em;
+  font-size: 1.8em;
+  color: var(--brand-text);
+}
+
+.strip-now .strip-name[data-long] {
+  font-size: 1.35em;
+}
+
+.strip-deck .strip-name {
+  font-size: 1.35em;
+}
+
+.strip-deck .strip-name[data-long] {
+  font-size: 1.1em;
+}
+
+.strip-later .strip-name {
+  font-size: 1.1em;
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.screen .turn-strip .countdown {
+  font-size: 1.6em;
 }
 
 .screen .label {

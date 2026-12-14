@@ -12,6 +12,7 @@ import { FeedbackCard } from "./Feedback.js";
 import { HighlightsLink } from "./HighlightsPage.js";
 import { AskToPlay, GiftPromise, knownIn, useWatching, Welcome, WelcomeForm, WhenWhere } from "./Welcome.js";
 import { showGift } from "./GiftPosts.js";
+import { deckLine, placeInLine } from "./onDeck.js";
 import { InviteQr } from "./InviteQr.js";
 import { Gifts, type Stars } from "./GiftsList.js";
 
@@ -70,7 +71,8 @@ export function GuestView({
   const myName = game.me && game.players.find((p) => p.id === game.me!.playerId)?.name;
   const myId = game.me?.playerId;
   const myTurn = myId !== undefined && game.active.includes(myId);
-  const onDeck = myId !== undefined && game.onDeck.includes(myId);
+  const place = placeInLine(game, myId);
+  const onDeck = place === "deck";
   const holding = myId !== undefined ? game.gifts.find((g) => g.holderId === myId) : undefined;
   const newcomer = !knownIn(game) && game.phase !== "ended";
 
@@ -87,6 +89,7 @@ export function GuestView({
           game={game}
           myTurn={myTurn}
           onDeck={onDeck}
+          soon={place === "soon"}
           onGifts={tab === "gifts"}
           toGifts={() => {
             setTab("gifts");
@@ -133,6 +136,7 @@ export function GuestView({
                 <p>You're playing as {myName}</p>
                 <MyName game={game} onChanged={(myName) => accept(null, { myName })} />
                 {onDeck && <p>You're on deck: get ready!</p>}
+                {place === "soon" && <p>You're up soon, after the next turn: start thinking about your gift.</p>}
                 {holding && (
                   <p>You're holding: {holding.name}</p>
                 )}
@@ -279,22 +283,26 @@ export function TurnBanner({
   game,
   myTurn,
   onDeck,
+  soon = false,
   onGifts,
   toGifts,
 }: {
   game: GameView;
   myTurn: boolean;
   onDeck: boolean;
+  /** Drawn, in the heads-up place after On Deck: a quieter banner, no buzz. */
+  soon?: boolean;
   onGifts: boolean;
   toGifts: () => void;
 }) {
   const playing = game.phase === "playing" || game.phase === "finalRound";
-  const kind = !playing ? null : myTurn ? "turn" : onDeck ? "deck" : null;
+  const kind = !playing ? null : myTurn ? "turn" : onDeck ? "deck" : soon ? "soon" : null;
   const was = useRef(kind);
   useEffect(() => {
     const before = was.current;
     was.current = kind;
-    if (kind === null || kind === before) return;
+    // Only On Deck and the Turn itself buzz: a buzz for the heads-up too would be three a Turn.
+    if (kind === null || kind === "soon" || kind === before) return;
     if (typeof navigator === "undefined" || typeof navigator.vibrate !== "function") return;
     try {
       navigator.vibrate(kind === "turn" ? [120, 60, 120] : 100);
@@ -305,7 +313,13 @@ export function TurnBanner({
   if (kind === null) return null;
   return (
     <section role="status" aria-live="polite" aria-label="Your turn" className={`turn-banner ${kind}`}>
-      <p>{kind === "turn" ? "🎉 It's your turn! Look up and pick a gift." : "🔔 Heads up — you're On Deck! Get ready to pick next."}</p>
+      <p>
+        {kind === "turn"
+          ? "🎉 It's your turn! Look up and pick a gift."
+          : kind === "deck"
+            ? "🔔 Heads up — you're On Deck! Get ready to pick next."
+            : "⏳ You're up soon, after the next turn. Start thinking about your gift."}
+      </p>
       {!onGifts && (
         <button type="button" onClick={toGifts}>
           Go to Gifts
@@ -318,6 +332,13 @@ export function TurnBanner({
 export function StatusBar({ game, mine }: { game: GameView; mine: boolean }) {
   const names = (ids: string[]) => ids.map((id) => game.players.find((p) => p.id === id)?.name ?? "?").join(", ") || "nobody";
   const final = game.phase === "finalRound" ? "Final Round · " : "";
+  const line = deckLine(game);
+  const then = line.later.length > 0 && (
+    <>
+      {" "}
+      · <span className="muted">then</span> <strong>{names(line.later)}</strong>
+    </>
+  );
   let body: ReactNode;
   if (game.phase === "setup" && game.checkIn.open) {
     body = (
@@ -336,7 +357,8 @@ export function StatusBar({ game, mine }: { game: GameView; mine: boolean }) {
   } else if (game.settings.activeSlots <= 2) {
     body = (
       <p>
-        {final}Up now: <strong>{names(game.active)}</strong> · On deck <span className="muted">(up next)</span>: <strong>{names(game.onDeck)}</strong>
+        {final}Up now: <strong>{names(game.active)}</strong> · On deck <span className="muted">(up next)</span>: <strong>{names(line.next)}</strong>
+        {then}
       </p>
     );
   } else {
@@ -346,7 +368,8 @@ export function StatusBar({ game, mine }: { game: GameView; mine: boolean }) {
           {final}Up now: <strong>{names(game.active)}</strong>
         </p>
         <p>
-          On deck <span className="muted">(up next)</span>: <strong>{names(game.onDeck)}</strong>
+          On deck <span className="muted">(up next)</span>: <strong>{names(line.next)}</strong>
+          {then}
         </p>
       </>
     );

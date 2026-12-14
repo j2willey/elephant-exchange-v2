@@ -27,7 +27,8 @@
   "draws": [
     "Ann",
     "Ben",
-    "Cat"
+    "Cat",
+    "Dev"
   ],
   "gifts": {
     "blanket": {
@@ -59,7 +60,10 @@
       },
       "expect": {
         "up": "Ann",
-        "onDeck": "Ben"
+        "onDeck": [
+          "Ben",
+          "Cat"
+        ]
       }
     },
     {

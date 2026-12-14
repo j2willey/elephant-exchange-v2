@@ -68,15 +68,15 @@ const addPlayers = (...ids: string[]): Command[] =>
   ids.map((id) => ({ type: "AddPlayer", playerId: id, name: id }));
 
 describe("Starting a Game", () => {
-  it("draws one active Player and one On Deck when there is one active slot", () => {
+  it("draws one active Player and two On Deck when there is one active slot: the next, and one more as a heads-up", () => {
     const state = play(
       { activeSlots: 1, maxSteals: 3 },
-      [...addPlayers("ann", "bob", "cat"), { type: "StartGame" }],
-      scriptedDraw(["bob", "cat"]),
+      [...addPlayers("ann", "bob", "cat", "dan"), { type: "StartGame" }],
+      scriptedDraw(["bob", "cat", "ann"]),
     );
 
     expect(activePlayers(state)).toEqual(["bob"]);
-    expect(onDeck(state)).toEqual(["cat"]);
+    expect(onDeck(state)).toEqual(["cat", "ann"]);
   });
 
   it("can't start again once it's under way, or put a Final Round back into play", () => {
@@ -121,7 +121,7 @@ describe("Opening a Gift", () => {
 
 describe("Stealing a Gift", () => {
   it("makes the previous holder a Victim who acts before anyone On Deck, adding a Pick but not a Turn", () => {
-    const draw = scriptedDraw(["bob", "cat", "ann"]);
+    const draw = scriptedDraw(["bob", "cat", "ann", "dan"]);
     const state = play(
       { activeSlots: 1, maxSteals: 3 },
       [
@@ -135,7 +135,7 @@ describe("Stealing a Gift", () => {
 
     expect(holderOf(state, "g1")).toBe("cat");
     expect(activePlayers(state)).toEqual(["bob"]);
-    expect(onDeck(state)).toEqual(["ann"]);
+    expect(onDeck(state)).toEqual(["ann", "dan"]);
     expect(turnCount(state)).toBe(1);
     expect(pickCount(state)).toBe(2);
   });
@@ -164,7 +164,7 @@ describe("Stealing a Gift", () => {
 
 describe("No take-backs", () => {
   it("rejects a Victim stealing back the Gift just taken from them", () => {
-    const draw = scriptedDraw(["bob", "cat", "ann"]);
+    const draw = scriptedDraw(["bob", "cat", "ann", "dan"]);
     const state = play(
       { activeSlots: 1, maxSteals: 3 },
       [
@@ -264,7 +264,7 @@ describe("Changing settings mid-Game", () => {
 });
 
 describe("Several active Players", () => {
-  it("draws as many On Deck as there are active slots, keeping the On Deck line in order", () => {
+  it("draws one more On Deck than there are active slots, keeping the On Deck line in order", () => {
     const state = play(
       { activeSlots: 2, maxSteals: 3 },
       [
@@ -272,11 +272,11 @@ describe("Several active Players", () => {
         { type: "StartGame" },
         { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Chia Pet" },
       ],
-      scriptedDraw(["bob", "cat", "dan", "eve", "fay"]),
+      scriptedDraw(["bob", "cat", "dan", "eve", "fay", "ann"]),
     );
 
     expect(activePlayers(state)).toEqual(["cat", "dan"]);
-    expect(onDeck(state)).toEqual(["eve", "fay"]);
+    expect(onDeck(state)).toEqual(["eve", "fay", "ann"]);
   });
 });
 
@@ -291,12 +291,12 @@ describe("Changing the number of active slots mid-Game", () => {
         { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Chia Pet" },
         { type: "OpenGift", playerId: "cat", giftId: "g2", name: "Lava Lamp" },
       ],
-      // Exactly six Draws: lowering must not trigger any more.
-      scriptedDraw(["bob", "cat", "dan", "eve", "fay", "gus"]),
+      // Exactly seven Draws: lowering must not trigger any more.
+      scriptedDraw(["bob", "cat", "dan", "eve", "fay", "gus", "hal"]),
     );
 
     expect(activePlayers(state)).toEqual(["dan"]);
-    expect(onDeck(state)).toEqual(["eve", "fay", "gus"]);
+    expect(onDeck(state)).toEqual(["eve", "fay", "gus", "hal"]);
   });
 
   it("once the last over-limit Player opens a Gift, the next On Deck Player becomes active", () => {
@@ -310,14 +310,14 @@ describe("Changing the number of active slots mid-Game", () => {
         { type: "OpenGift", playerId: "cat", giftId: "g2", name: "Lava Lamp" },
         { type: "OpenGift", playerId: "dan", giftId: "g3", name: "Fondue Set" },
       ],
-      scriptedDraw(["bob", "cat", "dan", "eve", "fay", "gus"]),
+      scriptedDraw(["bob", "cat", "dan", "eve", "fay", "gus", "hal"]),
     );
 
     expect(activePlayers(state)).toEqual(["eve"]);
-    expect(onDeck(state)).toEqual(["fay", "gus"]);
+    expect(onDeck(state)).toEqual(["fay", "gus", "hal"]);
   });
 
-  it("raising the slots fills them immediately, plus the same number On Deck", () => {
+  it("raising the slots fills them immediately, plus one more On Deck than there are slots", () => {
     const state = play(
       { activeSlots: 1, maxSteals: 3 },
       [
@@ -325,16 +325,16 @@ describe("Changing the number of active slots mid-Game", () => {
         { type: "StartGame" },
         { type: "ChangeSettings", settings: { activeSlots: 3 } },
       ],
-      scriptedDraw(["bob", "cat", "dan", "eve", "fay", "gus"]),
+      scriptedDraw(["bob", "cat", "dan", "eve", "fay", "gus", "hal"]),
     );
 
     expect(activePlayers(state)).toEqual(["bob", "cat", "dan"]);
-    expect(onDeck(state)).toEqual(["eve", "fay", "gus"]);
+    expect(onDeck(state)).toEqual(["eve", "fay", "gus", "hal"]);
   });
 });
 
 describe("Only active Players can Pick", () => {
-  const draw = () => scriptedDraw(["bob", "cat", "ann"]);
+  const draw = () => scriptedDraw(["bob", "cat", "ann", "dan"]);
   const started = () =>
     play(
       { activeSlots: 1, maxSteals: 3 },
@@ -394,11 +394,11 @@ describe("Late Arrivals", () => {
 
 describe("Skip", () => {
   it("returns an absent called Player to the pool and draws a replacement from everyone else", () => {
-    const draw = recordingDraw(scriptedDraw(["bob", "cat", "ann", "bob"]));
+    const draw = recordingDraw(scriptedDraw(["bob", "cat", "ann", "dan", "bob"]));
     const state = play(
       { activeSlots: 1, maxSteals: 3 },
       [
-        ...addPlayers("ann", "bob", "cat", "dan"),
+        ...addPlayers("ann", "bob", "cat", "dan", "eve"),
         { type: "StartGame" },
         { type: "Skip", playerId: "bob" }, // Bob is in the bathroom
       ],
@@ -406,16 +406,16 @@ describe("Skip", () => {
     );
 
     expect(activePlayers(state)).toEqual(["cat"]);
-    expect(onDeck(state)).toEqual(["ann"]);
-    expect(draw.offered.at(-1)).toEqual(["ann", "dan"]); // not Bob, or the Skip could draw him straight back
+    expect(onDeck(state)).toEqual(["ann", "dan"]);
+    expect(draw.offered.at(-1)).toEqual(["dan", "eve"]); // not Bob, or the Skip could draw him straight back
 
     const later = evolveAll(state, decide(state, { type: "OpenGift", playerId: "cat", giftId: "g1", name: "Chia Pet" }, draw));
-    expect(draw.offered.at(-1)).toEqual(["bob", "dan"]); // Bob is back in the pool
-    expect(onDeck(later)).toEqual(["bob"]);
+    expect(draw.offered.at(-1)).toEqual(["bob", "eve"]); // Bob is back in the pool
+    expect(onDeck(later)).toEqual(["dan", "bob"]);
   });
 
   it("rejects skipping a Victim, who has already played", () => {
-    const draw = scriptedDraw(["bob", "cat", "ann"]);
+    const draw = scriptedDraw(["bob", "cat", "ann", "dan"]);
     const state = play(
       { activeSlots: 1, maxSteals: 3 },
       [
@@ -433,23 +433,23 @@ describe("Skip", () => {
 
 describe("Call next", () => {
   it("puts a Player who has to leave early at the front of On Deck; the rest are still drawn at random", () => {
-    const draw = recordingDraw(scriptedDraw(["bob", "cat", "ann"]));
+    const draw = recordingDraw(scriptedDraw(["bob", "cat", "ann", "eve"]));
     const state = play(
       { activeSlots: 1, maxSteals: 3 },
-      [...addPlayers("ann", "bob", "cat", "dan"), { type: "StartGame" }, { type: "CallNext", playerId: "dan" }],
+      [...addPlayers("ann", "bob", "cat", "dan", "eve"), { type: "StartGame" }, { type: "CallNext", playerId: "dan" }],
       draw,
     );
 
     expect(activePlayers(state)).toEqual(["bob"]);
-    expect(onDeck(state)).toEqual(["dan", "cat"]);
+    expect(onDeck(state)).toEqual(["dan", "cat", "ann"]);
 
     const later = evolveAll(state, decide(state, { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Chia Pet" }, draw));
     expect(activePlayers(later)).toEqual(["dan"]); // Dan is up, ahead of Cat
-    expect(onDeck(later)).toEqual(["cat"]);
+    expect(onDeck(later)).toEqual(["cat", "ann"]);
 
     const next = evolveAll(later, decide(later, { type: "OpenGift", playerId: "dan", giftId: "g2", name: "Mug" }, draw));
-    expect(draw.offered.at(-1)).toEqual(["ann"]); // Dan isn't drawn again
-    expect(onDeck(next)).toEqual(["ann"]);
+    expect(draw.offered.at(-1)).toEqual(["eve"]); // Dan isn't drawn again
+    expect(onDeck(next)).toEqual(["ann", "eve"]);
   });
 
   it("refuses a Player already called, before the start, or in the Final Round", () => {
@@ -465,11 +465,11 @@ describe("Call next", () => {
 
 describe("Remove", () => {
   it("takes a Player who left early out of the Game, drawing a replacement if they were On Deck", () => {
-    const draw = recordingDraw(scriptedDraw(["bob", "cat", "ann", "dan"]));
+    const draw = recordingDraw(scriptedDraw(["bob", "cat", "ann", "dan", "eve"]));
     const state = play(
       { activeSlots: 1, maxSteals: 3 },
       [
-        ...addPlayers("ann", "bob", "cat", "dan"),
+        ...addPlayers("ann", "bob", "cat", "dan", "eve"),
         { type: "StartGame" },
         { type: "RemovePlayer", playerId: "cat" }, // Cat had to leave
         { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Chia Pet" },
@@ -478,13 +478,13 @@ describe("Remove", () => {
     );
 
     expect(activePlayers(state)).toEqual(["ann"]);
-    expect(onDeck(state)).toEqual(["dan"]);
-    expect(draw.offered.slice(2).flat()).not.toContain("cat"); // the first two Draws were at the start
-    expect(draw.offered.at(2)).toEqual(["ann", "dan"]);
+    expect(onDeck(state)).toEqual(["dan", "eve"]);
+    expect(draw.offered.slice(3).flat()).not.toContain("cat"); // the first three Draws were at the start
+    expect(draw.offered.at(3)).toEqual(["dan", "eve"]);
   });
 
   it("rejects removing a Player who holds a Gift", () => {
-    const draw = scriptedDraw(["bob", "cat", "ann"]);
+    const draw = scriptedDraw(["bob", "cat", "ann", "dan"]);
     const state = play(
       { activeSlots: 1, maxSteals: 3 },
       [
@@ -501,26 +501,26 @@ describe("Remove", () => {
 
 describe("Undo", () => {
   it("reverses an opened Gift, returning anyone it caused to be drawn to the pool", () => {
-    const draw = recordingDraw(scriptedDraw(["bob", "cat", "ann", "dan"]));
+    const draw = recordingDraw(scriptedDraw(["bob", "cat", "ann", "dan", "dan"]));
     const state = play(
       { activeSlots: 1, maxSteals: 3 },
       [
         ...addPlayers("ann", "bob", "cat", "dan"),
         { type: "StartGame" },
-        { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Chia Pet" }, // drew Ann On Deck
+        { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Chia Pet" }, // drew Dan On Deck
         { type: "Undo" }, // wrong Player tapped
       ],
       draw,
     );
 
     expect(activePlayers(state)).toEqual(["bob"]);
-    expect(onDeck(state)).toEqual(["cat"]);
+    expect(onDeck(state)).toEqual(["cat", "ann"]);
     expect(holderOf(state, "g1")).toBeUndefined();
     expect(turnCount(state)).toBe(0);
     expect(pickCount(state)).toBe(0);
 
     evolveAll(state, decide(state, { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Chia Pet" }, draw));
-    expect(draw.offered.at(-1)).toEqual(["ann", "dan"]); // a fresh Draw: Ann is back in the pool
+    expect(draw.offered.at(-1)).toEqual(["dan"]); // a fresh Draw: Dan is back in the pool
   });
 
   const stolen = (draw: DrawFn) =>
@@ -536,7 +536,7 @@ describe("Undo", () => {
     );
 
   it("reverses a Steal, un-Freezing the Gift and ending the Victim's turn to act", () => {
-    const draw = scriptedDraw(["bob", "cat", "ann"]);
+    const draw = scriptedDraw(["bob", "cat", "ann", "dan"]);
     const before = stolen(draw);
     const state = evolveAll(before, decide(before, { type: "Undo" }, draw));
 
@@ -547,7 +547,7 @@ describe("Undo", () => {
   });
 
   it("only reverses the last Pick: a second Undo is refused", () => {
-    const draw = scriptedDraw(["bob", "cat", "ann"]);
+    const draw = scriptedDraw(["bob", "cat", "ann", "dan"]);
     const before = stolen(draw);
     const once = evolveAll(before, decide(before, { type: "Undo" }, draw));
 

@@ -160,20 +160,20 @@ describe("The Host console on a laptop", () => {
 
 describe("Call next and Skip on a laptop", () => {
   it("asks before calling someone next; Cancel leaves the draw alone", async () => {
-    const { host, id, user } = await hosting(["Ann", "Bob", "Cat", "Dot"]);
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat", "Dot", "Eve"]);
     await host.command(id, { type: "StartGame" });
     await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "mug", name: "Mug" });
     openApp(host, `/games/${id}`);
 
-    await user.click(within(await row("Dot")).getByRole("button", { name: "Call Dot next" }));
-    const ask = within(await row("Dot")).getByRole("group", { name: /call dot up next/i });
-    expect(ask).toHaveTextContent("Call Dot up next? (closes Undo)");
+    await user.click(within(await row("Eve")).getByRole("button", { name: "Call Eve next" }));
+    const ask = within(await row("Eve")).getByRole("group", { name: /call eve up next/i });
+    expect(ask).toHaveTextContent("Call Eve up next? (closes Undo)");
     await user.click(within(ask).getByRole("button", { name: /cancel/i }));
-    expect((await host.game(id))!.onDeck).toEqual(["cat"]);
+    expect((await host.game(id))!.onDeck).toEqual(["cat", "dot"]);
 
-    await user.click(within(await row("Dot")).getByRole("button", { name: "Call Dot next" }));
-    await user.click(within(await row("Dot")).getByRole("button", { name: /yes, call next/i }));
-    await waitFor(async () => expect((await host.game(id))!.onDeck[0]).toBe("dot"));
+    await user.click(within(await row("Eve")).getByRole("button", { name: "Call Eve next" }));
+    await user.click(within(await row("Eve")).getByRole("button", { name: /yes, call next/i }));
+    await waitFor(async () => expect((await host.game(id))!.onDeck[0]).toBe("eve"));
   });
 
   it("skips in one click with nothing to undo, and asks first when a Pick could still be undone", async () => {

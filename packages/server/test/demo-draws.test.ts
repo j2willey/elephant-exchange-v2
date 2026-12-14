@@ -27,11 +27,11 @@ describe("A demo Game's scripted Draws", () => {
     const { command, host } = await setup();
     const res = await command({ type: "StartGame" }, host, { "x-demo-draws": "ben,ann,cat" });
     expect(res.status).toBe(200);
-    expect(await res.json()).toMatchObject({ active: ["ben"], onDeck: ["ann"] } satisfies Game);
+    expect(await res.json()).toMatchObject({ active: ["ben"], onDeck: ["ann", "cat"] } satisfies Game);
 
     // The next command lists what's left; the Turn ending draws the next of them.
-    const opened = await command({ type: "OpenGift", playerId: "ben", giftId: "g1", name: "Socks" }, host, { "x-demo-draws": "cat" });
-    expect(await opened.json()).toMatchObject({ active: ["ann"], onDeck: ["cat"] } satisfies Game);
+    const opened = await command({ type: "OpenGift", playerId: "ben", giftId: "g1", name: "Socks" }, host, { "x-demo-draws": "dev" });
+    expect(await opened.json()).toMatchObject({ active: ["ann"], onDeck: ["cat", "dev"] } satisfies Game);
   });
 
   it("are refused in a real Game, and for anyone but its Hosts", async () => {
@@ -48,12 +48,12 @@ describe("A demo Game's scripted Draws", () => {
     const { command, host } = await setup();
     const res = await command({ type: "StartGame" }, host, { "x-demo-draws": "nobody,ann" });
     // Ann first, as listed; then nobody listed is left, so the server's Draw (the last candidate) picks.
-    expect(await res.json()).toMatchObject({ active: ["ann"], onDeck: ["dev"] } satisfies Game);
+    expect(await res.json()).toMatchObject({ active: ["ann"], onDeck: ["dev", "cat"] } satisfies Game);
   });
 
   it("leave a command without the header to the usual Draw", async () => {
     const { command, host } = await setup();
-    expect(await (await command({ type: "StartGame" }, host)).json()).toMatchObject({ active: ["dev"], onDeck: ["cat"] } satisfies Game);
+    expect(await (await command({ type: "StartGame" }, host)).json()).toMatchObject({ active: ["dev"], onDeck: ["cat", "ben"] } satisfies Game);
   });
 });
 

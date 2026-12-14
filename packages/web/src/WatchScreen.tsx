@@ -1,6 +1,6 @@
 import medallion from "./assets/medallion.webp";
 import { pitchOf } from "./Pitch.js";
-import { useEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties, type RefObject } from "react";
 import { useParams } from "react-router";
 import { renderSVG } from "uqr";
 import type { GameView, Post, ScreenMode } from "./api.js";
@@ -12,30 +12,38 @@ import { PostPhoto, QuoteCard, Reactions, useFeed } from "./Feed.js";
 import { ThemeLogo, useTheme } from "./theme.js";
 import { useLiveGame } from "./useLiveGame.js";
 import { Reconnecting } from "./Reconnecting.js";
+import { deckLine } from "./onDeck.js";
 
 /** For a projector or TV at the party, laid out as v1's scoreboard: who's up, the Gifts, and how to join. It only watches. */
 export function WatchScreen() {
   const { id = "" } = useParams();
   const [game, , feedChanges, , connection] = useLiveGame(id);
   const [posts] = useFeed(id, feedChanges);
+  const [size, setSize] = useScreenSize();
   useTheme(game && game !== "loading" ? game.theme : undefined);
 
   if (game === "loading") return <p className="muted">Loading…</p>;
   if (!game) return <p className="error">There's no Game at this link. Check it with your Host.</p>;
 
-  const nameOf = (playerId: string) => game.players.find((p) => p.id === playerId)?.name ?? "?";
   const players = game.players.length;
+  // Who's up, the timers and who's next, on every view while the Game is on: the Host may leave the Rules or the
+  // Catalog up through a Turn or two.
+  const live = (game.phase === "playing" || game.phase === "finalRound") && game.screen !== "highlights";
 
   return (
-    <div className="screen">
+    <div className="screen" style={{ "--screen-scale": size } as CSSProperties}>
       <Reconnecting connection={connection} corner />
-      <TvSound game={game} />
+      <div className="tv-controls">
+        <TvSound game={game} />
+        <TvSize size={size} setSize={setSize} />
+      </div>
       <header className="screen-banner" role="banner">
         {/* An Organization's own logo where it has one; otherwise the app's badge. */}
         {game.theme.logoUrl ? <ThemeLogo theme={game.theme} className="screen-logo" /> : <img className="screen-medallion" src={medallion} width={640} height={640} alt="" />}
         <h2>{game.name}</h2>
         {game.tagline && <p className="screen-tagline">{game.tagline}</p>}
       </header>
+      {live && <TurnStrip game={game} />}
       {game.screen === "rules" ? (
         <Rules game={game} />
       ) : game.screen === "qr" ? (
@@ -56,22 +64,7 @@ export function WatchScreen() {
                   {checkingIn(game) ? `${players - game.checkIn.waiting.length} of ${players} checked in so far` : `${players} ${players === 1 ? "player" : "players"} so far`}
                 </p>
               </section>
-            ) : (
-              <div className="screen-top">
-                <section className="card now" aria-live="polite">
-                  {game.phase === "finalRound" && <h2 className="label">Final Round</h2>}
-                  <p className="label">Up now</p>
-                  <p className="big">{game.active.map(nameOf).join(", ") || "—"}</p>
-                  {game.active.map((playerId) => (
-                    <Countdown key={playerId} game={game} playerId={playerId} name={nameOf(playerId)} />
-                  ))}
-                </section>
-                <section className="card">
-                  <p className="label">On deck</p>
-                  <p className="medium">{game.onDeck.map(nameOf).join(", ") || "—"}</p>
-                </section>
-              </div>
-            )}
+            ) : null}
             <MoveAndBoard game={game} posts={posts} />
           </div>
           <aside className="screen-side">
@@ -171,6 +164,95 @@ function TvSound({ game }: { game: GameView }) {
     >
       {on ? "🔊 Sound on" : "🔇 Sound off"}
     </button>
+  );
+}
+
+/** A name longer than this gets a smaller size in the strip, and is cut short with "…" if it still doesn't fit. */
+const LONG_NAME = 22;
+
+/**
+ * Who's up (with their timers), who's On Deck, and the heads-up after them, in one slim strip under the banner on
+ * every view, so the room always knows who's next whatever the screen shows.
+ */
+function TurnStrip({ game }: { game: GameView }) {
+  const nameOf = (playerId: string) => game.players.find((p) => p.id === playerId)?.name ?? "?";
+  const { next, later } = deckLine(game);
+  const names = (ids: string[], timers = false) =>
+    ids.length === 0 ? (
+      <li className="strip-name">—</li>
+    ) : (
+      ids.map((playerId) => {
+        const name = nameOf(playerId);
+        return (
+          <li key={playerId}>
+            <span className="strip-name" title={name} data-long={name.length > LONG_NAME ? "" : undefined}>
+              {name}
+            </span>
+            {timers && <Countdown game={game} playerId={playerId} name={name} />}
+          </li>
+        );
+      })
+    );
+  return (
+    <section className="card turn-strip" aria-label="Who's up" aria-live="polite">
+      {game.phase === "finalRound" && <h2 className="strip-final">Final Round</h2>}
+      <div className="strip-group strip-now">
+        <p className="label">Up now</p>
+        <ul className="strip-names">{names(game.active, true)}</ul>
+      </div>
+      <div className="strip-group strip-deck">
+        <p className="label">On deck</p>
+        <ul className="strip-names">{names(next)}</ul>
+      </div>
+      {later.length > 0 && (
+        <div className="strip-group strip-later">
+          <p className="label">Then</p>
+          <ul className="strip-names">{names(later)}</ul>
+        </div>
+      )}
+    </section>
+  );
+}
+
+const SIZE_KEY = "ee-tv-size";
+/** The text size steps for the big screen, as a multiple of the default; remembered on this screen. */
+export const SCREEN_SIZES = [0.7, 0.8, 0.9, 1, 1.15, 1.3, 1.5] as const;
+
+/** The scoreboard's text size on this screen: rooms, screens and eyes differ, so the Host can turn it up or down. */
+function useScreenSize(): [number, (size: number) => void] {
+  const [size, setSize] = useState<number>(() => {
+    try {
+      const saved = Number(localStorage.getItem(SIZE_KEY));
+      return (SCREEN_SIZES as readonly number[]).includes(saved) ? saved : 1;
+    } catch {
+      return 1;
+    }
+  });
+  const set = (next: number) => {
+    setSize(next);
+    try {
+      localStorage.setItem(SIZE_KEY, String(next));
+    } catch {
+      // Not remembered on this screen, but still this size for now.
+    }
+  };
+  return [size, set];
+}
+
+/** Smaller and larger text, beside the Sound switch: quiet until used, like it. */
+function TvSize({ size, setSize }: { size: number; setSize: (size: number) => void }) {
+  const at = SCREEN_SIZES.indexOf(size as (typeof SCREEN_SIZES)[number]);
+  const step = (by: number) => setSize(SCREEN_SIZES[Math.min(SCREEN_SIZES.length - 1, Math.max(0, at + by))]!);
+  return (
+    <div role="group" aria-label="Text size" className="tv-size">
+      <button type="button" aria-label="Smaller text" disabled={at <= 0} onClick={() => step(-1)}>
+        A−
+      </button>
+      <span aria-live="polite">{Math.round(size * 100)}%</span>
+      <button type="button" aria-label="Larger text" disabled={at >= SCREEN_SIZES.length - 1} onClick={() => step(1)}>
+        A+
+      </button>
+    </div>
   );
 }
 

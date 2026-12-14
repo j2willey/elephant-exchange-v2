@@ -115,7 +115,10 @@
       "expect": {
         "phase": "playing",
         "up": "Ann",
-        "onDeck": "Ben"
+        "onDeck": [
+          "Ben",
+          "Cat"
+        ]
       }
     },
     {
@@ -147,7 +150,10 @@
           "blanket": "Ann"
         },
         "up": "Ben",
-        "onDeck": "Cat"
+        "onDeck": [
+          "Cat",
+          "Dev"
+        ]
       }
     },
     {
@@ -179,7 +185,10 @@
           "fish": "Ben"
         },
         "up": "Cat",
-        "onDeck": "Dev"
+        "onDeck": [
+          "Dev",
+          "Eve"
+        ]
       }
     },
     {
@@ -313,7 +322,10 @@
       },
       "expect": {
         "up": "Ann",
-        "onDeck": "Dev",
+        "onDeck": [
+          "Dev",
+          "Eve"
+        ],
         "holders": {
           "blanket": "Cat"
         },
@@ -358,7 +370,10 @@
           "espresso": "Ann"
         },
         "up": "Dev",
-        "onDeck": "Eve"
+        "onDeck": [
+          "Eve",
+          "Finn"
+        ]
       }
     },
     {
@@ -386,7 +401,10 @@
       },
       "expect": {
         "up": "Eve",
-        "onDeck": "Finn"
+        "onDeck": [
+          "Finn",
+          "Gus"
+        ]
       }
     },
     {
@@ -423,7 +441,10 @@
       },
       "expect": {
         "up": "Cat",
-        "onDeck": "Finn",
+        "onDeck": [
+          "Finn",
+          "Gus"
+        ],
         "holders": {
           "blanket": "Eve"
         },
@@ -561,7 +582,10 @@
           "sweater": "Eve"
         },
         "up": "Finn",
-        "onDeck": "Gus"
+        "onDeck": [
+          "Gus",
+          "Hana"
+        ]
       }
     },
     {
@@ -591,7 +615,10 @@
       },
       "expect": {
         "up": "Gus",
-        "onDeck": "Hana"
+        "onDeck": [
+          "Hana",
+          "Dev"
+        ]
       }
     },
     {

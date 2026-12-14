@@ -292,7 +292,15 @@
   justify-self: center;
   align-self: center;
   width: min(100%, 60rem);
-  padding: 32px 48px;
+  padding: 24px 48px;
+}
+
+/* Never taller than the space under the banner: centered there, it scrolls rather than spilling over the banner. */
+@media (min-width: 60rem) {
+  .screen > .rules {
+    max-height: 100%;
+    overflow: auto;
+  }
 }
 
 .rules h2 {
@@ -303,11 +311,11 @@
 
 .rules ul {
   display: grid;
-  gap: 0.7em;
+  gap: 0.5em;
   margin: 0;
   padding: 0;
   list-style: none;
-  font-size: 1.25em;
+  font-size: 1.5em;
 }
 
 /* The join code on its own: as big as the window allows. */
@@ -321,6 +329,11 @@
 
 .join.join-big img {
   width: min(60vh, 80vw);
+}
+
+/* Under the strip of who's up, a little smaller so it all fits. */
+.screen:has(> .turn-strip) > .join-big img {
+  width: min(48vh, 80vw);
 }
 
 .join-big .label {
@@ -351,7 +364,7 @@
 
 .catalog {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(13em, 1fr));
   gap: 16px;
   margin: 0;
   padding: 0;
