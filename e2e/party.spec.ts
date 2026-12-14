@@ -1,5 +1,5 @@
 import { expect, test, type Locator, type Page, type WebSocketRoute } from "@playwright/test";
-import { playOrWatch, runId, shownNow, signIn } from "./support";
+import { playOrWatch, runId, shownNow, signIn, skipPitchNudge } from "./support";
 
 /**
  * A whole party on one machine, the way Jim can't test it with one phone and one laptop: the Host and a Co-host
@@ -91,6 +91,7 @@ test("a whole party: Host and Co-host share the console, guests follow on their 
     await signIn(page, `${name.toLowerCase()}-${run}@example.com`);
     await expect(page).toHaveURL(gameUrl);
     await playOrWatch(page, true);
+    await skipPitchNudge(page);
     await page.getByRole("tab", { name: /^you$/i }).click();
     await expect(page.getByText(new RegExp(`you're playing as ${name}`, "i"))).toBeVisible();
     guests[name] = page;
@@ -159,7 +160,8 @@ test("a whole party: Host and Co-host share the console, guests follow on their 
     // …and comes back once the Gift has been stolen: it must catch up on the Gift and on the Chat it missed.
     if (bobOffline && target.steals === 1) {
       const ann = guests["Ann"]!;
-      await ann.getByRole("tab", { name: /^post/i }).click();
+      await ann.getByRole("tab", { name: /chat/i }).click();
+      await ann.getByRole("button", { name: /write a post/i }).click();
       await ann.getByLabel(/what's happening/i).fill(`Who's got the ${first} now?`);
       await ann.getByRole("button", { name: /^post$/i }).click();
       await expect(host.getByRole("feed").getByText(`Who's got the ${first} now?`)).toBeVisible();

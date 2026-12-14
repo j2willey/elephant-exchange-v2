@@ -153,7 +153,7 @@ const saveErrors = {
   failed: "That didn't save. Please try again.",
 };
 
-function PitchForm({
+export function PitchForm({
   label,
   part,
   onSave,

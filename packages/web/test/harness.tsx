@@ -214,11 +214,20 @@ export function openApp(api: Api, path = "/", { welcome = false }: { welcome?: b
 }
 
 /**
- * On a guest's phone, shows the panel behind the tab `name` (Gifts, Up now, Feed, Post); on the Host's console,
+ * On a guest's phone, shows the panel behind the tab `name` (Gifts, You, Chat, or Post: the Chat's "Write a Post"); on the Host's console,
  * which has no tabs, does nothing. Waits for the Game to load first, since the tabs come with it.
  */
 export async function onTab(name: RegExp, phone: HTMLElement = document.body) {
   await waitFor(() => expect(within(phone).queryByText(/^loading…$/i)).not.toBeInTheDocument());
+  // Posting has no tab of its own: it's the Chat tab's "Write a Post".
+  if (name.test("Post") && !within(phone).queryByRole("tab", { name })) {
+    const chat = within(phone).queryByRole("tab", { name: /chat/i });
+    if (!chat) return;
+    if (chat.getAttribute("aria-selected") !== "true") fireEvent.click(chat);
+    const write = within(phone).queryByRole("button", { name: /write a post/i });
+    if (write) fireEvent.click(write);
+    return;
+  }
   const tab = within(phone).queryByRole("tab", { name });
   if (tab && tab.getAttribute("aria-selected") !== "true") fireEvent.click(tab);
 }
