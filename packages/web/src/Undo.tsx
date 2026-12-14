@@ -1,5 +1,14 @@
 import { useId } from "react";
+import type { Command } from "@elephant/rules";
 import type { GameView } from "./api.js";
+
+/**
+ * Undo, saying which Pick it means to take back: if another Host's Pick lands first, the server refuses it (Changed)
+ * rather than taking back one nobody here saw.
+ */
+export function undoCommand(game: Pick<GameView, "lastPick">): Command {
+  return game.lastPick ? { type: "Undo", expect: game.lastPick } : { type: "Undo" };
+}
 
 /** What an Undo would take back, in the Gift's and Players' current names ("Bob stole Mug from Ann"); null if nothing. */
 export function undoSummary(game: Pick<GameView, "lastPick" | "players" | "gifts">): string | null {

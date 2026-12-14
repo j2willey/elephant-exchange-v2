@@ -133,7 +133,7 @@ export function Turn({
                 Steal {g.name} from {holderName(g.holderId)} <span className="badge">No take-backs</span>
               </button>
             ) : (
-              <button key={g.id} className="secondary" onClick={() => send({ type: "Steal", playerId, giftId: g.id })}>
+              <button key={g.id} className="secondary" onClick={() => send({ type: "Steal", playerId, giftId: g.id, ...(g.holderId ? { fromPlayerId: g.holderId } : {}) })}>
                 Steal {g.name} from {holderName(g.holderId)}
               </button>
             ),

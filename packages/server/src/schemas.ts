@@ -213,7 +213,8 @@ export const command = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("ConfirmPlayer"), playerId: id }),
   // The name may be left empty, to keep up with a fast party: it's then "Ann's gift" (by who opened it) until someone names it.
   z.strictObject({ type: z.literal("OpenGift"), playerId: id, giftId: id, name: z.string().trim().max(100), description: description.exactOptional() }),
-  z.strictObject({ type: z.literal("Steal"), playerId: id, giftId: id }),
+  // `fromPlayerId`: who the console showed holding it, so a Steal that crossed with another Host's is refused.
+  z.strictObject({ type: z.literal("Steal"), playerId: id, giftId: id, fromPlayerId: id.exactOptional() }),
   z.strictObject({
     type: z.literal("ChangeSettings"),
     settings: z.strictObject({ activeSlots: activeSlots.exactOptional(), maxSteals: maxSteals.exactOptional() }),
@@ -222,12 +223,24 @@ export const command = z.discriminatedUnion("type", [
   // A Player who has to leave early goes next, ahead of the random Draw.
   z.strictObject({ type: z.literal("CallNext"), playerId: id }),
   z.strictObject({ type: z.literal("RemovePlayer"), playerId: id }),
-  z.strictObject({ type: z.literal("Undo") }),
+  // `expect`: the Pick the console said Undo takes back, so an Undo that crossed with another Host's Pick is refused.
+  z.strictObject({
+    type: z.literal("Undo"),
+    expect: z
+      .discriminatedUnion("kind", [
+        z.strictObject({ kind: z.literal("open"), playerId: id, giftId: id }),
+        z.strictObject({ kind: z.literal("steal"), playerId: id, fromPlayerId: id, giftId: id }),
+        z.strictObject({ kind: z.literal("takeReturned"), playerId: id, giftId: id }),
+      ])
+      .exactOptional(),
+  }),
   z.strictObject({ type: z.literal("StartFinalRound"), finalists: z.int().min(0).max(200), leftoverGifts: z.int().min(0).max(200) }),
   z.strictObject({ type: z.literal("KeepGift"), playerId: id }),
   z.strictObject({ type: z.literal("TakeReturnedGift"), playerId: id, giftId: id }),
   z.strictObject({ type: z.literal("EndGame") }),
   z.strictObject({ type: z.literal("DescribeGift"), giftId: id, name, description }),
+  // Two Players' Gifts recorded the wrong way round, corrected: with the holders the console showed.
+  z.strictObject({ type: z.literal("SwapHolders"), giftId: id, holderId: id, otherGiftId: id, otherHolderId: id }),
 ]) satisfies z.ZodType<Command>;
 
 /** A Player answers "Did you bring your gift today?" from their own phone: yes (checked in), or no (they'll watch). */

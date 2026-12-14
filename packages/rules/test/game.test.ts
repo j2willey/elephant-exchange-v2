@@ -1293,3 +1293,115 @@ describe("The night's awards", () => {
     expect(gameAwards(quiet)).toEqual({ mostStolenFrom: null, longestChain: null });
   });
 });
+
+describe("Two Hosts entering at once", () => {
+  it("refuses a Steal from someone the Gift has just left", () => {
+    const draw = scriptedDraw(["ann", "bob", "cat", "dev"]);
+    const state = play(
+      { activeSlots: 2, maxSteals: 3 },
+      [...addPlayers("ann", "bob", "cat", "dev"), { type: "StartGame" }, { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Mug" }],
+      draw,
+    );
+    // Two Hosts both see Ann holding the Mug; the first records Bob's Steal of it.
+    const first = evolveAll(state, decide(state, { type: "Steal", playerId: "bob", giftId: "g1", fromPlayerId: "ann" }, draw));
+    // The second, a moment later, records Cat stealing it from Ann too: it's Bob's now, so that's refused.
+    expect(decide(first, { type: "Steal", playerId: "cat", giftId: "g1", fromPlayerId: "ann" }, draw)).toMatchObject({
+      code: "Changed",
+      message: expect.stringContaining("is now with bob"),
+    });
+    // From the holder the console shows, it goes ahead.
+    expect(Array.isArray(decide(first, { type: "Steal", playerId: "cat", giftId: "g1", fromPlayerId: "bob" }, draw))).toBe(true);
+  });
+
+  it("refuses an Undo once another Pick has been made since it was pressed", () => {
+    const draw = scriptedDraw(["ann", "bob", "cat", "dev"]);
+    const state = play(
+      { activeSlots: 2, maxSteals: 3 },
+      [...addPlayers("ann", "bob", "cat", "dev"), { type: "StartGame" }, { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Mug" }],
+      draw,
+    );
+    const shown = lastPick(state)!;
+    const later = evolveAll(state, decide(state, { type: "OpenGift", playerId: "bob", giftId: "g2", name: "Socks" }, draw));
+
+    expect(decide(later, { type: "Undo", expect: shown }, draw)).toMatchObject({ code: "Changed" });
+    expect(decide(later, { type: "Undo", expect: lastPick(later)! }, draw)).toEqual([{ type: "PickUndone" }]);
+    expect(decide(state, { type: "Undo", expect: shown }, draw)).toEqual([{ type: "PickUndone" }]);
+  });
+
+  it("refuses a Skip that crossed with the Player's own Pick, so they're never drawn again", () => {
+    const draw = scriptedDraw(["ann", "bob", "cat", "dev"]);
+    const state = play(
+      { activeSlots: 1, maxSteals: 3 },
+      [...addPlayers("ann", "bob", "cat", "dev"), { type: "StartGame" }, { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Mug" }],
+      draw,
+    );
+    expect(decide(state, { type: "Skip", playerId: "ann" }, draw)).toMatchObject({ code: "NotActive" });
+    expect(decide(state, { type: "Skip", playerId: "dev" }, draw)).toMatchObject({ code: "NotActive" }); // not drawn yet
+  });
+});
+
+describe("Swap holders", () => {
+  const journey = (state: GameState, giftId: string) => gifts(state).find((g) => g.id === giftId)!.history;
+  // Two at once: Bob opened the Mug but it was entered for Ann; Ann then opened the Socks, entered for Bob.
+  const mixedUp = (): GameState =>
+    play(
+      { activeSlots: 2, maxSteals: 2 },
+      [
+        ...addPlayers("ann", "bob", "cat", "dev", "eve"),
+        { type: "StartGame" },
+        { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Mug" },
+        { type: "OpenGift", playerId: "bob", giftId: "g2", name: "" },
+        { type: "Steal", playerId: "cat", giftId: "g2" },
+      ],
+      scriptedDraw(["ann", "bob", "cat", "dev", "eve"]),
+    );
+  const swap = { type: "SwapHolders", giftId: "g1", holderId: "ann", otherGiftId: "g2", otherHolderId: "cat" } as const;
+
+  it("gives each of two Players the other's Gift, as if recorded right, keeping the Steals with each Gift", () => {
+    const state = mixedUp();
+    const fixed = evolveAll(state, decide(state, swap, scriptedDraw([])));
+
+    expect(holderOf(fixed, "g1")).toBe("cat");
+    expect(holderOf(fixed, "g2")).toBe("ann");
+    expect(stealCount(fixed, "g2")).toBe(1);
+    expect(journey(fixed, "g1")).toEqual([{ kind: "opened", playerId: "cat" }]);
+    expect(journey(fixed, "g2")).toEqual([
+      { kind: "opened", playerId: "bob" },
+      { kind: "stolen", playerId: "ann" },
+    ]);
+    // Nobody's turn changes, and it isn't a Pick.
+    expect(activePlayers(fixed)).toEqual(activePlayers(state));
+    expect(pickCount(fixed)).toBe(pickCount(state));
+  });
+
+  it("renames a Gift still called by who opened it", () => {
+    const state = play(
+      { activeSlots: 2, maxSteals: 2 },
+      [...addPlayers("ann", "bob", "cat"), { type: "StartGame" }, { type: "OpenGift", playerId: "ann", giftId: "g1", name: "" }, { type: "OpenGift", playerId: "bob", giftId: "g2", name: "Hat" }],
+      scriptedDraw(["ann", "bob", "cat"]),
+    );
+    const fixed = evolveAll(state, decide(state, { type: "SwapHolders", giftId: "g1", holderId: "ann", otherGiftId: "g2", otherHolderId: "bob" }, scriptedDraw([])));
+    expect(gifts(fixed).find((g) => g.id === "g1")!.name).toBe("bob's gift");
+  });
+
+  it("is a correction Undo can't take back, and closes the Undo of the Pick before it", () => {
+    const state = mixedUp();
+    expect(lastPick(state)).not.toBeNull();
+    const fixed = evolveAll(state, decide(state, swap, scriptedDraw([])));
+    expect(lastPick(fixed)).toBeNull();
+  });
+
+  it("refuses once either Gift has moved since the console showed it", () => {
+    const state = mixedUp();
+    expect(decide(state, { ...swap, otherHolderId: "bob" }, scriptedDraw([]))).toMatchObject({ code: "Changed" });
+    expect(decide(state, { ...swap, otherGiftId: "g1", otherHolderId: "ann" }, scriptedDraw([]))).toMatchObject({ code: "OwnGift" });
+    expect(decide(state, { ...swap, otherGiftId: "g9" }, scriptedDraw([]))).toMatchObject({ code: "GiftNotOpened" });
+  });
+
+  it("still works once the Game is over, for who went home with what", () => {
+    const state = mixedUp();
+    const ended = evolveAll(state, decide(state, { type: "EndGame" }, scriptedDraw([])));
+    const fixed = evolveAll(ended, decide(ended, swap, scriptedDraw([])));
+    expect(holderOf(fixed, "g1")).toBe("cat");
+  });
+});

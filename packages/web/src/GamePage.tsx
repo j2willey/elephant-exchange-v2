@@ -23,7 +23,7 @@ import { VotePanel } from "./Vote.js";
 import { FeedbackCard } from "./Feedback.js";
 import { HighlightsLink } from "./HighlightsPage.js";
 import { BeforeTheParty } from "./HostTips.js";
-import { UndoButton } from "./Undo.js";
+import { UndoButton, undoCommand } from "./Undo.js";
 import { AskingToPlayPanel, CopyInvitation, useAskingToPlay, useWelcomeReturn } from "./Welcome.js";
 import { DemoHint } from "./Demo.js";
 import { InviteQr } from "./InviteQr.js";
@@ -67,20 +67,20 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   /** Makes a change; true once it's saved, false (with the reason shown) if it was refused or never got there. */
   async function send(command: Command): Promise<boolean> {
     if (game === "loading" || !game) return false;
-    return shown(await api.command(game.id, command));
+    return shown(await api.command(game.id, command), command);
   }
   /** In a Game made for later: check-in opens, as people arrive, before the start. */
   async function openCheckIn() {
     if (game === "loading" || !game) return;
     shown(await api.openCheckIn(game.id).catch(() => ({ ok: false, code: "Unreachable", message: UNREACHABLE }) as const));
   }
-  function shown(result: CommandResult): boolean {
+  function shown(result: CommandResult, command?: Command): boolean {
     setUnsaved(!result.ok && result.code === "Unreachable");
     if (result.ok) {
       accept(result.game);
       setError(null);
     } else {
-      setError(plainWords(result));
+      setError(plainWords(result, command && "playerId" in command ? nameOf(command.playerId) : undefined));
     }
     return result.ok;
   }
@@ -167,7 +167,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
           </p>
         )}
         {runs && (
-          <UndoButton game={game} onUndo={() => void send({ type: "Undo" })} />
+          <UndoButton game={game} onUndo={() => void send(undoCommand(game))} />
         )}
       </section>
     )
@@ -313,6 +313,8 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
           posts={posts}
           reload={reloadFeed}
           onEdit={runs ? (giftId, { name, description }) => send({ type: "DescribeGift", giftId, name, description }) : undefined}
+          send={runs ? send : undefined}
+          error={error}
         />
       )}
 
@@ -359,9 +361,20 @@ function CopyLink({ path }: { path: string }) {
   );
 }
 
-/** The rules' own messages are already plain; a couple read better reworded for a Host mid-party. */
-function plainWords(result: Extract<CommandResult, { ok: false }>): string {
+/**
+ * The rules' own messages are already plain; a few read better reworded for a Host mid-party. `who`: the Player the
+ * refused change was for.
+ */
+export function plainWords(result: Extract<CommandResult, { ok: false }>, who?: string): string {
+  const sentence = result.message.endsWith(".") ? result.message : `${result.message}.`;
   switch (result.code) {
+    // Most often a second Host entering the same Turn a moment after the first (two Co-hosts at one party).
+    case "NotActive":
+      return who && result.message === "It isn't this Player's Turn"
+        ? `Not saved: ${who} isn't up any more. Someone else may have just recorded their turn: check the lists, which show the latest.`
+        : sentence;
+    case "Changed":
+      return `Not saved: ${sentence} The lists now show the latest.`;
     case "NoTakeBacks":
       return "No take-backs: a Player can't steal back the Gift that was just taken from them.";
     case "GiftNotOpened":

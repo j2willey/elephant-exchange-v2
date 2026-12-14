@@ -13,14 +13,17 @@ export function GiftFilter({
   onChange,
   className,
   autoFocus,
+  ref,
 }: {
   value: string;
   onChange: (value: string) => void;
   className?: string;
   autoFocus?: boolean;
+  ref?: React.Ref<HTMLInputElement>;
 }) {
   return (
     <input
+      ref={ref}
       type="search"
       className={className ? `gift-filter ${className}` : "gift-filter"}
       aria-label="Filter gifts or holders"

@@ -208,3 +208,44 @@ describe("Commands over HTTP", () => {
     expect(await opened.json()).toMatchObject({ leftoverGifts: 1 });
   });
 });
+
+describe("Two Hosts entering at once, over HTTP", () => {
+  async function twoUp() {
+    const ctx = await setup(scriptedDraw(["ann", "bob", "cat", "dev"]));
+    for (const name of ["Ann", "Bob", "Cat", "Dev"]) await ctx.send({ type: "AddPlayer", playerId: name.toLowerCase(), name });
+    await ctx.send({ type: "ChangeSettings", settings: { activeSlots: 2 } });
+    await ctx.send({ type: "StartGame" });
+    await ctx.send({ type: "OpenGift", playerId: "ann", giftId: "g1", name: "Socks" });
+    return ctx;
+  }
+
+  it("refuses a Steal from someone the Gift has already left, with the code Changed", async () => {
+    const { send } = await twoUp();
+    expect((await send({ type: "Steal", playerId: "bob", giftId: "g1", fromPlayerId: "ann" })).status).toBe(200);
+    const res = await send({ type: "Steal", playerId: "cat", giftId: "g1", fromPlayerId: "ann" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "Changed", message: expect.stringContaining("Socks is now with Bob") });
+  });
+
+  it("refuses an Undo of a Pick that's no longer the last", async () => {
+    const { send } = await twoUp();
+    await send({ type: "OpenGift", playerId: "bob", giftId: "g2", name: "Mug" });
+    const res = await send({ type: "Undo", expect: { kind: "open", playerId: "ann", giftId: "g1" } });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toMatchObject({ code: "Changed" });
+  });
+
+  it("swaps two Players' Gifts recorded the wrong way round", async () => {
+    const { send } = await twoUp();
+    await send({ type: "OpenGift", playerId: "bob", giftId: "g2", name: "Mug" });
+    const res = await send({ type: "SwapHolders", giftId: "g1", holderId: "ann", otherGiftId: "g2", otherHolderId: "bob" });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toMatchObject({
+      gifts: [
+        { id: "g1", holderId: "bob", history: [{ kind: "opened", playerId: "bob" }] },
+        { id: "g2", holderId: "ann", history: [{ kind: "opened", playerId: "ann" }] },
+      ],
+      lastPick: null,
+    });
+  });
+});

@@ -142,7 +142,14 @@ The Gift a Final Round Player puts back on the table when they don't keep it; ta
 Returning a called Player who isn't present to the pool of Players not yet called, and drawing another.
 
 **Undo**:
-Reversing the most recent Pick, done only by the Host or a Co-host to correct a mistaken entry.
+Reversing the most recent Pick, done only by the Host or a Co-host to correct a mistaken entry. Undo says which Pick it takes back; if another Host's Pick lands first, it's refused rather than taking back one nobody saw.
+
+**Swap holders**:
+Correcting two Players' Gifts recorded the wrong way round, perhaps turns ago (a Gift entered for the wrong person, then that person's own Gift entered for the other): the Host or a Co-host picks who really has the Gift, and the two trade, as if it had been recorded right. Each Gift keeps its Steals; it isn't a Pick, nobody's Turn changes, and Undo doesn't take it back (swap again). Allowed after the Game ends too, for who went home with what.
+_Avoid_: Reassign, fix holder
+
+**Two Hosts at once**:
+A Host's or Co-host's console says what it saw: a Steal names who held the Gift, Undo names the Pick it takes back, Swap holders names both holders. If another Host's entry changed that first, the second is refused and says what changed, rather than recording a second Steal from someone the Gift has already left. Two entries for the same Turn: the second finds that Player isn't up any more.
 
 ### Sharing
 
