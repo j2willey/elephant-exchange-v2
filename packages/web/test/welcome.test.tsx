@@ -55,6 +55,7 @@ describe("The welcome screen on a Game's link", () => {
     expect(within(form).queryByRole("checkbox")).not.toBeInTheDocument();
     expect(screen.queryByRole("tab")).not.toBeInTheDocument();
 
+    expect(screen.getByRole("button", { name: /just watch/i })).toHaveAccessibleName(/not in the swap/i);
     await user.click(screen.getByRole("button", { name: /just watch/i }));
     expect(await screen.findByRole("tab", { name: /gifts/i })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByRole("button", { name: /playing\? join the game/i })).toBeInTheDocument();
@@ -101,9 +102,12 @@ describe("The welcome screen on a Game's link", () => {
     const form = await playOrWatch();
     await user.click(within(form).getByRole("radio", { name: /watching/i }));
     expect(within(form).queryByRole("checkbox")).not.toBeInTheDocument();
-    await user.click(within(form).getByRole("button", { name: /join as a guest/i }));
+    // Watching is said plainly to mean not playing: one guest picked it to watch the big screen and was never called.
+    expect(within(form).getByRole("note")).toHaveTextContent(/watchers aren't in the gift swap.*name won't be called.*pick 🎁 playing/i);
+    await user.click(within(form).getByRole("button", { name: /join as a guest, just watching/i }));
     await onYouTab();
     expect(await screen.findByText(/you're posting as gil/i)).toBeInTheDocument();
+    expect(screen.getByText(/you're watching, not in the swap, so your name won't be called/i)).toBeInTheDocument();
     expect((await host.game(id))?.players.map((p) => p.name)).toEqual(["Ann"]);
   });
 

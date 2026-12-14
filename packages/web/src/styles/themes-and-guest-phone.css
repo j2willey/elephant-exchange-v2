@@ -303,3 +303,12 @@ label.check input {
   height: 22px;
   margin: 0;
 }
+
+/* Picking Just watching: that watchers aren't in the swap, said plainly before the button (Welcome.tsx). */
+.watch-only-note {
+  margin: 0;
+  padding: 10px 12px;
+  background: color-mix(in srgb, var(--warning) 14%, var(--page, #fff));
+  border: 1px solid color-mix(in srgb, var(--warning) 50%, transparent);
+  border-radius: 8px;
+}
