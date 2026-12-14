@@ -50,6 +50,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   // The Game's QR code over a Host's phone console, for someone in the room to scan.
   const [showingQr, setShowingQr] = useState(false);
   const [order, setOrder] = useNameOrder();
+  const [guestView, setGuestView] = useGuestPreview(id);
   const stars = useStars(id);
   const [posts, reloadFeed] = useFeed(id, feedChanges);
   const wide = useWideScreen();
@@ -60,7 +61,9 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   if (game === "loading") return <p className="muted">Loading…</p>;
   if (!game) return <p className="error">There's no Game at this link. Check it with your Host.</p>;
 
-  const runs = game.role !== null;
+  // A Host or Co-host can look at the Game as a guest's phone shows it (and play from it, if they're a Player too).
+  const previewing = game.role !== null && guestView;
+  const runs = game.role !== null && !guestView;
   const joinOffered = !game.me && game.rosterMode === "self" && game.phase !== "ended";
   const nameOf = (playerId: string) => game.players.find((p) => p.id === playerId)?.name ?? "?";
 
@@ -98,7 +101,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
           <ol className="roster" aria-label="Players">
             {(order === "az" ? playersAtoZ(game.players) : game.players).map((p) => (
               <li key={p.id}>
-                <span data-name>{p.name}</span> <StaffMark role={staffRole(p.id)} />
+                <span data-name>{p.name}</span> <StaffMark role={runs ? staffRole(p.id) : undefined} />
                 {runs && <RenameButton gameId={game.id} who={{ playerId: p.id }} name={p.name} />}
                 {runs && <PlayerEmail gameId={game.id} playerId={p.id} name={p.name} entry={guestOf(p.id)} />}
                 {runs && game.phase === "setup" && (
@@ -179,8 +182,10 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
     return (
       <>
       <Reconnecting connection={connection} />
+      {previewing && <GuestPreviewBar role={game.role} onBack={() => { setGuestView(false); window.scrollTo?.(0, 0); }} />}
       <GuestView
-        game={game}
+        // In the guest view, the Host's own tools (moderating Posts, the Vote's controls) stay out of it, as on a guest's phone.
+        game={previewing ? { ...game, role: null } : game}
         accept={accept}
         posts={posts}
         reloadFeed={reloadFeed}
@@ -188,7 +193,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
         joinOffered={joinOffered}
         players={players}
         signedIn={signedIn}
-        welcome={gameId === undefined && !finishing}
+        welcome={gameId === undefined && !finishing && !previewing}
       />
       </>
     );
@@ -220,6 +225,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
           const next = await api.resetTimer(game.id, playerId);
           if (next) accept(next);
         }}
+        onGuestView={() => setGuestView(true)}
         joinPanel={game.me ? <p className="you">You're playing as {nameOf(game.me.playerId)}</p> : joinOffered && <JoinPanel game={game} onJoined={accept} host />}
         finalRoundPanel={game.phase === "playing" && game.active.length === 0 && game.gifts.length > 0 && <FinalRoundPanel game={game} send={send} />}
       />
@@ -257,6 +263,9 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
           )}
           <Link to={`/games/${game.id}/settings`}>⚙ Settings</Link>
           {game.role === "host" && <Link to={`/games/${game.id}/cohosts`}>🛡 Co-hosts</Link>}
+          <button className="link" onClick={() => { setGuestView(true); window.scrollTo?.(0, 0); }}>
+            📱 Guest view
+          </button>
           {/* Not inside the demo view itself, which shows this console in a frame. */}
           {game.demo && window.self === window.top && <Link to={`/games/${game.id}/demo`}>🖥 Demo view</Link>}
         </nav>
@@ -323,6 +332,45 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
 
 
       {game.phase !== "setup" && players}
+    </div>
+  );
+}
+
+/**
+ * Whether this Host or Co-host has switched to the guest view of this Game. Kept for this browser tab, so a reload
+ * stays where they were, and a fresh tab opens on the console.
+ */
+function useGuestPreview(gameId: string): [boolean, (on: boolean) => void] {
+  const key = `ee-guest-view-${gameId}`;
+  const [on, setOn] = useState(() => {
+    try {
+      return sessionStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
+  function set(next: boolean) {
+    setOn(next);
+    try {
+      if (next) sessionStorage.setItem(key, "1");
+      else sessionStorage.removeItem(key);
+    } catch {
+      // private browsing: it's just forgotten on reload
+    }
+  }
+  return [on, set];
+}
+
+/** Over the guest view, for a Host or Co-host: what this is, and the way back to the console. */
+function GuestPreviewBar({ role, onBack }: { role: GameView["role"]; onBack: () => void }) {
+  return (
+    <div className="guest-preview-bar" role="region" aria-label="Guest view">
+      <p>
+        📱 <strong>Guest view</strong> <span className="muted">· what guests see on their phones</span>
+      </p>
+      <button className="secondary" onClick={onBack}>
+        {role === "cohost" ? "🛡" : "👑"} Back to Host console
+      </button>
     </div>
   );
 }

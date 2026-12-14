@@ -601,3 +601,8 @@ a.button {
   padding: 4px 10px;
   text-align: left;
 }
+
+.lc-menu button.link {
+  min-height: 0;
+  padding: 0;
+}
