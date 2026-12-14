@@ -530,34 +530,40 @@ function RedeemLink() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [failed, setFailed] = useState(false);
-  // A link works only once, so it must be sent only once, even when React runs effects twice in development.
+  const next = params.get("next");
+  const back = next && isReturnPath(next) ? next : null;
+  // Sent only once, even when React runs effects twice in development: each use opens another session.
   const sent = useRef(false);
 
   useEffect(() => {
     if (sent.current) return;
     sent.current = true;
     const token = params.get("token");
-    if (!token) {
-      setFailed(true);
-      return;
-    }
+    const goOn = () => navigate(back ?? "/", { replace: true });
+    // A link that doesn't work any more may not matter: this browser may be signed in already (the same link
+    // opened before here, or a newer one). Then it carries on to where the link was going.
+    const signedInAnyway = () =>
+      api.session().then(
+        (session) => (session && !session.visitor ? goOn() : setFailed(true)),
+        () => setFailed(true),
+      );
+    if (!token) return void signedInAnyway();
     api.redeemLink(token).then(
-      (session) => {
-        if (!session) return setFailed(true);
-        const next = params.get("next");
-        navigate(next && isReturnPath(next) ? next : "/", { replace: true });
-      },
+      (session) => (session ? goOn() : void signedInAnyway()),
       () => setFailed(true),
     );
-  }, [api, navigate, params]);
+  }, [api, navigate, params, back]);
 
   if (!failed) return <p className="muted">Signing you in…</p>;
+  const toGame = back?.startsWith("/games/") ?? false;
   return (
     <>
       <p className="error" role="alert">
-        This sign-in link has already been used or has expired. Ask for a new one below.
+        This sign-in link has expired (they last 15 minutes). Ask for a new one below
+        {toGame ? ", and it will bring you back to the Game." : "."}
       </p>
-      <SignInForm />
+      {/* The new link goes where this one was going, such as back to the Game they were joining. */}
+      <SignInForm {...(back ? { next: back } : {})} heading={toGame ? "Get a new link to the Game" : "Sign in"} />
     </>
   );
 }

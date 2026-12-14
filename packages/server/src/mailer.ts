@@ -25,12 +25,12 @@ export function resendMailer({
           from,
           to: [email],
           subject: "Sign in to Elephant Exchange",
-          text: `Open this link to sign in to Elephant Exchange:\n\n${url}\n\nIt works once, for 15 minutes. If you didn't ask for it, you can ignore this email.`,
+          text: `Open this link to sign in to Elephant Exchange:\n\n${url}\n\nIt works for 15 minutes. If you didn't ask for it, you can ignore this email.`,
           html:
             `<p>Tap the button to sign in to Elephant Exchange.</p>` +
             `<p><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 20px;background:#1f5f8b;color:#fff;border-radius:8px;text-decoration:none">Sign in</a></p>` +
             `<p>Or open this link: <a href="${escapeHtml(url)}">${escapeHtml(url)}</a></p>` +
-            `<p style="color:#666">It works once, for 15 minutes. If you didn't ask for it, you can ignore this email.</p>`,
+            `<p style="color:#666">It works for 15 minutes. If you didn't ask for it, you can ignore this email.</p>`,
         }),
         signal: AbortSignal.timeout(10_000),
       });

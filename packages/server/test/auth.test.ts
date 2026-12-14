@@ -35,12 +35,17 @@ describe("Signing in by emailed link", () => {
     expect(res.headers.get("set-cookie")).toMatch(/SameSite=Lax/i);
   });
 
-  it("refuses a link the second time it is used", async () => {
-    const { app, sent } = setup();
+  it("works again when the same link is opened twice in its 15 minutes (email app's browser, then Safari)", async () => {
+    const { app, sent, advance } = setup();
     await app.request("/api/auth/link", post({ email: "ann@example.com" }));
     const token = tokenFor(sent, "ann@example.com");
 
     expect((await app.request("/api/auth/verify", post({ token }))).status).toBe(200);
+    advance(10);
+    const again = await app.request("/api/auth/verify", post({ token }));
+    expect(again.status).toBe(200);
+    expect(await again.json()).toEqual({ email: "ann@example.com" });
+    advance(6);
     expect((await app.request("/api/auth/verify", post({ token }))).status).toBe(401);
   });
 

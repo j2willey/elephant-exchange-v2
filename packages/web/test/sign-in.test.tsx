@@ -2,7 +2,7 @@ import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it } from "vitest";
-import { browser, openApp, startServer } from "./harness.js";
+import { browser, clock, openApp, startServer } from "./harness.js";
 
 async function askForLink(email: string) {
   const user = userEvent.setup();
@@ -57,7 +57,7 @@ describe("Signing in", () => {
     expect(screen.queryByText(/signed in as ann@example\.com/i)).not.toBeInTheDocument();
   });
 
-  it("says when a link has already been used, and offers to send a new one", async () => {
+  it("signs them in again when the same link is opened a second time, on another browser", async () => {
     const { origin, linkFor } = await startServer();
     const ann = browser(origin);
     openApp(ann, "/login");
@@ -68,16 +68,45 @@ describe("Signing in", () => {
     await screen.findByRole("button", { name: /show my email/i });
     first.unmount();
 
-    openApp(browser(origin), link); // someone opening the same link again, on another phone
+    openApp(browser(origin), link); // the email app's own browser first, then Safari or Chrome
 
-    expect(await screen.findByText(/link has already been used or has expired/i)).toBeInTheDocument();
-    expect(screen.getByLabelText(/email/i)).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: /show my email/i })).toBeInTheDocument();
+  });
+
+  it("carries on when an expired link is opened on a browser that's signed in already", async () => {
+    const { origin, linkFor } = await startServer();
+    const ann = browser(origin);
+    await ann.requestLink("ann@example.com", "/guide");
+    const link = linkFor("ann@example.com");
+    const first = openApp(ann, link);
+    await screen.findByRole("heading", { name: /guide/i });
+    first.unmount();
+    clock.advance(16 * 60);
+
+    openApp(ann, link); // a reload, or the tab coming back much later
+
+    expect(await screen.findByRole("heading", { name: /guide/i })).toBeInTheDocument();
+    expect(screen.queryByText(/link has expired/i)).not.toBeInTheDocument();
+  });
+
+  it("says when a link has expired, and the new one goes back to where the old one was going", async () => {
+    const { origin, linkFor, sent } = await startServer();
+    await browser(origin).requestLink("ann@example.com", "/games/abc");
+    const link = linkFor("ann@example.com");
+    clock.advance(16 * 60);
+
+    openApp(browser(origin), link);
+
+    expect(await screen.findByText(/link has expired.*bring you back to the game/i)).toBeInTheDocument();
+    await askForLink("ann@example.com");
+    await screen.findByText(/check your email/i);
+    expect(new URL(sent.at(-1)!.url).searchParams.get("next")).toBe("/games/abc");
   });
 
   it("treats a link with no token as one that doesn't work", async () => {
     const { origin } = await startServer();
     openApp(browser(origin), "/sign-in");
-    expect(await screen.findByText(/link has already been used or has expired/i)).toBeInTheDocument();
+    expect(await screen.findByText(/link has expired/i)).toBeInTheDocument();
   });
 
   it("explains when too many links have been asked for", async () => {

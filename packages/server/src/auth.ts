@@ -186,16 +186,21 @@ export function createAuth(db: Db, now: () => Date, limits: LinkLimits) {
       return recent(24 * 60);
     },
 
-    /** Uses up a link and opens a session; undefined if the link is unknown, used or expired. */
+    /**
+     * Opens a session from a link; undefined if the link is unknown or expired. A link works as many times as it's
+     * opened in its 15 minutes, not just once: at the first live game (2026-12-13) guests' links were "already used"
+     * when they got to them, because a phone opens the same link more than once (the email app's own browser, then
+     * Safari or Chrome; a reload; a link preview; a mail scanner that runs the page). `usedAt` is the first use.
+     */
     redeemLink(token: string): { sessionToken: string; email: string; ref: string | null } | undefined {
       const at = now();
       const link = db
-        .update(signInLinks)
-        .set({ usedAt: at })
-        .where(and(eq(signInLinks.tokenHash, hash(token)), isNull(signInLinks.usedAt), gt(signInLinks.expiresAt, at)))
-        .returning()
+        .select()
+        .from(signInLinks)
+        .where(and(eq(signInLinks.tokenHash, hash(token)), gt(signInLinks.expiresAt, at)))
         .get();
       if (!link) return undefined;
+      if (!link.usedAt) db.update(signInLinks).set({ usedAt: at }).where(eq(signInLinks.tokenHash, link.tokenHash)).run();
       return { ...openSession(link.email, at, link.feedbackOk), ref: link.ref };
     },
 

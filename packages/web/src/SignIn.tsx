@@ -42,7 +42,7 @@ export function SignInForm({ next, heading = "Sign in", step }: { next?: string;
       <section className="card" aria-live="polite">
         <h2>Check your email</h2>
         <p>
-          We sent a sign-in link to <strong>{email.trim()}</strong>. It works once, for 15 minutes.
+          We sent a sign-in link to <strong>{email.trim()}</strong>. It works for 15 minutes.
         </p>
         <p className="muted">
           Not there in a minute or two? Check your <strong>spam or junk folder</strong> for an email from Elephant
