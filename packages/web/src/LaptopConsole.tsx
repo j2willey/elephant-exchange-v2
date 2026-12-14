@@ -46,6 +46,7 @@ export function LaptopConsole({
   reloadFeed,
   resetTimer,
   joinPanel,
+  onGuestView,
   finalRoundPanel,
   staffRole,
   guestOf,
@@ -75,6 +76,8 @@ export function LaptopConsole({
   resetTimer: (playerId: string) => Promise<void>;
   /** Shown when the Host may join as a Player too (a Self sign-up Game). */
   joinPanel: React.ReactNode;
+  /** Switches to the guest view of this Game, as a guest's phone shows it. */
+  onGuestView: () => void;
   finalRoundPanel: React.ReactNode;
 }) {
   const [stealer, setStealer] = useState<string | null>(null);
@@ -252,6 +255,9 @@ export function LaptopConsole({
         {nearTheEnd && <EndGame game={game} onEnded={accept} label="🛑 End Game" />}
         <span className="lc-menu-right">
           {game.demo && window.self === window.top && <Link to={`/games/${game.id}/demo`}>🖥 Demo view</Link>}
+          <button className="link" onClick={onGuestView}>
+            📱 Guest view
+          </button>
           {game.role === "host" && <Link to={`/games/${game.id}/cohosts`}>🛡 Co-hosts</Link>}
           <Link to={`/games/${game.id}/settings`}>⚙ Settings</Link>
         </span>

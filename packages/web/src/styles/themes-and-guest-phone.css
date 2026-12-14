@@ -320,3 +320,21 @@ label.check input {
   border: 1px solid color-mix(in srgb, var(--warning) 50%, transparent);
   border-radius: 8px;
 }
+
+/* A Host or Co-host looking at the guest view: what it is, and the way back to the console. */
+.guest-preview-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 12px;
+  padding: 8px 12px;
+  background: var(--surface);
+  border: 1px dashed var(--line);
+  border-radius: var(--radius);
+}
+
+.guest-preview-bar p {
+  margin: 0;
+}
