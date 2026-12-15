@@ -142,6 +142,9 @@ After every Player holds a Gift, the first few Players called (how many is the H
 **Returned Gift**:
 The Gift a Final Round Player puts back on the table when they don't keep it; taking it is not a Steal.
 
+**Left**:
+The Host or a Co-host taking a Player who has gone home off the Roster mid-Game, from the consoles: they're never called again, wherever they were (waiting, On Deck or up). Only before they've played: once they hold a Gift or are a Victim, they stay (Jim, 2026-12-15). Not a Skip, which only puts them back in the Draw.
+
 **Skip**:
 Returning a called Player who isn't present to the pool of Players not yet called, and drawing another.
 

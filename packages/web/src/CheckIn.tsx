@@ -278,12 +278,20 @@ export const canCallNext = (game: GameView, playerId: string) =>
   !game.checkIn.waiting.includes(playerId) &&
   !game.gifts.some((g) => g.holderId === playerId);
 
+/**
+ * Whether the Host or a Co-host can take this Player off the Roster mid-Game, because they've gone home: the Game is
+ * under way and they haven't played (they hold no Gift and aren't a Victim), whether waiting, On Deck or up now.
+ * Without it, the Host could only Skip them, and the Draw kept calling them back (Jim, 2026-12-15).
+ */
+export const canRemoveMidGame = (game: GameView, playerId: string) =>
+  game.phase === "playing" && !(playerId in game.takenFrom) && !game.gifts.some((g) => g.holderId === playerId);
+
 /** Under the Players for the Host and Co-hosts during play: how the next Player is chosen, and Call next. */
 export function CallNextHint() {
   return (
     <p className="muted hint">
       Each next Player is drawn at random from those not called yet. Someone who has to leave early? Call next puts
-      them up next, ahead of the draw.
+      them up next, ahead of the draw. Already gone, before their turn? Left takes them off the Players.
     </p>
   );
 }
@@ -325,6 +333,53 @@ export function CallNextButton({
         }}
       >
         Yes, call next
+      </button>
+      <button className="link" onClick={() => setAsking(false)}>
+        Cancel
+      </button>
+    </span>
+  );
+}
+
+/**
+ * Left, on the Host's phone and laptop, for a Player who has gone home before playing: they come off the Roster and
+ * are never called again. Always asks first, inline: unlike a Skip, they don't come back by themselves.
+ */
+export function LeftButton({
+  game,
+  playerId,
+  name,
+  send,
+  className = "link",
+  children,
+}: {
+  game: GameView;
+  playerId: string;
+  name: string;
+  send: (command: Command) => unknown;
+  className?: string;
+  children?: ReactNode;
+}) {
+  const [asking, setAsking] = useState(false);
+  if (!asking) {
+    return (
+      <button className={className} aria-label={`${name} left`} title="Gone home? Take them off the Players, so they're never called" onClick={() => setAsking(true)}>
+        {children ?? "Left"}
+      </button>
+    );
+  }
+  const line = `${name} has gone home? They come off the Players and won't be called.${game.lastPick !== null ? " (closes Undo)" : ""}`;
+  return (
+    <span role="group" aria-label={line} className="confirm-inline">
+      <span>{line}</span>
+      <button
+        className="secondary"
+        onClick={() => {
+          setAsking(false);
+          void send({ type: "RemovePlayer", playerId });
+        }}
+      >
+        Yes, remove {name}
       </button>
       <button className="link" onClick={() => setAsking(false)}>
         Cancel

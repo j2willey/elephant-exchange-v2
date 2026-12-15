@@ -195,6 +195,34 @@ describe("Call next and Skip on a laptop", () => {
   });
 });
 
+describe("Someone who has gone home, on a laptop", () => {
+  it("takes a Player who hasn't played off the Roster, up or on deck, after asking; never one holding a Gift", async () => {
+    const { host, id, user } = await hosting(["Ann", "Bob", "Cat", "Dot", "Eve"]);
+    await host.command(id, { type: "StartGame" });
+    await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "mug", name: "Mug" });
+    openApp(host, `/games/${id}`);
+
+    // Ann has played: she stays.
+    expect(within(await row("Ann")).queryByRole("button", { name: "Ann left" })).not.toBeInTheDocument();
+
+    // Dot is on deck: Cancel leaves her be; Yes takes her off, and Eve is drawn in her place.
+    await user.click(within(await row("Dot")).getByRole("button", { name: "Dot left" }));
+    const ask = within(await row("Dot")).getByRole("group", { name: /dot has gone home/i });
+    expect(ask).toHaveTextContent("won't be called. (closes Undo)");
+    await user.click(within(ask).getByRole("button", { name: /cancel/i }));
+    expect((await host.game(id))!.onDeck).toEqual(["cat", "dot"]);
+    await user.click(within(await row("Dot")).getByRole("button", { name: "Dot left" }));
+    await user.click(within(await row("Dot")).getByRole("button", { name: "Yes, remove Dot" }));
+    await waitFor(async () => expect((await host.game(id))!.onDeck).toEqual(["cat", "eve"]));
+    expect((await host.game(id))!.players.map((p) => p.name)).not.toContain("Dot");
+
+    // Bob is up: the same, from his turn's buttons; Cat is up next.
+    await user.click(within(await row("Bob")).getByRole("button", { name: "Bob left" }));
+    await user.click(within(await row("Bob")).getByRole("button", { name: "Yes, remove Bob" }));
+    await waitFor(async () => expect((await host.game(id))!.active).toEqual(["cat"]));
+  });
+});
+
 describe("Picking the Gift to steal on a laptop", () => {
   const filter = () => screen.queryByRole("searchbox", { name: /filter gifts or holders/i });
   const shownGifts = async () =>

@@ -220,6 +220,17 @@ describe("Call next on the Host's phone", () => {
     await waitFor(async () => expect((await host.game(id))!.onDeck[0]).toBe("eve"));
   });
 
+  it("takes someone who has gone home off the Players, after asking, so they're never drawn", async () => {
+    const { host, id, user } = await playing();
+    openApp(host, `/games/${id}`);
+
+    await user.click(within(await players()).getByRole("button", { name: "Eve left" }));
+    const ask = screen.getByRole("group", { name: /eve has gone home/i });
+    expect(ask).not.toHaveTextContent(/closes undo/i);
+    await user.click(within(ask).getByRole("button", { name: "Yes, remove Eve" }));
+    await waitFor(async () => expect((await host.game(id))!.players.map((p) => p.id)).toEqual(["ann", "bob", "cat", "dot"]));
+  });
+
   it("says it closes Undo when there's a Pick to undo", async () => {
     const { host, id, user } = await playing();
     await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "socks", name: "Socks" });

@@ -1,5 +1,5 @@
 import { Headcount, Watching } from "./Watching.js";
-import { CallNextButton, CallNextHint, canCallNext, CheckInList, NotCheckedInNote, NotCheckedInMark, SkipButton, StartControls } from "./CheckIn.js";
+import { CallNextButton, CallNextHint, canCallNext, canRemoveMidGame, CheckInList, LeftButton, NotCheckedInNote, NotCheckedInMark, SkipButton, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { RenameButton } from "./Rename.js";
 import { GiftMedia } from "./GiftPosts.js";
@@ -481,6 +481,11 @@ function ParticipantRow({
                   ⤵ <span className="lc-act-text">Skip</span>
                 </SkipButton>
               )}
+              {canRemoveMidGame(game, player.id) && (
+                <LeftButton game={game} playerId={player.id} name={player.name} send={send} className="lc-act">
+                  🚪 <span className="lc-act-text">Left</span>
+                </LeftButton>
+              )}
               {game.clock.turnSeconds > 0 && (
                 <button className="lc-act" aria-label={`Reset ${player.name}'s timer`} title="Reset timer" onClick={() => void resetTimer()}>
                   🕒
@@ -510,6 +515,7 @@ function ParticipantRow({
           {canCallNext(game, player.id) && (
             <CallNextButton game={game} playerId={player.id} name={player.name} send={send} title="Has to leave early? Up next, ahead of the random draw" />
           )}
+          {canRemoveMidGame(game, player.id) && <LeftButton game={game} playerId={player.id} name={player.name} send={send} />}
         </span>
       )}
     </li>
