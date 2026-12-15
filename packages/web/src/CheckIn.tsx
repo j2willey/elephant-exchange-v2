@@ -389,3 +389,52 @@ export function SkipButton({
     </span>
   );
 }
+
+/**
+ * The Host's console, when the line has run out but someone on the Roster hasn't checked in: nobody is up, and
+ * without this the only thing left to press is End Game. A Player who never checks in is never drawn, so they'd be
+ * left without a Gift (Jim, 2026-12-15: the last Player at a 51-Player party). Check them in here to draw them.
+ */
+export function NobodyUpNote({ game, send }: { game: GameView; send: (c: Command) => Promise<unknown> }) {
+  const out = notCheckedIn(game);
+  if (game.phase !== "playing" || game.active.length > 0 || game.onDeck.length > 0 || out.length === 0) return null;
+  return (
+    <section className="nobody-up card stack" role="alert" aria-label="Nobody is up">
+      <p>
+        <strong>
+          Nobody is up, but {out.length === 1 ? `${out[0]!.name} hasn't` : `${people(out.length)} haven't`} checked in yet.
+        </strong>{" "}
+        Only Players who've checked in are drawn. Check {out.length === 1 ? "them" : "each"} in to call them up, or say
+        they're not playing.
+      </p>
+      <ul aria-label="Nobody is up: not checked in yet">
+        {out.map((p) => (
+          <li key={p.id}>
+            <span>{p.name}</span>{" "}
+            <button className="link" aria-label={`Check in ${p.name}`} onClick={() => void send({ type: "ConfirmPlayer", playerId: p.id })}>
+              Check in
+            </button>{" "}
+            <button className="link danger" aria-label={`${p.name} isn't playing`} onClick={() => void send({ type: "RemovePlayer", playerId: p.id })}>
+              Not playing
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
+
+/** In a Player's row on the Host's console, once the Game is under way: they won't be drawn until they check in. */
+export function NotCheckedInMark({ game, playerId, name, send }: { game: GameView; playerId: string; name: string; send: (c: Command) => Promise<unknown> }) {
+  if (game.phase !== "playing" || !game.checkIn.waiting.includes(playerId)) return null;
+  return (
+    <>
+      <span className="badge" title="Not drawn until they check in, on their phone or here">
+        Not checked in
+      </span>{" "}
+      <button className="link" aria-label={`Check in ${name}`} onClick={() => void send({ type: "ConfirmPlayer", playerId })}>
+        Check in
+      </button>
+    </>
+  );
+}
