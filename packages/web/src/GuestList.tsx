@@ -6,6 +6,7 @@
 import { useEffect, useId, useState, type FormEvent } from "react";
 import type { GameView, GuestListEntry } from "./api.js";
 import { useApi } from "./ApiContext.js";
+import { useOffSeason } from "./OffSeason.js";
 
 /** The guest list, for the Staff; empty for anyone else. Reloaded when the Staff's data changes. */
 export function useGuestList(game: GameView | null | "loading", changes: number): GuestListEntry[] {
@@ -45,7 +46,14 @@ export function GuestMarksLegend() {
 }
 
 /** ✓ in, or ✉ not yet, with the email on hover; then ✉ to edit it. */
-export function PlayerEmail({ gameId, playerId, name, entry }: { gameId: string; playerId: string; name: string; entry: GuestListEntry | undefined }) {
+type PlayerEmailProps = { gameId: string; playerId: string; name: string; entry: GuestListEntry | undefined };
+
+/** Off-season nobody can sign in by email (OffSeason.tsx), so a Player's email would do nothing: it isn't asked for. */
+export function PlayerEmail(props: PlayerEmailProps) {
+  return useOffSeason() ? null : <PlayerEmailField {...props} />;
+}
+
+function PlayerEmailField({ gameId, playerId, name, entry }: PlayerEmailProps) {
   const [open, setOpen] = useState(false);
   return (
     <>
@@ -165,7 +173,12 @@ export function guestFrom(line: string): { name: string; email?: string } {
  * "Email invitations": one personal invitation each to everyone on the guest list who isn't in or invited yet. Each
  * link signs its person in once, as their Player. Says how many it sent, and who it couldn't, and why.
  */
-export function SendInvitations({ game, list }: { game: GameView; list: GuestListEntry[] }) {
+/** Off-season nothing is emailed (OffSeason.tsx), so there are no invitations to send. */
+export function SendInvitations(props: { game: GameView; list: GuestListEntry[] }) {
+  return useOffSeason() ? null : <SendInvitationsCard {...props} />;
+}
+
+function SendInvitationsCard({ game, list }: { game: GameView; list: GuestListEntry[] }) {
   const api = useApi();
   const [confirming, setConfirming] = useState(false);
   const [busy, setBusy] = useState(false);

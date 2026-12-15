@@ -18,6 +18,7 @@ import { AboutPage, HowItWorks, JoinPage, Landing, Playbook, TipLine } from "./L
 import { NewGame } from "./NewGame.js";
 import { MyOrgs, OrgPage } from "./Orgs.js";
 import { SignInForm, useSignedIn } from "./SignIn.js";
+import { HOST_KEY_PATH, HostKeyCard, HostKeyPage } from "./OffSeason.js";
 import mark from "./assets/brand-mark.webp";
 import medallion from "./assets/medallion.webp";
 import { Backdrop } from "./Backdrop.js";
@@ -57,6 +58,7 @@ export function AppRoutes() {
         <Route path="/sign-in" element={<RedeemLink />} />
         <Route path="/invite" element={<InvitePage />} />
         <Route path="/login" element={<SignInPage />} />
+        <Route path={HOST_KEY_PATH} element={<HostKeyPage />} />
         <Route path="/guide" element={<Playbook />} />
         {/* Its old name, still on links already shared. */}
         <Route path="/playbook" element={<Playbook />} />
@@ -331,23 +333,27 @@ function Home() {
         📖 New to hosting? <Link to="/guide">Read the Host's Guide</Link>: how the game works and how to run a smooth
         party, in five minutes.
       </p>
+      {/* An off-season lite Host has no email to sign back in with: their Host link is the way (OffSeason.tsx). */}
+      {session.liteHost && <HostKeyCard />}
       <MyGames>
         <MyOrgs />
       </MyGames>
       <footer className="home-foot" aria-label="About you">
-        <SignedInAs email={session.email} />
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={session.feedbackOk}
-            onChange={(e) => {
-              const ok = e.target.checked;
-              setSession({ ...session, feedbackOk: ok });
-              void api.setFeedbackOk(ok);
-            }}
-          />
-          OK to contact me to ask how it went
-        </label>
+        {!session.liteHost && <SignedInAs email={session.email} />}
+        {!session.liteHost && (
+          <label className="check">
+            <input
+              type="checkbox"
+              checked={session.feedbackOk}
+              onChange={(e) => {
+                const ok = e.target.checked;
+                setSession({ ...session, feedbackOk: ok });
+                void api.setFeedbackOk(ok);
+              }}
+            />
+            OK to contact me to ask how it went
+          </label>
+        )}
         <p className="inline">
           <Link to="/about">About Elephant Exchange</Link>
           {session.admin && <Link to="/admin">Admin</Link>}

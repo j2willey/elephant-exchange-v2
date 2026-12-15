@@ -1,7 +1,7 @@
 import { reportSignals } from "./signals.js";
 import type { Command, GameOptions, GameSettings, Phase, RuleErrorCode } from "@elephant/rules";
 import { io } from "socket.io-client";
-import type { AdminGame, AdminPerson, AdminVisitors, Emoji, FeedbackAsk, FeedbackSummary, FrontPage, FrontPageAdmin, StatsSummary, SystemReport, Testimonial, GameView, Moderation, MyGame, MyOrg, PendingName, Person, Post, RosterMode, ScreenMode, Session, SharedGame, StaffMember, GuestListEntry, Watcher, AskingToPlay, LeftPlayer, Theme, VoteDisplay } from "./wire";
+import type { AdminGame, AdminPerson, AdminVisitors, Emoji, FeedbackAsk, FeedbackSummary, FrontPage, FrontPageAdmin, StatsSummary, SystemReport, Testimonial, GameView, Moderation, MyGame, MyOrg, PendingName, Person, Post, RosterMode, ScreenMode, Session, Site, OffSeasonHost, SharedGame, StaffMember, GuestListEntry, Watcher, AskingToPlay, LeftPlayer, Theme, VoteDisplay } from "./wire";
 
 export type {
   AdminGame,
@@ -392,7 +392,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
 
     /** Who is signed in on this browser, if anyone. */
     async session(): Promise<Session | undefined> {
-      if (demoPlayer !== undefined) return { email: "", feedbackOk: false, tipNoteRead: false, admin: false, visitor: false, myOptions: null, alwaysMyOptions: false };
+      if (demoPlayer !== undefined) return { email: "", feedbackOk: false, tipNoteRead: false, admin: false, visitor: false, myOptions: null, alwaysMyOptions: false, liteHost: false };
       const res = await fetchFn("/api/session");
       if (res.status === 401) return undefined;
       if (!res.ok) throw new Error(`session check failed: ${res.status}`);
@@ -415,7 +415,7 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
      * `next`: the page of this app the emailed link should bring them back to. `feedbackOk`: they ticked "OK to
      * email me for feedback".
      */
-    async requestLink(email: string, next?: string, feedbackOk = false): Promise<"sent" | "tooMany" | "invalidEmail"> {
+    async requestLink(email: string, next?: string, feedbackOk = false): Promise<"sent" | "tooMany" | "invalidEmail" | "offSeason"> {
       const ref = storage.getItem("ref");
       const res = await postJson("/api/auth/link", {
         email,
@@ -426,7 +426,32 @@ export function createApi(fetchFn: typeof fetch = (input, init) => fetch(input, 
       if (res.status === 202) return "sent";
       if (res.status === 429) return "tooMany";
       if (res.status === 400) return "invalidEmail";
+      if (res.status === 403) return "offSeason";
       throw new Error(`asking for a link failed: ${res.status}`);
+    },
+
+    /** What every page needs to know about the site: whether it's resting for the season. In season if it can't be told. */
+    async site(): Promise<Site> {
+      try {
+        const res = await fetchFn("/api/site");
+        if (res.ok) return (await res.json()) as Site;
+      } catch {
+        // as in season
+      }
+      return { offSeason: false };
+    },
+
+    /** Off-season: signs this browser in as a lite Host, with no email (docs/off-season.md). */
+    async startLiteHost(): Promise<OffSeasonHost | "tooMany"> {
+      const res = await postJson("/api/off-season/host", {});
+      if (res.status === 429) return "tooMany";
+      if (!res.ok) throw new Error(`starting a lite Host failed: ${res.status}`);
+      return (await res.json()) as OffSeasonHost;
+    },
+
+    /** Off-season: signs this browser in with a lite Host's key, the link they kept. */
+    async openHostKey(key: string): Promise<boolean> {
+      return (await postJson("/api/off-season/host-key", { key })).ok;
     },
 
     /** Uses up an emailed link; undefined if it was already used or has expired. */

@@ -91,6 +91,20 @@ export interface Session {
   myOptions: GameOptions | null;
   /** New Game uses `myOptions` straight away. */
   alwaysMyOptions: boolean;
+  /** An off-season lite Host, signed in with no email (docs/off-season.md). */
+  liteHost: boolean;
+}
+
+/** What every page needs to know about the site, signed in or not. */
+export interface Site {
+  /** Resting for the season: nothing is emailed, and Hosts run lite parties (docs/off-season.md). */
+  offSeason: boolean;
+}
+
+/** An off-season lite Host, just signed in; `hostKey` is null for someone who was signed in already. */
+export interface OffSeasonHost {
+  email: string;
+  hostKey: string | null;
 }
 
 /** One of the Games a person runs, as listed on their home screen. */

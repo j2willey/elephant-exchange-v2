@@ -45,6 +45,26 @@ export const logMailer: Mailer = {
   },
 };
 
+/**
+ * The off-season mailer (OFF_SEASON=1): sends nothing at all. Sign-in links go to the log, so Jim (an admin) can still
+ * sign in by reading his from it; invitations, feedback requests, contact messages and alerts don't exist, and every
+ * caller already goes without when its method is missing. Elephant Exchange then uses none of the Resend account that
+ * other apps share, whatever a visitor does (docs/off-season.md).
+ */
+export const offSeasonMailer: Mailer = {
+  async sendSignInLink(email, url) {
+    console.log(`Off-season, nothing emailed. Sign-in link for ${email}: ${url}`);
+  },
+};
+
+/**
+ * An off-season Host (docs/off-season.md) has no email: like a demo visitor, they're a stand-in user on a domain that
+ * can't receive mail. Unlike a demo visitor, they may host a real Game, and they get a Host key: a link that signs
+ * another browser in as the same Host, since there's no inbox to send one to.
+ */
+export const HOST_DOMAIN = "hosts.invalid";
+export const isOffSeasonHost = (email: string | undefined) => email !== undefined && email.endsWith(`@${HOST_DOMAIN}`);
+
 export const LINK_LIFETIME_MS = 15 * 60_000;
 export const SESSION_LIFETIME_MS = 30 * 24 * 60 * 60_000;
 
@@ -223,6 +243,41 @@ export function createAuth(db: Db, now: () => Date, limits: LinkLimits) {
         .values({ tokenHash: hash(sessionToken), userId, expiresAt: new Date(at.getTime() + VISITOR_DAYS * 24 * 60 * MINUTE) })
         .run();
       return { sessionToken, email };
+    },
+
+    /**
+     * A session for an off-season Host (HOST_DOMAIN), and their Host key: a second session for the same stand-in user,
+     * for the Host to keep, so another browser can be signed in as them (`openHostKey`). Both last SESSION_LIFETIME_MS.
+     */
+    startOffSeasonHost(): { sessionToken: string; hostKey: string; email: string } {
+      const at = now();
+      const email = `host-${newToken().slice(0, 16).toLowerCase()}@${HOST_DOMAIN}`;
+      const userId = newToken();
+      db.insert(users).values({ id: userId, email, createdAt: at, lastSignInAt: at }).run();
+      const [sessionToken, hostKey] = [newToken(), newToken()];
+      const expiresAt = new Date(at.getTime() + SESSION_LIFETIME_MS);
+      db.insert(sessions).values({ tokenHash: hash(sessionToken), userId, expiresAt }).run();
+      db.insert(sessions).values({ tokenHash: hash(hostKey), userId, expiresAt }).run();
+      return { sessionToken, hostKey, email };
+    },
+
+    /**
+     * Signs a browser in with an off-season Host's key: a new session for that Host, so signing out on one browser
+     * leaves the key and the others working. Undefined if the key is unknown, expired, or not an off-season Host's.
+     */
+    openHostKey(hostKey: string): { sessionToken: string; email: string } | undefined {
+      const at = now();
+      const row = db
+        .select({ userId: sessions.userId, email: users.email, expiresAt: sessions.expiresAt })
+        .from(sessions)
+        .innerJoin(users, eq(users.id, sessions.userId))
+        .where(and(eq(sessions.tokenHash, hash(hostKey)), gt(sessions.expiresAt, at)))
+        .get();
+      if (!row || !isOffSeasonHost(row.email)) return undefined;
+      const sessionToken = newToken();
+      db.insert(sessions).values({ tokenHash: hash(sessionToken), userId: row.userId, expiresAt: row.expiresAt }).run();
+      db.update(users).set({ lastSignInAt: at }).where(eq(users.id, row.userId)).run();
+      return { sessionToken, email: row.email };
     },
 
     /** The signed-in person's email, or undefined for no session or an expired one. */

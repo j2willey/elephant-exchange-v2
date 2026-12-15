@@ -13,7 +13,10 @@ if (apiKey && !from) {
   console.error("RESEND_API_KEY is set but MAIL_FROM isn't: set it to an address on your Resend-verified domain");
   process.exit(1);
 }
-if (!apiKey) console.warn("RESEND_API_KEY isn't set: sign-in links will be written to this log, not emailed");
+// The off-season (docs/off-season.md): nothing is emailed, whatever RESEND_API_KEY says.
+const offSeason = env["OFF_SEASON"] === "1";
+if (offSeason) console.warn("OFF_SEASON=1: nothing will be emailed; sign-in links (admins only) are written to this log");
+else if (!apiKey) console.warn("RESEND_API_KEY isn't set: sign-in links will be written to this log, not emailed");
 let overflowUrl: string | undefined;
 try {
   overflowUrl = parseOverflowUrl(env["OVERFLOW_URL"]);
@@ -29,6 +32,7 @@ const server = createServer({
   baseUrl: env["BASE_URL"] ?? "http://localhost:5173",
   trustProxy: env["TRUST_PROXY"] === "1",
   ...(apiKey && from ? { mailer: resendMailer({ apiKey, from }) } : {}),
+  offSeason,
   // The built web app, in production. In development it's left unset and Vite serves the app.
   ...(env["WEB_ROOT"] ? { webRoot: env["WEB_ROOT"] } : {}),
   // The git commit the image was built from (scripts/deploy.sh passes it in), for the admin pages.

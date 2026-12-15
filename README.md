@@ -95,6 +95,7 @@ When developing, sign-in links are printed to the server log instead of being em
 | `WEB_ROOT` | The built web app to serve (production only; in development Vite serves it) | unset |
 | `TRUST_PROXY` | `1` behind a reverse proxy (on the droplet, ww-edge's Caddy), so its `X-Forwarded-For` is believed | unset |
 | `ADMIN_EMAILS` | Who may use the admin page, `/admin` (comma-separated): who has signed in, every Game, deleting a Game or the smoke test's `@example.com` leftovers. To anyone else it isn't there | unset: nobody |
+| `OFF_SEASON` | `1` between seasons ([docs/off-season.md](docs/off-season.md)): nothing is emailed, whatever `RESEND_API_KEY` says; signing in by email is for `ADMIN_EMAILS` only (the link goes to the log); Hosts run lite parties | unset: in season |
 | `RESEND_API_KEY`, `MAIL_FROM` | Email sign-in links through Resend, from an address on a verified domain | unset: links go to the log |
 | `SIGNIN_LINKS_PER_DAY` | Sign-in links emailed per day, site-wide; match it to the Resend plan | 100 (Resend's free plan) |
 | `RESEND_MONTHLY_LIMIT` | The Resend plan's monthly limit; the `ADMIN_EMAILS` addresses are emailed at 80% of it | `3000` (Resend's free plan) |
