@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { playOrWatch, runId, signIn } from "./support";
+import { playOrWatch, runId, signIn, skipPitchNudge } from "./support";
 
 test("a Host runs a Game while a guest follows along on their phone", async ({ browser, browserName }) => {
   const run = runId(browserName);
@@ -30,6 +30,7 @@ test("a Host runs a Game while a guest follows along on their phone", async ({ b
   await signIn(guest, `guest-${run}@example.com`);
   await expect(guest).toHaveURL(gameUrl); // back at the Game, the address tidied
   await playOrWatch(guest, true); // only now: playing, and ticking that they brought a gift
+  await skipPitchNudge(guest); // in case the Draw has Cat open the Socks
   await guest.getByRole("tab", { name: /^you$/i }).click();
   await expect(guest.getByText(/you're playing as cat/i)).toBeVisible();
   await expect(host.getByText("Cat", { exact: true })).toBeVisible(); // live, on the Host's phone
@@ -42,7 +43,8 @@ test("a Host runs a Game while a guest follows along on their phone", async ({ b
   // The guest sees it live, without reloading.
   await guest.getByRole("tab", { name: /gifts/i }).click();
   await expect(guest.getByRole("listitem", { name: "Socks" })).toBeVisible();
-  await guest.getByRole("tab", { name: /^post/i }).click();
+  await guest.getByRole("tab", { name: /chat/i }).click();
+  await guest.getByRole("button", { name: /write a post/i }).click();
   await guest.getByLabel(/what's happening/i).fill("Nice socks!");
   await guest.getByRole("button", { name: /^post$/i }).click();
   await expect(host.getByRole("feed").getByText("Nice socks!")).toBeVisible();
@@ -50,7 +52,8 @@ test("a Host runs a Game while a guest follows along on their phone", async ({ b
   // A camera photo, stored sideways with an orientation tag and GPS: the phone turns it upright and shrinks it
   // (at most 1280 px, under 200 KB) before sending, and the server keeps a copy without the EXIF, which the Host
   // sees live.
-  await guest.getByRole("tab", { name: /^post/i }).click();
+  await guest.getByRole("tab", { name: /chat/i }).click();
+  await guest.getByRole("button", { name: /write a post/i }).click();
   await guest.getByLabel(/add a photo/i).setInputFiles("e2e/fixtures/sideways-camera-photo.jpg");
   await guest.getByLabel(/what's happening/i).fill("Group photo");
   const [upload] = await Promise.all([

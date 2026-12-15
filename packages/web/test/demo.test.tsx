@@ -1,7 +1,7 @@
 import { RECOMMENDED_OPTIONS } from "@elephant/rules";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { browser, openApp, startServer } from "./harness.js";
@@ -172,12 +172,13 @@ describe("A demo page's sample phone", () => {
     const user = userEvent.setup();
 
     // The guest's tabs, not the Host console.
-    await user.click(await screen.findByRole("tab", { name: /post/i }));
+    await user.click(await screen.findByRole("tab", { name: /chat/i }));
+    await user.click(await screen.findByRole("button", { name: /write a post/i }));
     expect(screen.queryByText(/host console/i)).not.toBeInTheDocument();
     await user.type(screen.getByRole("textbox"), "Hello from Ann");
     await user.click(screen.getByRole("button", { name: /^post$/i }));
-    await user.click(await screen.findByRole("tab", { name: /chat/i }));
-    expect(await screen.findByText("Hello from Ann")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole("button", { name: /^post$/i })).not.toBeInTheDocument());
+    expect(await within(screen.getByRole("feed")).findByText("Hello from Ann")).toBeInTheDocument();
     expect(screen.getAllByText("Ann").length).toBeGreaterThan(0);
   });
 });

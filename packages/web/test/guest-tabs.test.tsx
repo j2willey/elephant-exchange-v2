@@ -23,7 +23,9 @@ describe("A guest's phone", () => {
     openApp(browser(origin), `/games/${id}`);
 
     expect(await tab(/gifts/i)).toHaveAttribute("aria-selected", "true");
-    for (const name of [/^you$/i, /chat/i, /post/i]) expect(await tab(name)).toHaveAttribute("aria-selected", "false");
+    for (const name of [/^you$/i, /chat/i, /invite/i]) expect(await tab(name)).toHaveAttribute("aria-selected", "false");
+    // Posting is from the Chat, so it has no tab of its own.
+    expect(screen.queryByRole("tab", { name: /post/i })).not.toBeInTheDocument();
     expect(await screen.findByRole("listitem", { name: "Socks" })).toBeInTheDocument();
     expect(screen.getByRole("heading", { name: "Troop swap" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: /scoreboard|link for guests|settings/i })).not.toBeInTheDocument();
@@ -125,11 +127,14 @@ describe("A guest's phone", () => {
     expect(await screen.findByText(/you're holding:?\s*mug/i)).toBeInTheDocument();
   });
 
-  it("posts from the Post tab, then shows the Feed with the newest Post", async () => {
+  it("posts from the Chat's Write a Post, then shows the Feed with the newest Post", async () => {
     const { signedIn, id, user } = await underway();
     openApp(await signedIn("gus@example.com"), `/games/${id}`);
 
-    await user.click(await tab(/^post/i));
+    await user.click(await tab(/chat/i));
+    await user.click(await screen.findByRole("button", { name: /write a post/i }));
+    // Still the Chat, while writing.
+    expect(await tab(/chat/i)).toHaveAttribute("aria-selected", "true");
     const form = await screen.findByRole("form", { name: /post to the chat/i });
     await user.type(within(form).getByLabelText(/your name/i), "Gus");
     await user.type(within(form).getByLabelText(/what's happening/i), "Nice socks!");
@@ -234,7 +239,7 @@ describe("A heads-up banner on a guest's phone, from whichever tab they're on", 
     const { host, id, dee, user } = await deeIsThird();
     await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "socks", name: "Socks" });
     openApp(dee, `/games/${id}`);
-    await user.click(await tab(/^post/i));
+    await user.click(await tab(/chat/i));
 
     await waitFor(() => expect(banner()).toHaveTextContent(/on deck/i));
     await user.click(within(banner()!).getByRole("button", { name: /go to gifts/i }));

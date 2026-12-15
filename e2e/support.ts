@@ -54,3 +54,12 @@ export const runId = (browserName: string) => `${Date.now().toString(36)}${brows
  */
 export const shownNow = (locator: Locator, what: string) =>
   locator.evaluateAll((els, what) => (els[0] ? (what === "innerText" ? (els[0] as HTMLElement).innerText : (els[0].getAttribute(what) ?? "")) : ""), what);
+
+/**
+ * A Player's phone nudges them to Pitch a Gift they just opened ("Not the gift you were hoping for?"). For a phone
+ * that isn't testing that, it's closed with Not now whenever it shows up, so it never gets in the way.
+ */
+export async function skipPitchNudge(page: Page) {
+  const nudge = page.getByRole("dialog", { name: /pitch your gift/i });
+  await page.addLocatorHandler(nudge, () => nudge.getByRole("button", { name: /not now/i }).click());
+}

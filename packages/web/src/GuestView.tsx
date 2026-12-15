@@ -15,15 +15,16 @@ import { showGift } from "./GiftPosts.js";
 import { deckLine, placeInLine } from "./onDeck.js";
 import { InviteQr } from "./InviteQr.js";
 import { Gifts, type Stars } from "./GiftsList.js";
+import { PitchNudge, useJustOpened } from "./PitchNudge.js";
 
 /** A guest's phone: the tab bar, the Your Turn / On Deck banner, who's up, and joining the Game (from GamePage). */
 
+/** What the phone shows: a tab, or "post", the Composer, reached from the Chat tab's "Write a Post" (not a tab of its own). */
 export type GuestTab = "gifts" | "you" | "feed" | "post" | "invite";
-export const guestTabs: { id: GuestTab; icon: string; label: string }[] = [
+export const guestTabs: { id: Exclude<GuestTab, "post">; icon: string; label: string }[] = [
   { id: "gifts", icon: "🎁", label: "Gifts" },
   { id: "you", icon: "👤", label: "You" },
   { id: "feed", icon: "💬", label: "Chat" },
-  { id: "post", icon: "📷", label: "Post" },
   // The Game's QR code, for someone else in the room to scan from this phone. Gone once the Game is over.
   { id: "invite", icon: "🔳", label: "Invite" },
 ];
@@ -55,6 +56,9 @@ export function GuestView({
   welcome: boolean;
 }) {
   const [tab, setTab] = useState<GuestTab>("gifts");
+  // Writing a Post is part of the Chat: its tab stays lit.
+  const shownTab = tab === "post" ? "feed" : tab;
+  const [justOpened, nudged] = useJustOpened(game);
   const [watching, watch] = useWatching(game.id);
   const unread = useUnreadPosts(game.id, posts, tab === "feed");
   // A Gift to show once the Gifts tab is up: from "about Mug" in the Feed.
@@ -105,7 +109,7 @@ export function GuestView({
       </header>
       <CheckInAsk game={game} accept={accept} />
 
-      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${tab}`} className="stack">
+      <div role="tabpanel" id={`panel-${tab}`} aria-labelledby={`tab-${shownTab}`} className="stack">
         {tab === "gifts" && (
           <>
             {game.phase === "ended" && <HighlightsLink game={game} />}
@@ -171,7 +175,7 @@ export function GuestView({
           <>
             {game.phase !== "ended" && (
               <button className="secondary" onClick={() => setTab("post")}>
-                Write a Post
+                📷 Write a Post
               </button>
             )}
             <Feed
@@ -198,14 +202,19 @@ export function GuestView({
             {game.phase === "ended" ? (
               <p className="muted">The Game is over, so posting has closed.</p>
             ) : (
-              <Composer
-                game={game}
-                offerSignIn
-                onPosted={() => {
-                  reloadFeed();
-                  setTab("feed");
-                }}
-              />
+              <>
+                <Composer
+                  game={game}
+                  offerSignIn
+                  onPosted={() => {
+                    reloadFeed();
+                    setTab("feed");
+                  }}
+                />
+                <button type="button" className="link" onClick={() => setTab("feed")}>
+                  ← Back to Chat
+                </button>
+              </>
             )}
           </section>
         )}
@@ -217,7 +226,7 @@ export function GuestView({
             key={t.id}
             id={`tab-${t.id}`}
             role="tab"
-            aria-selected={tab === t.id}
+            aria-selected={shownTab === t.id}
             aria-controls={`panel-${t.id}`}
             className={t.id === "you" && myTurn ? "alert" : undefined}
             aria-label={t.id === "feed" && unread > 0 ? `${t.label}, ${unread} new` : undefined}
@@ -236,6 +245,17 @@ export function GuestView({
           </button>
         ))}
       </nav>
+      {justOpened && (
+        <PitchNudge
+          game={game}
+          gift={justOpened}
+          onClose={nudged}
+          onPitched={() => {
+            nudged();
+            reloadFeed();
+          }}
+        />
+      )}
     </div>
   );
 }
