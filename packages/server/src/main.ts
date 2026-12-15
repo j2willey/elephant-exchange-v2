@@ -1,5 +1,4 @@
 import { dirname, join } from "node:path";
-import { ntfyPush, parseThreshold } from "./email-quota.js";
 import { resendMailer } from "./mailer.js";
 import { parseOverflowUrl, parsePeerUrls } from "./overflow.js";
 import { createServer } from "./server.js";
@@ -50,18 +49,10 @@ const server = createServer({
   ...(overflowUrl ? { overflowUrl } : {}),
   peerUrls: parsePeerUrls(env["PEER_URLS"]),
   ...(env["SIGNIN_LINKS_PER_DAY"] ? { limits: { perDay: Number(env["SIGNIN_LINKS_PER_DAY"]) } } : {}),
-  // The Resend plan's limits, and when to tell the admins email volume is getting there (email-quota.ts): a count
-  // ("10") or a share of the limit ("80%"). Once a day for the daily level, once a month for the monthly one.
-  emailQuota: {
-    ...(env["RESEND_DAILY_LIMIT"] ? { perDay: Number(env["RESEND_DAILY_LIMIT"]) } : {}),
-    ...(env["RESEND_MONTHLY_LIMIT"] ? { perMonth: Number(env["RESEND_MONTHLY_LIMIT"]) } : {}),
-    ...(env["EMAIL_ALERT_DAILY"] ? { alertDaily: parseThreshold(env["EMAIL_ALERT_DAILY"]) } : {}),
-    ...(env["EMAIL_ALERT_MONTHLY"] ? { alertMonthly: parseThreshold(env["EMAIL_ALERT_MONTHLY"]) } : {}),
-  },
-  // Those alerts also go to a phone through ntfy, if a topic address is set (such as https://ntfy.sh/<a name nobody would guess>).
+  // The Resend plan's monthly limit: the admins are emailed when the month reaches 80% of it (email-quota.ts).
+  ...(env["RESEND_MONTHLY_LIMIT"] ? { emailMonthlyLimit: Number(env["RESEND_MONTHLY_LIMIT"]) } : {}),
   // The marker our own tests and reviewers carry (signals.ts). Unset, the server makes one; the admin page shows it.
   ...(env["OURS_KEY"] ? { oursKey: env["OURS_KEY"] } : {}),
-  ...(env["ALERT_NTFY_URL"] ? { alertPush: ntfyPush(env["ALERT_NTFY_URL"]) } : {}),
 });
 const { port, close } = await server.listen(Number(env["PORT"] ?? 3001));
 console.log(`Elephant Exchange server listening on port ${port}`);
