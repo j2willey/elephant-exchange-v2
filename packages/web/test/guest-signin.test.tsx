@@ -28,7 +28,7 @@ describe("The Chat, for someone who's just watching", () => {
     expect(await screen.findByText(/want to react, reply or post\?/i)).toBeInTheDocument();
     await user.click(nudge()!);
 
-    expect(await screen.findByRole("tab", { name: /^you$/i })).toHaveAttribute("aria-selected", "true");
+    expect(await screen.findByRole("tab", { name: /^players$/i })).toHaveAttribute("aria-selected", "true");
   });
 
   it("isn't there for someone signed in", async () => {
@@ -62,8 +62,8 @@ async function watching(phone: Api, id: string) {
   const watch = phone.watch.bind(phone);
   phone.watch = (gameId, onGame, ...rest) => watch(gameId, (g) => (onGame(g), copies++), ...rest);
   openApp(phone, `/games/${id}`);
-  await onTab(/^you$/i);
-  await screen.findByRole("tab", { name: /^you$/i });
+  await onTab(/^players$/i);
+  await screen.findByRole("tab", { name: /^players$/i });
   await expect.poll(() => copies).toBeGreaterThan(0);
 }
 

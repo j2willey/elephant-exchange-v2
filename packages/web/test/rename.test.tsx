@@ -104,7 +104,7 @@ describe("Changing your own name", () => {
     screenWidth(false);
     const { teen, id, user } = await party();
     openApp(teen, `/games/${id}`);
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
 
     const you = await screen.findByRole("region", { name: /^you$/i });
     await user.click(within(you).getByRole("button", { name: /change my name/i }));
@@ -121,7 +121,7 @@ describe("Changing your own name", () => {
     screenWidth(false);
     const { guest, id, user } = await party();
     openApp(guest, `/games/${id}`);
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
 
     const mine = await screen.findByRole("region", { name: /your name/i });
     expect(mine).toHaveTextContent(/rude dude/i);
@@ -138,7 +138,7 @@ describe("Changing your own name", () => {
     const { host, teen, id } = await party();
     await host.rename(id, { playerId: (await teen.game(id))!.me!.playerId }, "Sam", true);
     openApp(teen, `/games/${id}`);
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
 
     const you = await screen.findByRole("region", { name: /^you$/i });
     await within(you).findByText(/your host set this name/i);
@@ -186,7 +186,7 @@ describe("Approve names", () => {
     const kid = await signedIn("kid@example.com");
     await kid.join(id, "Big Kahuna");
     openApp(kid, `/games/${id}`);
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
 
     const you = await screen.findByRole("region", { name: /^you$/i });
     await within(you).findByText(/waiting for your host to ok "big kahuna"/i);

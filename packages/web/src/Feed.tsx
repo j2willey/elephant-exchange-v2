@@ -51,7 +51,7 @@ export function Feed({
   /** False when the page already offers sign-in elsewhere (the join panel), so it isn't asked for twice. */
   offerSignIn: boolean;
   /**
-   * Where someone signed out goes to join in (a guest's phone: their You tab). With it, they're told why there's no
+   * Where someone signed out goes to join in (a guest's phone: their Players tab). With it, they're told why there's no
    * Reply and the reactions are just counts, instead of being left to wonder.
    */
   onJoinIn?: () => void;

@@ -92,7 +92,7 @@ test("a whole party: Host and Co-host share the console, guests follow on their 
     await expect(page).toHaveURL(gameUrl);
     await playOrWatch(page, true);
     await skipPitchNudge(page);
-    await page.getByRole("tab", { name: /^you$/i }).click();
+    await page.getByRole("tab", { name: /^players$/i }).click();
     await expect(page.getByText(new RegExp(`you're playing as ${name}`, "i"))).toBeVisible();
     guests[name] = page;
   }

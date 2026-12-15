@@ -19,8 +19,8 @@ async function party(rosterMode: "self" | "host" = "self") {
 
 /** Back in the Game from the emailed link (past the "Signing in" page), on the You tab. */
 async function onYouTab() {
-  await screen.findByRole("tab", { name: /^you$/i });
-  await onTab(/^you$/i);
+  await screen.findByRole("tab", { name: /^players$/i });
+  await onTab(/^players$/i);
 }
 
 const welcomeForm = () => screen.findByRole("form", { name: /join this game/i });

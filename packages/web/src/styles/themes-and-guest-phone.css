@@ -160,7 +160,7 @@ button.look[aria-pressed="true"] {
 }
 
 /*
- * It's this Player's turn: a dot on the You tab, from whichever tab they're on. Only a dot, so it never looks like
+ * It's this Player's turn: a dot on the Players tab, from whichever tab they're on. Only a dot, so it never looks like
  * the tab that's selected (the status bar at the top turns the brand color too).
  */
 .tabbar button.alert span {

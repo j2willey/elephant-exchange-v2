@@ -52,7 +52,7 @@ describe("A Host's guest view", () => {
 
     await user.click(await screen.findByRole("button", { name: /guest view/i }));
     expect(await screen.findByRole("status", { name: /your turn/i })).toHaveTextContent(/it's your turn/i);
-    await user.click(screen.getByRole("tab", { name: /^you$/i }));
+    await user.click(screen.getByRole("tab", { name: /^players$/i }));
     expect(await screen.findByText(/you're playing as hal/i)).toBeInTheDocument();
     // The Host's tools stay on the console: no Remove or Rename beside the names, as on any guest's phone.
     await waitFor(() => expect(screen.queryByRole("button", { name: /rename/i })).not.toBeInTheDocument());

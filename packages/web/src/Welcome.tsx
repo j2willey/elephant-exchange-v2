@@ -77,7 +77,7 @@ export function Welcome({ game, signedIn, accept, onWatch }: { game: GameView; s
         </button>
         <p className="muted hint">
           No email needed to watch, but watchers aren't called for a turn. Brought a gift? Join in above. You can also join
-          from the 👤 You tab any time.
+          from the 👥 Players tab any time.
         </p>
       </section>
       )}
@@ -426,7 +426,7 @@ export function CopyInvitation({ game, className = "secondary" }: { game: GameVi
 }
 
 /**
- * On the You tab of a Guest in a Host-entered Game: ask the Host to add them as a Player (they brought a gift), or,
+ * On the Players tab of a Guest in a Host-entered Game: ask the Host to add them as a Player (they brought a gift), or,
  * once asked, that they're waiting, with a way to take it back. Their phone hears the Host's answer by itself.
  */
 export function AskToPlay({ game, accept }: { game: GameView; accept: Accept }) {

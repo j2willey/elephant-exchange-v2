@@ -54,8 +54,8 @@ describe("The guest list on the Host's console", () => {
     await screen.findByText(/check your email/i);
     first.unmount();
     openApp(phone, linkFor("ann@corp.example"));
-    await screen.findByRole("tab", { name: /^you$/i });
-    await onTab(/^you$/i);
+    await screen.findByRole("tab", { name: /^players$/i });
+    await onTab(/^players$/i);
     expect(await screen.findByText(/you're playing as ann lee/i)).toBeInTheDocument();
     cleanup();
 
@@ -86,7 +86,7 @@ describe("The guest list on the Host's console", () => {
     const { host, id, origin } = await hosting();
     await host.addGuest(id, "Dan", "dan@corp.example");
     openApp(browser(origin), `/games/${id}`);
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
     await screen.findByText("Dan");
     expect(screen.queryByText("not yet")).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(add|change) .*'s email$/i })).not.toBeInTheDocument();
