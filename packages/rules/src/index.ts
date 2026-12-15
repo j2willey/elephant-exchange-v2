@@ -41,6 +41,12 @@ export type Command =
    */
   | { type: "CallNext"; playerId: PlayerId }
   | { type: "RemovePlayer"; playerId: PlayerId }
+  /**
+   * Gone home: a Player who left before playing is held aside, still on the Roster, and never drawn while they're
+   * gone. In case it was a mistake, or they come back, BringBack puts them back among those not called yet.
+   */
+  | { type: "MarkGone"; playerId: PlayerId }
+  | { type: "BringBack"; playerId: PlayerId }
   /** `expect`: the Pick the console said it would take back; refused as Changed if another has been made since. */
   | { type: "Undo"; expect?: LastPick }
   | { type: "StartFinalRound"; finalists: number; leftoverGifts: number }
@@ -71,6 +77,8 @@ export type Event =
   | { type: "PlayerSkipped"; playerId: PlayerId }
   | { type: "PlayerCalledNext"; playerId: PlayerId }
   | { type: "PlayerRemoved"; playerId: PlayerId }
+  | { type: "PlayerGone"; playerId: PlayerId }
+  | { type: "PlayerBack"; playerId: PlayerId }
   | { type: "PickUndone" }
   | { type: "FinalRoundStarted"; finalists: PlayerId[]; leftoverGifts: number }
   | { type: "GiftKept"; playerId: PlayerId }
@@ -92,6 +100,8 @@ interface Player {
   name: string;
   /** Checked in: they brought their gift. Only a Game with check-in has anyone who isn't; only they can be drawn. */
   confirmed: boolean;
+  /** Gone home before playing: held aside, never drawn until brought back. */
+  gone?: boolean;
 }
 
 interface Gift {
@@ -271,6 +281,7 @@ export function decide(state: GameState, command: Command, draw: DrawFn): Event[
       if (!player) return { code: "NoSuchPlayer", message: "There's no such Player in this Game" };
       if (state.called.includes(command.playerId)) return { code: "AlreadyPlayed", message: "This Player has already been called" };
       if (!player.confirmed) return { code: "WrongPhase", message: "This Player hasn't checked in yet" };
+      if (player.gone) return { code: "WrongPhase", message: `${player.name} has gone home: bring them back first` };
       return withDraws(state, [{ type: "PlayerCalledNext", playerId: command.playerId }], draw);
     }
     case "RemovePlayer":
@@ -278,6 +289,25 @@ export function decide(state: GameState, command: Command, draw: DrawFn): Event[
         return { code: "AlreadyPlayed", message: "A Player who has already played can't be removed" };
       }
       return withDraws(state, [{ type: "PlayerRemoved", playerId: command.playerId }], draw);
+    case "MarkGone": {
+      if (state.phase !== "playing") {
+        return { code: "WrongPhase", message: state.phase === "setup" ? "The Game hasn't started yet: remove them instead" : "Players can only go home before the Final Round" };
+      }
+      const player = state.players.find((p) => p.id === command.playerId);
+      if (!player) return { code: "NoSuchPlayer", message: "There's no such Player in this Game" };
+      if (command.playerId in state.takenFrom || state.gifts.some((g) => g.holderId === command.playerId)) {
+        return { code: "AlreadyPlayed", message: `${player.name} has already played` };
+      }
+      if (player.gone) return [];
+      // The replacement comes from everyone else, as with a Skip.
+      return withDraws(state, [{ type: "PlayerGone", playerId: command.playerId }], draw, command.playerId);
+    }
+    case "BringBack": {
+      const player = state.players.find((p) => p.id === command.playerId);
+      if (!player) return { code: "NoSuchPlayer", message: "There's no such Player in this Game" };
+      if (!player.gone) return [];
+      return withDraws(state, [{ type: "PlayerBack", playerId: command.playerId }], draw);
+    }
     case "Undo":
       if (!state.beforeLastPick) return { code: "NothingToUndo", message: "There is no Pick to undo" };
       if (command.expect && !samePick(command.expect, state.lastPick)) {
@@ -455,6 +485,16 @@ function apply(state: GameState, event: Event): GameState {
         called: [...state.called, event.playerId],
         onDeck: [event.playerId, ...state.onDeck],
       });
+    case "PlayerGone":
+      return moveUp({
+        ...state,
+        players: state.players.map((p) => (p.id === event.playerId ? { ...p, gone: true } : p)),
+        called: state.called.filter((id) => id !== event.playerId),
+        active: state.active.filter((id) => id !== event.playerId),
+        onDeck: state.onDeck.filter((id) => id !== event.playerId),
+      });
+    case "PlayerBack":
+      return { ...state, players: state.players.map((p) => (p.id === event.playerId ? { ...p, gone: false } : p)) };
     case "PlayerSkipped":
       return moveUp({
         ...state,
@@ -511,7 +551,7 @@ function without<V>(record: Record<PlayerId, V>, key: PlayerId): Record<PlayerId
 
 /** Players never yet drawn, and checked in: the pool for the next Draw. */
 function notYetCalled(state: GameState): PlayerId[] {
-  return state.players.filter((p) => p.confirmed && !state.called.includes(p.id)).map((p) => p.id);
+  return state.players.filter((p) => p.confirmed && !p.gone && !state.called.includes(p.id)).map((p) => p.id);
 }
 
 /** On Deck Players move up while the active count is below the slot limit. */
@@ -613,6 +653,11 @@ export function phase(state: GameState): Phase {
 /** Whether check-in is open (it stays so once the Game starts), and the Players who haven't checked in, in Roster order. */
 export function checkIn(state: GameState): { open: boolean; waiting: PlayerId[] } {
   return { open: state.checkIn, waiting: state.players.filter((p) => !p.confirmed).map((p) => p.id) };
+}
+
+/** The Players who have gone home before playing, held aside in case they come back, in Roster order. */
+export function gone(state: GameState): PlayerId[] {
+  return state.players.filter((p) => p.gone).map((p) => p.id);
 }
 
 /**

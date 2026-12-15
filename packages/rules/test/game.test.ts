@@ -6,6 +6,7 @@ import {
   evolve,
   gameAwards,
   gifts,
+  gone,
   newGame,
   holderOf,
   isFrozen,
@@ -496,6 +497,50 @@ describe("Remove", () => {
     );
 
     expect(decide(state, { type: "RemovePlayer", playerId: "bob" }, draw)).toMatchObject({ code: "AlreadyPlayed" });
+  });
+});
+
+describe("Gone home", () => {
+  it("sets aside a Player who left, up or On Deck, so the Draw never calls them back; Back returns them to the Draw", () => {
+    const draw = recordingDraw(scriptedDraw(["bob", "cat", "ann", "dan", "eve"]));
+    const commands: Command[] = [
+      ...addPlayers("ann", "bob", "cat", "dan", "eve"),
+      { type: "StartGame" },
+      { type: "MarkGone", playerId: "cat" }, // On Deck, and gone
+      { type: "MarkGone", playerId: "bob" }, // up, and gone
+    ];
+    let state = play({ activeSlots: 1, maxSteals: 3 }, commands, draw);
+    expect(activePlayers(state)).toEqual(["ann"]);
+    expect(onDeck(state)).toEqual(["dan", "eve"]);
+    expect(gone(state)).toEqual(["bob", "cat"]);
+    expect(roster(state).map((p) => p.id)).toEqual(["ann", "bob", "cat", "dan", "eve"]);
+    expect(draw.offered.slice(3).flat()).not.toContain("cat"); // the first three Draws were at the start
+    expect(draw.offered.slice(3).flat()).not.toContain("bob");
+
+    // Cat came back after all: when Ann opens, Cat is drawn again.
+    state = play({ activeSlots: 1, maxSteals: 3 }, [...commands, { type: "BringBack", playerId: "cat" }, { type: "OpenGift", playerId: "ann", giftId: "g1", name: "Mug" }], recordingDraw(scriptedDraw(["bob", "cat", "ann", "dan", "eve", "cat"])));
+    expect(gone(state)).toEqual(["bob"]);
+    expect(activePlayers(state)).toEqual(["dan"]);
+    expect(onDeck(state)).toEqual(["eve", "cat"]);
+  });
+
+  it("refuses a Player who has played, or before the Game starts; Call next refuses one who's gone", () => {
+    const draw = scriptedDraw(["bob", "cat", "ann", "dan"]);
+    const setup = play({ activeSlots: 1, maxSteals: 3 }, addPlayers("ann", "bob", "cat", "dan", "eve"), draw);
+    expect(decide(setup, { type: "MarkGone", playerId: "ann" }, draw)).toMatchObject({ code: "WrongPhase" });
+
+    const state = play(
+      { activeSlots: 1, maxSteals: 3 },
+      [
+        ...addPlayers("ann", "bob", "cat", "dan", "eve"),
+        { type: "StartGame" },
+        { type: "OpenGift", playerId: "bob", giftId: "g1", name: "Chia Pet" },
+        { type: "MarkGone", playerId: "eve" },
+      ],
+      draw,
+    );
+    expect(decide(state, { type: "MarkGone", playerId: "bob" }, draw)).toMatchObject({ code: "AlreadyPlayed" });
+    expect(decide(state, { type: "CallNext", playerId: "eve" }, draw)).toMatchObject({ code: "WrongPhase" });
   });
 });
 

@@ -2,7 +2,7 @@ import { Headcount, useWatchers, Watching } from "./Watching.js";
 import { Pacing } from "./Pacing.js";
 import { Reconnecting } from "./Reconnecting.js";
 import { StaffOffline } from "./Offline.js";
-import { CallNextButton, CallNextHint, canCallNext, canRemoveMidGame, CheckInList, LeftButton, LeftPanel, NotCheckedInNote, NotCheckedInMark, StartControls } from "./CheckIn.js";
+import { CallNextButton, CallNextHint, canCallNext, canMarkGone, CheckInList, GoneButton, GoneMark, LeftPanel, NotCheckedInNote, NotCheckedInMark, StartControls } from "./CheckIn.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
 import { NamesToApprove, RenameButton } from "./Rename.js";
 import { StaffMark, useStaff } from "./Cohosts.js";
@@ -113,7 +113,8 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
                   </button>
                 )}
                 {runs && canCallNext(game, p.id) && <CallNextButton game={game} playerId={p.id} name={p.name} send={send} />}
-                {runs && canRemoveMidGame(game, p.id) && <LeftButton game={game} playerId={p.id} name={p.name} send={send} />}
+                {runs && canMarkGone(game, p.id) && <GoneButton game={game} playerId={p.id} name={p.name} send={send} />}
+                {runs && <GoneMark game={game} playerId={p.id} name={p.name} send={send} />}
                 {runs && <NotCheckedInMark game={game} playerId={p.id} name={p.name} send={send} />}
               </li>
             ))}

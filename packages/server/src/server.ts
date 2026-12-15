@@ -16,6 +16,7 @@ import {
   checkIn,
   gameAwards,
   gifts,
+  gone,
   lastPick,
   leftoverGiftCount,
   onDeck,
@@ -249,6 +250,8 @@ export function view(id: string, game: LoadedGame, now: Date) {
     keyword: phase(state) === "ended" ? "" : keyword,
     /** Whether check-in has opened, and the Players who haven't checked in yet (they won't be called until they do). */
     checkIn: checkIn(state),
+    /** Players who have gone home before playing, held aside (never drawn) in case they come back. */
+    gone: gone(state),
     demo,
     theme: resolveTheme(id, game.theme),
     rosterMode,

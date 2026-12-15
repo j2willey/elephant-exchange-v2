@@ -19,8 +19,8 @@ export function Pacing({ game }: { game: GameView }) {
   if (game.phase !== "playing" && game.phase !== "finalRound") return null;
 
   // Players still to check in (or, from a guest list, to confirm their gift) won't be called, so they aren't counted
-  // (unless nobody has yet, which would read "of 0").
-  const checkedIn = game.players.length - game.checkIn.waiting.length;
+  // (unless nobody has yet, which would read "of 0"), and nor are those who have gone home.
+  const checkedIn = game.players.filter((p) => !game.checkIn.waiting.includes(p.id) && !game.gone.includes(p.id)).length;
   const players = checkedIn > 0 ? checkedIn : game.players.length;
   const turn = Math.min(game.gifts.length + (game.active.length > 0 ? 1 : 0), players);
   const frozen = game.gifts.filter((g) => g.frozen).length;

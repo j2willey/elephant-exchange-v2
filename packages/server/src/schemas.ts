@@ -228,6 +228,9 @@ export const command = z.discriminatedUnion("type", [
   // A Player who has to leave early goes next, ahead of the random Draw.
   z.strictObject({ type: z.literal("CallNext"), playerId: id }),
   z.strictObject({ type: z.literal("RemovePlayer"), playerId: id }),
+  // Gone home before playing: held aside, never drawn, until brought back.
+  z.strictObject({ type: z.literal("MarkGone"), playerId: id }),
+  z.strictObject({ type: z.literal("BringBack"), playerId: id }),
   // `expect`: the Pick the console said Undo takes back, so an Undo that crossed with another Host's Pick is refused.
   z.strictObject({
     type: z.literal("Undo"),

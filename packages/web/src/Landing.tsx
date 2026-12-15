@@ -765,10 +765,30 @@ export function Playbook() {
           Players are drawn at random, and the next one is shown On Deck so they can get ready. For each Player who's up,
           open a Gift (type what's inside; you can add details or fix a typo later) or make a Steal. Moving fast? Tap{" "}
           <strong>Name it later</strong>: the open is recorded at once as "Ann's gift", and you or a Co-host fill in what it
-          is a moment later. If someone stepped
-          out, Skip them and they'll be called again later. Tapped the wrong thing? Undo takes back the last Pick. Found
+          is a moment later. Tapped the wrong thing? Undo takes back the last Pick. Found
           out a few turns later that a Gift went to the wrong person? <strong>⇄ Swap holders</strong>, beside the Gift,
           trades it with the Gift the right person was given instead, with no turns to replay.
+        </p>
+        <p>
+          <strong>Someone's not there when they're called?</strong> Pick the button that fits:
+        </p>
+        <ul>
+          <li>
+            <strong>Skip</strong> if they've stepped out for a minute. They go back in the draw and are called again
+            later.
+          </li>
+          <li>
+            <strong>Gone home</strong> if they've left for the night before their turn. They're set aside and never
+            drawn, so their name stops coming up. If it was a mistake, or they come back, tap <strong>Back</strong>
+            beside their name and they rejoin the draw.
+          </li>
+          <li>
+            <strong>Call next</strong> if they tell you they have to leave early. They go up next, ahead of the random
+            draw, so they get their turn before they leave.
+          </li>
+        </ul>
+        <p>
+          Someone who already has a Gift stays in the Game. If they leave, the Gift goes home with them.
         </p>
         <p>
           <strong>"Have I been called yet?"</strong> Guests following on their phones can open the 👥 <strong>Players</strong>{" "}

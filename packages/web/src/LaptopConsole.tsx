@@ -1,5 +1,5 @@
 import { Headcount, Watching } from "./Watching.js";
-import { CallNextButton, CallNextHint, canCallNext, canRemoveMidGame, CheckInList, LeftButton, NotCheckedInNote, NotCheckedInMark, SkipButton, StartControls } from "./CheckIn.js";
+import { CallNextButton, CallNextHint, canCallNext, canMarkGone, CheckInList, GoneButton, GoneMark, NotCheckedInNote, NotCheckedInMark, SkipButton, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { RenameButton } from "./Rename.js";
 import { GiftMedia } from "./GiftPosts.js";
@@ -439,7 +439,8 @@ function ParticipantRow({
   const held = game.gifts.find((g) => g.holderId === player.id);
   const final = game.phase === "finalRound";
   const waitingCheckIn = game.phase === "playing" && game.checkIn.waiting.includes(player.id);
-  const status = up ? "up now" : onDeck ? "on deck" : held ? `holding ${held.name}` : game.phase === "setup" ? "added" : waitingCheckIn ? "not checked in" : "waiting";
+  const gone = game.gone.includes(player.id);
+  const status = up ? "up now" : onDeck ? "on deck" : held ? `holding ${held.name}` : game.phase === "setup" ? "added" : gone ? "gone home" : waitingCheckIn ? "not checked in" : "waiting";
 
   return (
     <li aria-label={`${player.name} — ${status}`} className={up ? "lc-up" : undefined}>
@@ -481,10 +482,10 @@ function ParticipantRow({
                   ⤵ <span className="lc-act-text">Skip</span>
                 </SkipButton>
               )}
-              {canRemoveMidGame(game, player.id) && (
-                <LeftButton game={game} playerId={player.id} name={player.name} send={send} className="lc-act">
-                  🚪 <span className="lc-act-text">Left</span>
-                </LeftButton>
+              {canMarkGone(game, player.id) && (
+                <GoneButton game={game} playerId={player.id} name={player.name} send={send} className="lc-act">
+                  🚪 <span className="lc-act-text">Gone</span>
+                </GoneButton>
               )}
               {game.clock.turnSeconds > 0 && (
                 <button className="lc-act" aria-label={`Reset ${player.name}'s timer`} title="Reset timer" onClick={() => void resetTimer()}>
@@ -502,6 +503,8 @@ function ParticipantRow({
             `🎁 ${held.name}`
           ) : game.phase === "setup" ? (
             ""
+          ) : gone ? (
+            <GoneMark game={game} playerId={player.id} name={player.name} send={send} />
           ) : waitingCheckIn ? (
             <NotCheckedInMark game={game} playerId={player.id} name={player.name} send={send} />
           ) : (
@@ -515,7 +518,7 @@ function ParticipantRow({
           {canCallNext(game, player.id) && (
             <CallNextButton game={game} playerId={player.id} name={player.name} send={send} title="Has to leave early? Up next, ahead of the random draw" />
           )}
-          {canRemoveMidGame(game, player.id) && <LeftButton game={game} playerId={player.id} name={player.name} send={send} />}
+          {canMarkGone(game, player.id) && <GoneButton game={game} playerId={player.id} name={player.name} send={send} />}
         </span>
       )}
     </li>

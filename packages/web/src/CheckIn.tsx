@@ -276,22 +276,23 @@ export const canCallNext = (game: GameView, playerId: string) =>
   !game.active.includes(playerId) &&
   !game.onDeck.includes(playerId) &&
   !game.checkIn.waiting.includes(playerId) &&
+  !game.gone.includes(playerId) &&
   !game.gifts.some((g) => g.holderId === playerId);
 
 /**
- * Whether the Host or a Co-host can take this Player off the Roster mid-Game, because they've gone home: the Game is
- * under way and they haven't played (they hold no Gift and aren't a Victim), whether waiting, On Deck or up now.
- * Without it, the Host could only Skip them, and the Draw kept calling them back (Jim, 2026-12-15).
+ * Whether the Host or a Co-host can mark this Player gone home: the Game is under way and they haven't played (they
+ * hold no Gift and aren't a Victim), whether waiting, On Deck or up now. Without it, the Host could only Skip them,
+ * and the Draw kept calling them back (Jim, 2026-12-15).
  */
-export const canRemoveMidGame = (game: GameView, playerId: string) =>
-  game.phase === "playing" && !(playerId in game.takenFrom) && !game.gifts.some((g) => g.holderId === playerId);
+export const canMarkGone = (game: GameView, playerId: string) =>
+  game.phase === "playing" && !game.gone.includes(playerId) && !(playerId in game.takenFrom) && !game.gifts.some((g) => g.holderId === playerId);
 
 /** Under the Players for the Host and Co-hosts during play: how the next Player is chosen, and Call next. */
 export function CallNextHint() {
   return (
     <p className="muted hint">
       Each next Player is drawn at random from those not called yet. Someone who has to leave early? Call next puts
-      them up next, ahead of the draw. Already gone, before their turn? Left takes them off the Players.
+      them up next, ahead of the draw. Already gone, before their turn? Gone home holds them aside, so they're not drawn.
     </p>
   );
 }
@@ -342,10 +343,11 @@ export function CallNextButton({
 }
 
 /**
- * Left, on the Host's phone and laptop, for a Player who has gone home before playing: they come off the Roster and
- * are never called again. Always asks first, inline: unlike a Skip, they don't come back by themselves.
+ * Gone home, on the Host's phone and laptop, for a Player who left before playing: unlike a Skip, the Draw never
+ * calls them back. They're held aside, still on the Roster, and Back puts them back in the Draw in case it was a
+ * mistake or they return (Jim, 2026-12-15). Asks first, inline, since it closes Undo and moves the line along.
  */
-export function LeftButton({
+export function GoneButton({
   game,
   playerId,
   name,
@@ -363,12 +365,12 @@ export function LeftButton({
   const [asking, setAsking] = useState(false);
   if (!asking) {
     return (
-      <button className={className} aria-label={`${name} left`} title="Gone home? Take them off the Players, so they're never called" onClick={() => setAsking(true)}>
-        {children ?? "Left"}
+      <button className={className} aria-label={`${name} has gone home`} title="Left before their turn? Hold them aside, so they're not drawn" onClick={() => setAsking(true)}>
+        {children ?? "Gone home"}
       </button>
     );
   }
-  const line = `${name} has gone home? They come off the Players and won't be called.${game.lastPick !== null ? " (closes Undo)" : ""}`;
+  const line = `${name} has gone home? They won't be drawn unless you bring them back.${game.lastPick !== null ? " (closes Undo)" : ""}`;
   return (
     <span role="group" aria-label={line} className="confirm-inline">
       <span>{line}</span>
@@ -376,15 +378,32 @@ export function LeftButton({
         className="secondary"
         onClick={() => {
           setAsking(false);
-          void send({ type: "RemovePlayer", playerId });
+          void send({ type: "MarkGone", playerId });
         }}
       >
-        Yes, remove {name}
+        Yes, gone home
       </button>
       <button className="link" onClick={() => setAsking(false)}>
         Cancel
       </button>
     </span>
+  );
+}
+
+/** Beside a Player who has gone home, on the consoles: a mark, and Back, which puts them back in the Draw. */
+export function GoneMark({ game, playerId, name, send }: { game: GameView; playerId: string; name: string; send: (c: Command) => unknown }) {
+  if (!game.gone.includes(playerId)) return null;
+  return (
+    <>
+      <span className="badge" title="Not drawn while they're gone">
+        Gone home
+      </span>{" "}
+      {game.phase === "playing" && (
+        <button className="link" aria-label={`Bring ${name} back`} title="Back after all? They go back in the random draw" onClick={() => void send({ type: "BringBack", playerId })}>
+          Back
+        </button>
+      )}
+    </>
   );
 }
 

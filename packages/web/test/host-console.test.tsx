@@ -220,15 +220,20 @@ describe("Call next on the Host's phone", () => {
     await waitFor(async () => expect((await host.game(id))!.onDeck[0]).toBe("eve"));
   });
 
-  it("takes someone who has gone home off the Players, after asking, so they're never drawn", async () => {
+  it("sets aside someone who has gone home, after asking, so they're not drawn; Back brings them back", async () => {
     const { host, id, user } = await playing();
     openApp(host, `/games/${id}`);
 
-    await user.click(within(await players()).getByRole("button", { name: "Eve left" }));
-    const ask = screen.getByRole("group", { name: /eve has gone home/i });
+    await user.click(within(await players()).getByRole("button", { name: "Eve has gone home" }));
+    const ask = screen.getByRole("group", { name: /eve has gone home\?/i });
     expect(ask).not.toHaveTextContent(/closes undo/i);
-    await user.click(within(ask).getByRole("button", { name: "Yes, remove Eve" }));
-    await waitFor(async () => expect((await host.game(id))!.players.map((p) => p.id)).toEqual(["ann", "bob", "cat", "dot"]));
+    await user.click(within(ask).getByRole("button", { name: "Yes, gone home" }));
+    await waitFor(async () => expect((await host.game(id))!.gone).toEqual(["eve"]));
+    expect(within(await players()).getByText("Gone home", { selector: ".badge" })).toBeInTheDocument();
+    expect(within(await players()).queryByRole("button", { name: "Call Eve next" })).not.toBeInTheDocument();
+
+    await user.click(within(await players()).getByRole("button", { name: "Bring Eve back" }));
+    await waitFor(async () => expect((await host.game(id))!.gone).toEqual([]));
   });
 
   it("says it closes Undo when there's a Pick to undo", async () => {

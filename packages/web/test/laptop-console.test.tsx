@@ -196,30 +196,36 @@ describe("Call next and Skip on a laptop", () => {
 });
 
 describe("Someone who has gone home, on a laptop", () => {
-  it("takes a Player who hasn't played off the Roster, up or on deck, after asking; never one holding a Gift", async () => {
+  it("sets aside a Player who hasn't played, up or on deck, after asking; Back puts them in the draw again", async () => {
     const { host, id, user } = await hosting(["Ann", "Bob", "Cat", "Dot", "Eve"]);
     await host.command(id, { type: "StartGame" });
     await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "mug", name: "Mug" });
     openApp(host, `/games/${id}`);
 
     // Ann has played: she stays.
-    expect(within(await row("Ann")).queryByRole("button", { name: "Ann left" })).not.toBeInTheDocument();
+    expect(within(await row("Ann")).queryByRole("button", { name: "Ann has gone home" })).not.toBeInTheDocument();
 
-    // Dot is on deck: Cancel leaves her be; Yes takes her off, and Eve is drawn in her place.
-    await user.click(within(await row("Dot")).getByRole("button", { name: "Dot left" }));
-    const ask = within(await row("Dot")).getByRole("group", { name: /dot has gone home/i });
-    expect(ask).toHaveTextContent("won't be called. (closes Undo)");
+    // Dot is on deck: Cancel leaves her be; Yes sets her aside, and Eve is drawn in her place.
+    await user.click(within(await row("Dot")).getByRole("button", { name: "Dot has gone home" }));
+    const ask = within(await row("Dot")).getByRole("group", { name: /dot has gone home\?/i });
+    expect(ask).toHaveTextContent("won't be drawn unless you bring them back. (closes Undo)");
     await user.click(within(ask).getByRole("button", { name: /cancel/i }));
     expect((await host.game(id))!.onDeck).toEqual(["cat", "dot"]);
-    await user.click(within(await row("Dot")).getByRole("button", { name: "Dot left" }));
-    await user.click(within(await row("Dot")).getByRole("button", { name: "Yes, remove Dot" }));
+    await user.click(within(await row("Dot")).getByRole("button", { name: "Dot has gone home" }));
+    await user.click(within(await row("Dot")).getByRole("button", { name: "Yes, gone home" }));
     await waitFor(async () => expect((await host.game(id))!.onDeck).toEqual(["cat", "eve"]));
-    expect((await host.game(id))!.players.map((p) => p.name)).not.toContain("Dot");
+    expect((await host.game(id))!.gone).toEqual(["dot"]);
+    expect(await row("Dot")).toHaveAccessibleName("Dot — gone home");
 
     // Bob is up: the same, from his turn's buttons; Cat is up next.
-    await user.click(within(await row("Bob")).getByRole("button", { name: "Bob left" }));
-    await user.click(within(await row("Bob")).getByRole("button", { name: "Yes, remove Bob" }));
+    await user.click(within(await row("Bob")).getByRole("button", { name: "Bob has gone home" }));
+    await user.click(within(await row("Bob")).getByRole("button", { name: "Yes, gone home" }));
     await waitFor(async () => expect((await host.game(id))!.active).toEqual(["cat"]));
+
+    // Dot was only outside: Back, and she's in the draw again.
+    await user.click(within(await row("Dot")).getByRole("button", { name: "Bring Dot back" }));
+    await waitFor(async () => expect((await host.game(id))!.gone).toEqual(["bob"]));
+    await waitFor(async () => expect((await host.game(id))!.onDeck).toEqual(["eve", "dot"]));
   });
 });
 
