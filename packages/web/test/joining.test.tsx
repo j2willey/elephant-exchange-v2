@@ -11,7 +11,7 @@ const rosterNames = () =>
 
 async function joinAs(name: string) {
   const user = userEvent.setup();
-  await onTab(/^you$/i);
+  await onTab(/^players$/i);
   const panel = await screen.findByRole("form", { name: /playing or watching/i });
   await user.clear(await within(panel).findByLabelText(/your name/i));
   await user.type(within(panel).getByLabelText(/your name/i), name);
@@ -67,7 +67,7 @@ describe("Joining a Game from a phone", () => {
     first.unmount();
 
     openApp(dan, `/games/${id}`);
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
 
     expect(await screen.findByText(/you're playing as dan/i)).toBeInTheDocument();
     expect(screen.queryByRole("form", { name: /join this game/i })).not.toBeInTheDocument();
@@ -80,7 +80,7 @@ describe("Joining a Game from a phone", () => {
     const phone = browser(origin);
     const first = openApp(phone, `/games/${id}`);
     const user = userEvent.setup();
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
     const panel = await screen.findByRole("form", { name: /join this game/i });
 
     await user.type(await within(panel).findByLabelText(/your name/i), "Eve");
@@ -92,7 +92,7 @@ describe("Joining a Game from a phone", () => {
     // The link brings them back to the Game, where they say they're playing and tick that they brought a gift.
     openApp(phone, linkFor("eve@example.com"));
     expect(await screen.findByRole("heading", { name: "Troop swap" })).toBeInTheDocument();
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
     const choose = await screen.findByRole("form", { name: /playing or watching/i });
     expect(within(choose).getByLabelText(/your name/i)).toHaveValue("Eve");
     await user.click(within(choose).getByRole("radio", { name: /playing/i }));
@@ -113,7 +113,7 @@ describe("Joining a Game from a phone", () => {
     await joinAs("Dan");
 
     expect(await screen.findByText(/you're playing as dan/i)).toBeInTheDocument();
-    expect(rosterNames()).toEqual(["Ann", "Bob", "Dan"]);
+    expect(rosterNames().sort()).toEqual(["Ann", "Bob", "Dan"]);
   });
 
   it("asks the Host to add them when the Host enters the Players, and they're in once the Host taps Add", async () => {
@@ -124,7 +124,7 @@ describe("Joining a Game from a phone", () => {
 
     openApp(await signedIn("dan@example.com"), `/games/${id}`);
     const user = userEvent.setup();
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
     await screen.findByText("Ann");
     const panel = await screen.findByRole("form", { name: /playing or watching/i });
     await user.type(within(panel).getByLabelText(/your name/i), "Dan");
@@ -182,7 +182,7 @@ describe("Joining a Game from a phone", () => {
     await dan.changeMyName(id, "Dan");
     openApp(dan, `/games/${id}`);
     const user = userEvent.setup();
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
 
     const ask = await screen.findByRole("button", { name: /ask the host to add me/i });
     expect(ask).toBeDisabled(); // until they tick that they brought a gift

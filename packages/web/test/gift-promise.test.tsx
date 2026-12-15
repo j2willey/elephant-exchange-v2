@@ -37,7 +37,7 @@ describe("Not playing after all", () => {
   it("lets a Player take themselves off the Players, and the Host sees a note until they say OK", async () => {
     const { ann, host, id, user } = await rightNow();
     const phone = openApp(ann, `/games/${id}`);
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
     await user.click(await screen.findByRole("button", { name: /not playing after all/i }));
     await user.click(screen.getByRole("button", { name: /yes, i'll watch/i }));
     expect(await screen.findByText(/you're posting as ann/i)).toBeInTheDocument();
@@ -60,7 +60,7 @@ describe("Not playing after all", () => {
     const up = game!.active[0]!;
     const phone = up === game!.players.find((p) => p.name === "Ann")!.id ? "ann@example.com" : "dan@example.com";
     openApp(await signedIn(phone), `/games/${id}`);
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
     await screen.findByText(/you're playing as/i);
     expect(screen.queryByRole("button", { name: /not playing after all/i })).not.toBeInTheDocument();
   });

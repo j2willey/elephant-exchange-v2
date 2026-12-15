@@ -23,7 +23,7 @@ describe("A guest's phone", () => {
     openApp(browser(origin), `/games/${id}`);
 
     expect(await tab(/gifts/i)).toHaveAttribute("aria-selected", "true");
-    for (const name of [/^you$/i, /chat/i, /invite/i]) expect(await tab(name)).toHaveAttribute("aria-selected", "false");
+    for (const name of [/^players$/i, /chat/i, /invite/i]) expect(await tab(name)).toHaveAttribute("aria-selected", "false");
     // Posting is from the Chat, so it has no tab of its own.
     expect(screen.queryByRole("tab", { name: /post/i })).not.toBeInTheDocument();
     expect(await screen.findByRole("listitem", { name: "Socks" })).toBeInTheDocument();
@@ -70,7 +70,7 @@ describe("A guest's phone", () => {
     const { origin, id, user } = await underway();
     openApp(browser(origin), `/games/${id}`);
 
-    await user.click(await tab(/^you$/i));
+    await user.click(await tab(/^players$/i));
 
     const form = await screen.findByRole("form", { name: /join this game/i });
     expect(within(form).getByLabelText(/email/i)).toBeInTheDocument();
@@ -81,7 +81,7 @@ describe("A guest's phone", () => {
     const { signedIn, id, user } = await underway();
     openApp(await signedIn("gus@example.com"), `/games/${id}`);
 
-    await user.click(await tab(/^you$/i));
+    await user.click(await tab(/^players$/i));
 
     const join = await screen.findByRole("form", { name: /playing or watching/i });
     await user.type(await within(join).findByLabelText(/your name/i), "Gus");
@@ -103,7 +103,7 @@ describe("A guest's phone", () => {
     await host.command(id, { type: "StartGame" });
     openApp(dee, `/games/${id}`);
 
-    await userEvent.setup().click(await tab(/^you$/i));
+    await userEvent.setup().click(await tab(/^players$/i));
 
     expect(await screen.findByText("It's your turn!")).toBeInTheDocument();
     expect(screen.getByRole("status", { name: /who's up/i })).toHaveClass("mine");
@@ -122,7 +122,7 @@ describe("A guest's phone", () => {
     await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "socks", name: "Socks" });
     openApp(dee, `/games/${id}`);
 
-    await userEvent.setup().click(await tab(/^you$/i));
+    await userEvent.setup().click(await tab(/^players$/i));
 
     expect(await screen.findByText(/you're holding:?\s*mug/i)).toBeInTheDocument();
   });

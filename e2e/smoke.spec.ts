@@ -31,7 +31,7 @@ test("a Host runs a Game while a guest follows along on their phone", async ({ b
   await expect(guest).toHaveURL(gameUrl); // back at the Game, the address tidied
   await playOrWatch(guest, true); // only now: playing, and ticking that they brought a gift
   await skipPitchNudge(guest); // in case the Draw has Cat open the Socks
-  await guest.getByRole("tab", { name: /^you$/i }).click();
+  await guest.getByRole("tab", { name: /^players$/i }).click();
   await expect(guest.getByText(/you're playing as cat/i)).toBeVisible();
   await expect(host.getByText("Cat", { exact: true })).toBeVisible(); // live, on the Host's phone
 

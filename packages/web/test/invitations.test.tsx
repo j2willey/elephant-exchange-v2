@@ -46,8 +46,8 @@ describe("Personal invitations", () => {
     const invitation = invitationFor("ann@corp.example");
 
     openApp(browser(origin), invitation);
-    await screen.findByRole("tab", { name: /^you$/i });
-    await onTab(/^you$/i);
+    await screen.findByRole("tab", { name: /^players$/i });
+    await onTab(/^players$/i);
     expect(await screen.findByText(/you're playing as ann lee/i)).toBeInTheDocument();
     cleanup();
 
@@ -61,8 +61,8 @@ describe("Personal invitations", () => {
     cleanup();
 
     openApp(other, linkFor("ann@corp.example"));
-    await screen.findByRole("tab", { name: /^you$/i });
-    await onTab(/^you$/i);
+    await screen.findByRole("tab", { name: /^players$/i });
+    await onTab(/^players$/i);
     expect(await screen.findByText(/you're playing as ann lee/i)).toBeInTheDocument();
   });
 
@@ -72,12 +72,12 @@ describe("Personal invitations", () => {
     const invitation = invitationFor("ann@corp.example");
     const ann = browser(origin);
     openApp(ann, invitation);
-    await screen.findByRole("tab", { name: /^you$/i });
+    await screen.findByRole("tab", { name: /^players$/i });
     cleanup();
 
     openApp(ann, invitation); // a reload, or the email app's browser opening it again
 
-    await screen.findByRole("tab", { name: /^you$/i });
+    await screen.findByRole("tab", { name: /^players$/i });
     expect(screen.queryByRole("heading", { name: /opened already/i })).not.toBeInTheDocument();
   });
 

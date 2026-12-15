@@ -20,10 +20,11 @@ import { PitchNudge, useJustOpened } from "./PitchNudge.js";
 /** A guest's phone: the tab bar, the Your Turn / On Deck banner, who's up, and joining the Game (from GamePage). */
 
 /** What the phone shows: a tab, or "post", the Composer, reached from the Chat tab's "Write a Post" (not a tab of its own). */
-export type GuestTab = "gifts" | "you" | "feed" | "post" | "invite";
+export type GuestTab = "gifts" | "players" | "feed" | "post" | "invite";
 export const guestTabs: { id: Exclude<GuestTab, "post">; icon: string; label: string }[] = [
   { id: "gifts", icon: "🎁", label: "Gifts" },
-  { id: "you", icon: "👤", label: "You" },
+  // You (your own name, turn and gift) at the top, then every Player and who has yet to pick.
+  { id: "players", icon: "👥", label: "Players" },
   { id: "feed", icon: "💬", label: "Chat" },
   // The Game's QR code, for someone else in the room to scan from this phone. Gone once the Game is over.
   { id: "invite", icon: "🔳", label: "Invite" },
@@ -121,7 +122,7 @@ export function GuestView({
               </p>
             )}
             {(joinOffered || newcomer) && (
-              <button className="secondary" onClick={() => setTab("you")}>
+              <button className="secondary" onClick={() => setTab("players")}>
                 {joinOffered ? "Playing? Join the Game" : "Join in to chat and post"}
               </button>
             )}
@@ -132,7 +133,7 @@ export function GuestView({
             )}
           </>
         )}
-        {tab === "you" && (
+        {tab === "players" && (
           <>
             {myTurn && <p className="card your-turn">It's your turn!</p>}
             {myName ? (
@@ -185,7 +186,7 @@ export function GuestView({
               offerSignIn={false}
               composer={false}
               onJoinIn={() => {
-                setTab("you");
+                setTab("players");
                 window.scrollTo?.(0, 0);
               }}
               onShowGift={(giftId) => {
@@ -228,7 +229,7 @@ export function GuestView({
             role="tab"
             aria-selected={shownTab === t.id}
             aria-controls={`panel-${t.id}`}
-            className={t.id === "you" && myTurn ? "alert" : undefined}
+            className={t.id === "players" && myTurn ? "alert" : undefined}
             aria-label={t.id === "feed" && unread > 0 ? `${t.label}, ${unread} new` : undefined}
             onClick={() => {
               setTab(t.id);

@@ -46,7 +46,7 @@ async function addPlayer(host: Page, name: string) {
 const roster = (host: Page) => host.getByRole("list", { name: "Players" });
 
 async function playingAs(page: Page, name: string) {
-  await page.getByRole("tab", { name: /^you$/i }).click();
+  await page.getByRole("tab", { name: /^players$/i }).click();
   await expect(page.getByText(new RegExp(`you're playing as ${name}`, "i"))).toBeVisible();
 }
 
@@ -145,7 +145,7 @@ test("a Game for later: sign up ahead, check in on the day, forget a gift, or ar
   const dan = await arrive("Dan", false);
   for (const name of ["Ann", "Bob", "Cat", "Eve"]) await expect(roster(host).getByText(name, { exact: true })).toBeVisible();
   await expect(roster(host).getByText("Dan", { exact: true })).toBeHidden();
-  await dan.getByRole("tab", { name: /^you$/i }).click();
+  await dan.getByRole("tab", { name: /^players$/i }).click();
   await expect(dan.getByText(/you're playing as/i)).toBeHidden();
 
   // On the day the Host opens check-in. Ann brought hers; Bob forgot his and watches instead; Cat is running late.

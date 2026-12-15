@@ -768,8 +768,8 @@ export function Playbook() {
           trades it with the Gift the right person was given instead, with no turns to replay.
         </p>
         <p>
-          <strong>"Have I been called yet?"</strong> Guests following on their phones can open the 👤 <strong>You</strong>{" "}
-          tab, which lists everyone who hasn't been called yet. Say so when you start, and you'll get fewer people
+          <strong>"Have I been called yet?"</strong> Guests following on their phones can open the 👥 <strong>Players</strong>{" "}
+          tab, which shows who's still to pick, who's been called, and who's holding what. Say so when you start, and you'll get fewer people
           coming up to ask.
         </p>
         <p>

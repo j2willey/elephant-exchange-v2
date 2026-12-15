@@ -142,7 +142,7 @@ describe("Setting up a Game", () => {
     first.unmount();
 
     openApp(browser(origin), gameLink);
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
 
     await screen.findByText("Ann");
     expect(screen.queryByLabelText(/player's name/i)).not.toBeInTheDocument();

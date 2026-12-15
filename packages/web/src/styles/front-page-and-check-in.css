@@ -85,14 +85,36 @@
   margin-top: 4px;
 }
 
-/* A guest's list of who hasn't been called yet, on the You tab. */
-.not-called {
+/* A guest's Players tab: each Player with where they stand; those with a gift fade back, so who's still to pick stands out. */
+.guest-roster {
   list-style: none;
-  margin: 0;
   padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px 12px;
+}
+.guest-roster li {
+  gap: 12px;
+}
+.guest-roster .standing {
+  flex-shrink: 0;
+  max-width: 55%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.9em;
+}
+.guest-roster li:not(.picked) .standing {
+  font-weight: 600;
+}
+.guest-roster .standing.called {
+  color: var(--brand);
+}
+.guest-roster li.picked {
+  color: var(--muted);
+}
+.guest-roster li.me {
+  font-weight: 600;
+}
+.guest-players-count {
+  margin: 0 0 4px;
 }
 
 /* The Staff's list of who's watching: names in a row, wrapping. */

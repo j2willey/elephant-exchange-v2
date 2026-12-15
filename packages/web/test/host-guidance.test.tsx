@@ -52,8 +52,8 @@ describe("Guidance for a big party", () => {
   });
 });
 
-describe("A guest's You tab during play", () => {
-  it("lists who hasn't been called yet, A to Z", async () => {
+describe("A guest's Players tab during play", () => {
+  it("shows who's still to pick first, and who holds what; or A to Z", async () => {
     const server = await startServer({ draw: drawInOrder });
     const host = await server.signedIn("host@example.com");
     const id = await host.createGame({ name: "Troop swap", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3, rosterMode: "self" } });
@@ -61,11 +61,17 @@ describe("A guest's You tab during play", () => {
     await host.command(id, { type: "StartGame" });
     await host.command(id, { type: "OpenGift", playerId: "ann", giftId: "socks", name: "Socks" });
     openApp(browser(server.origin), `/games/${id}`);
+    const user = userEvent.setup();
 
-    await userEvent.setup().click(await screen.findByRole("tab", { name: /^you$/i }));
-    const waiting = await screen.findByRole("region", { name: /not called yet/i });
-    // Ann has played and Bob is up; whoever is On Deck has been called too.
-    await waitFor(() => expect(within(waiting).getAllByRole("listitem").map((li) => li.textContent)).toEqual(["Eve", "Fay"]));
-    expect(within(waiting).getByRole("heading")).toHaveTextContent("Not called yet (2)");
+    await user.click(await screen.findByRole("tab", { name: /^players$/i }));
+    const list = await screen.findByRole("list", { name: "Players" });
+    const rows = () => within(list).getAllByRole("listitem").map((li) => li.textContent);
+    // Bob is up and whoever is On Deck has been called; Ann, with a gift, goes last.
+    await waitFor(() => expect(rows()[0]).toBe("BobUp now"));
+    expect(rows().slice(-3)).toEqual(["EveNot called yet", "FayNot called yet", "Ann🎁 Socks"]);
+    expect(screen.getByText("5 still to pick · 1 with a gift")).toBeInTheDocument();
+
+    await user.click(screen.getByRole("button", { name: "A–Z" }));
+    expect(rows().map((r) => r!.slice(0, 3))).toEqual(["Ann", "Bob", "Cat", "Dot", "Eve", "Fay"]);
   });
 });

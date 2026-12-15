@@ -7,7 +7,6 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { Command } from "@elephant/rules";
 import type { CommandResult, GameView, LeftPlayer, SharedGame, Viewer } from "./api.js";
 import { useApi } from "./ApiContext.js";
-import { playersAtoZ } from "./PlayerNames.js";
 
 const people = (n: number) => (n === 1 ? "1 person" : `${n} people`);
 
@@ -186,7 +185,7 @@ export function CheckInAsk({ game, accept }: { game: GameView; accept: (game: Sh
 }
 
 /**
- * A Player's way off the Players, on their You tab: they clicked through, or find they've no gift after all. They
+ * A Player's way off the Players, on their Players tab: they clicked through, or find they've no gift after all. They
  * follow along as a Guest by the same name. Not once they've played or hold a Gift (the rules refuse), nor while
  * it's their Turn (the Host sorts that out). Rejoining puts them back in the random Draw, not at the end of a line.
  */
@@ -285,29 +284,6 @@ export const canCallNext = (game: GameView, playerId: string) =>
   !game.onDeck.includes(playerId) &&
   !game.checkIn.waiting.includes(playerId) &&
   !game.gifts.some((g) => g.holderId === playerId);
-
-/**
- * For guests during play, on the 👤 You tab: everyone not called yet, A to Z, so "have I been called?" has an answer
- * on their own phone (asked at the first live game). Players still to check in aren't listed: they won't be called.
- */
-export function NotCalledYet({ game }: { game: GameView }) {
-  if (game.phase !== "playing") return null;
-  const waiting = playersAtoZ(game.players).filter((p) => canCallNext(game, p.id));
-  return (
-    <section aria-label="Not called yet">
-      <h3>Not called yet ({waiting.length})</h3>
-      {waiting.length === 0 ? (
-        <p className="muted">Everyone has been called.</p>
-      ) : (
-        <ul className="not-called">
-          {waiting.map((p) => (
-            <li key={p.id}>{p.name}</li>
-          ))}
-        </ul>
-      )}
-    </section>
-  );
-}
 
 /** Under the Players for the Host and Co-hosts during play: how the next Player is chosen, and Call next. */
 export function CallNextHint() {

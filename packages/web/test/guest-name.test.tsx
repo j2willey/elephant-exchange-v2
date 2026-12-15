@@ -54,7 +54,7 @@ describe("A Guest's name", () => {
     first.unmount();
 
     openApp(phone, `/games/${id}`);
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
     const join = await screen.findByRole("region", { name: /play in this game/i });
     expect(await within(join).findByLabelText(/your name/i)).toHaveValue("Gus");
   });
@@ -72,7 +72,7 @@ describe("A Guest's name", () => {
   it("is remembered once they join as a Player", async () => {
     const { id, newGame, phone, user } = await underway();
     const first = openApp(phone, `/games/${id}`);
-    await onTab(/^you$/i);
+    await onTab(/^players$/i);
     const join = await screen.findByRole("form", { name: /playing or watching/i });
     await user.type(await within(join).findByLabelText(/your name/i), "Gus");
     await user.click(within(join).getByRole("radio", { name: /playing/i }));
