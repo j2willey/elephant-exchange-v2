@@ -616,9 +616,9 @@ function EndOfGame({ game, posts }: { game: GameView; posts: Post[] }) {
 
   if (vote.status === "none") {
     return (
-      <section className="card now">
+      // One slim line, so the board of who went home with what starts right under the banner.
+      <section className="card now game-over-line">
         <h2 className="big">Game over</h2>
-        <p className="muted">Here's who went home with what.</p>
         <p className="thanks">{THANKS}</p>
       </section>
     );

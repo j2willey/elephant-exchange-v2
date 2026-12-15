@@ -15,6 +15,7 @@ import { Countdown, TimerNote } from "./Countdown.js";
 import { Feed } from "./Feed.js";
 import { EndGame } from "./GameSettings.js";
 import { ThemeLogo } from "./theme.js";
+import mark from "./assets/brand-mark.webp";
 import { VotePanel } from "./Vote.js";
 import { HighlightsLink } from "./HighlightsPage.js";
 import { FeedbackCard } from "./Feedback.js";
@@ -232,36 +233,44 @@ export function LaptopConsole({
 
   return (
     <div className="laptop">
-      <header role="banner" className="lc-banner">
-        <ThemeLogo theme={game.theme} />
-        <div>
+      {/* One compact block: the Game's name and rules on a single strip, the menu right under it, so the lists start high. */}
+      <header role="banner" className="lc-header">
+        <div className="lc-banner">
+          <Link to="/" className="lc-home" aria-label="Elephant Exchange home" title="Elephant Exchange">
+            <img src={mark} width={128} height={128} alt="" />
+          </Link>
+          <ThemeLogo theme={game.theme} />
           <h2>{game.name}</h2>
           {game.tagline && <p className="game-tagline">{game.tagline}</p>}
-          <p>
-            {game.settings.activeSlots === 1 ? "1 player takes a turn at once" : `${game.settings.activeSlots} players take a turn at once`} ·{" "}
-            {game.settings.maxSteals === 0 ? "no steals" : `Gifts are frozen after ${game.settings.maxSteals} steals`}
-          </p>
+          {game.phase === "ended" ? (
+            <h3 className="lc-over">Game over</h3>
+          ) : (
+            <p className="lc-rules">
+              {game.settings.activeSlots === 1 ? "1 player takes a turn at once" : `${game.settings.activeSlots} players take a turn at once`} ·{" "}
+              {game.settings.maxSteals === 0 ? "no steals" : `Gifts are frozen after ${game.settings.maxSteals} steals`}
+            </p>
+          )}
         </div>
-      </header>
 
-      <nav className="lc-menu" aria-label="Console">
-        <a href={`/games/${game.id}/screen`} target="_blank" rel="noopener">
-          📺 Scoreboard
-        </a>
-        <ScreenSwitch game={game} />
-        <button className="secondary" onClick={() => setInviting(true)}>
-          🔗 Invite
-        </button>
-        {nearTheEnd && <EndGame game={game} onEnded={accept} label="🛑 End Game" />}
-        <span className="lc-menu-right">
-          {game.demo && window.self === window.top && <Link to={`/games/${game.id}/demo`}>🖥 Demo view</Link>}
-          <button className="link" onClick={onGuestView}>
-            📱 Guest view
+        <nav className="lc-menu" aria-label="Console">
+          <a href={`/games/${game.id}/screen`} target="_blank" rel="noopener">
+            📺 Scoreboard
+          </a>
+          <ScreenSwitch game={game} />
+          <button className="secondary" onClick={() => setInviting(true)}>
+            🔗 Invite
           </button>
-          {game.role === "host" && <Link to={`/games/${game.id}/cohosts`}>🛡 Co-hosts</Link>}
-          <Link to={`/games/${game.id}/settings`}>⚙ Settings</Link>
-        </span>
-      </nav>
+          {nearTheEnd && <EndGame game={game} onEnded={accept} label="🛑 End Game" />}
+          <span className="lc-menu-right">
+            {game.demo && window.self === window.top && <Link to={`/games/${game.id}/demo`}>🖥 Demo view</Link>}
+            <button className="link" onClick={onGuestView}>
+              📱 Guest view
+            </button>
+            {game.role === "host" && <Link to={`/games/${game.id}/cohosts`}>🛡 Co-hosts</Link>}
+            <Link to={`/games/${game.id}/settings`}>⚙ Settings</Link>
+          </span>
+        </nav>
+      </header>
 
       {error && (
         <p className="error" role="alert">
@@ -328,10 +337,6 @@ export function LaptopConsole({
           {finalRoundPanel}
           {game.phase === "ended" && (
             <>
-              <section className="card">
-                <h2>Game over</h2>
-                <p className="muted">Here's who went home with what.</p>
-              </section>
               <HighlightsLink game={game} />
               <VotePanel game={game} accept={accept} />
               <FeedbackCard game={game} />
