@@ -5,6 +5,7 @@ import { BUSY_MESSAGE, ServerBusy, type MyOrg, type NewGameRequest, type Session
 import { OverflowLink } from "./OverflowLink.js";
 import { BigPartyNote } from "./HostTips.js";
 import { useApi } from "./ApiContext.js";
+import { useOffSeason } from "./OffSeason.js";
 import { fromDraft, GameOptionFields, optionsInWords, toDraft, type OptionDraft } from "./GameOptionFields.js";
 
 const same = (a: GameOptions, b: GameOptions) => (Object.keys(a) as (keyof GameOptions)[]).every((k) => a[k] === b[k]);
@@ -29,6 +30,8 @@ export function NewGame({
 }) {
   const api = useApi();
   const navigate = useNavigate();
+  // Off-season nobody signs in from a phone, so the Host adds every Player (the server makes it so too).
+  const offSeason = useOffSeason();
   const [open, setOpen] = useState(smallGroup);
   // A small group in one room: right now, the Host types in the names, no turn timer (SMALL_GROUP_OPTIONS).
   const [small, setSmall] = useState(smallGroup);
@@ -174,7 +177,7 @@ export function NewGame({
         </>
       )}
 
-      {!customizing && !small && (
+      {!customizing && !small && !offSeason && (
         <div className="sign-up-choice">
           <label className="check">
             <input type="checkbox" checked={selfSignUp} onChange={(e) => setSelfSignUp(e.target.checked)} /> Let people sign themselves up

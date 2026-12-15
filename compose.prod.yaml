@@ -16,6 +16,8 @@ services:
       BASE_URL: https://${DOMAIN:?set DOMAIN in .env}
       # ww-edge's Caddy sets X-Forwarded-For to the address it saw.
       TRUST_PROXY: "1"
+      # 1 in the off-season: nothing is emailed, and Hosts run lite parties (docs/off-season.md).
+      OFF_SEASON: ${OFF_SEASON:-}
       RESEND_API_KEY: ${RESEND_API_KEY:-}
       MAIL_FROM: ${MAIL_FROM:-}
       SIGNIN_LINKS_PER_DAY: ${SIGNIN_LINKS_PER_DAY:-100}

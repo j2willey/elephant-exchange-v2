@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import type { GameView, Moderation, RosterMode, SharedGame } from "./api.js";
 import { useApi } from "./ApiContext.js";
+import { useOffSeason } from "./OffSeason.js";
 import { GameLook } from "./GameLook.js";
 import { useTheme } from "./theme.js";
 import { useLiveGame } from "./useLiveGame.js";
@@ -117,6 +118,8 @@ function PartyKeyword({ game, onSaved }: { game: GameView; onSaved: (game: Share
  * can go to 2 at a time). Only what changed is sent.
  */
 function GameOptions({ game, onSaved }: { game: GameView; onSaved: (game: SharedGame) => void }) {
+  // Off-season nobody signs in from a phone, so the Host adds every Player (the server keeps it so).
+  const offSeason = useOffSeason();
   const api = useApi();
   const [name, setName] = useState(game.name);
   const [tagline, setTagline] = useState(game.tagline);
@@ -229,17 +232,19 @@ function GameOptions({ game, onSaved }: { game: GameView; onSaved: (game: Shared
         <p id="opt-seconds-hint" className="muted hint">
           A countdown to keep things moving. Nobody is skipped when it runs out. 0 for none.
         </p>
-        <fieldset className="choices">
-          <legend>Who adds the Players?</legend>
-          <label>
-            <input type="radio" name="opt-roster" checked={rosterMode === "host"} onChange={() => setRosterMode("host")} />
-            I'll enter them, or let them in from a waiting room
-          </label>
-          <label>
-            <input type="radio" name="opt-roster" checked={rosterMode === "self"} onChange={() => setRosterMode("self")} />
-            Players sign up on their phones and go straight in
-          </label>
-        </fieldset>
+        {!offSeason && (
+          <fieldset className="choices">
+            <legend>Who adds the Players?</legend>
+            <label>
+              <input type="radio" name="opt-roster" checked={rosterMode === "host"} onChange={() => setRosterMode("host")} />
+              I'll enter them, or let them in from a waiting room
+            </label>
+            <label>
+              <input type="radio" name="opt-roster" checked={rosterMode === "self"} onChange={() => setRosterMode("self")} />
+              Players sign up on their phones and go straight in
+            </label>
+          </fieldset>
+        )}
         <label className="check">
           <input type="checkbox" aria-describedby="opt-approve-hint" checked={approveNames} onChange={(e) => setApproveNames(e.target.checked)} /> Approve
           names before everyone sees them

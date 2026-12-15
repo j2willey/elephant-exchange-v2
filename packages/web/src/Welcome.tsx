@@ -13,6 +13,7 @@ import type { AskingToPlay, GameView, SharedGame, Viewer } from "./api.js";
 import { useApi } from "./ApiContext.js";
 import { RenameButton } from "./Rename.js";
 import { ThemeLogo } from "./theme.js";
+import { useOffSeason, WatchOnlyNote } from "./OffSeason.js";
 
 type Accept = (game: SharedGame | null, viewer?: Partial<Viewer>) => void;
 
@@ -90,7 +91,10 @@ export function Welcome({ game, signedIn, accept, onWatch }: { game: GameView; s
  * link, or already): their Name, and playing or watching (PlayOrWatch).
  */
 export function WelcomeForm({ game, signedIn, accept, onWatch }: { game: GameView; signedIn: boolean; accept: Accept; onWatch?: () => void }) {
+  const offSeason = useOffSeason();
   if (signedIn) return <PlayOrWatch game={game} accept={accept} />;
+  // Off-season nothing is emailed, so a guest can only watch (OffSeason.tsx).
+  if (offSeason) return <WatchOnlyNote onWatch={onWatch} />;
   return <SignInToJoin game={game} onWatch={onWatch} />;
 }
 

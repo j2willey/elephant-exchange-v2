@@ -45,7 +45,7 @@ import { parseBody, photoSizeLimit } from "./http.js";
 import { isServerTag, peerOf, webAddress } from "./overflow.js";
 import { createGameStore, type LoadedGame, type OrgTheme } from "./game-store.js";
 import { KEYWORD_MISSES_PER_HOUR, keywordProblem } from "./keywords.js";
-import { createAuth, DEFAULT_LIMITS, logMailer, SESSION_LIFETIME_MS, type LinkLimits, type Mailer } from "./auth.js";
+import { createAuth, DEFAULT_LIMITS, isOffSeasonHost, logMailer, offSeasonMailer, SESSION_LIFETIME_MS, type LinkLimits, type Mailer } from "./auth.js";
 import { cleanRef, createStats, isVisitor, VISITOR_DAYS, VISITOR_DOMAIN } from "./stats.js";
 import { createFeedback } from "./feedback.js";
 import { createFrontPage } from "./front-page.js";
@@ -78,6 +78,7 @@ import {
   voteDisplayBody,
   screenModeBody,
   voteStatusBody,
+  hostKeyBody,
 } from "./schemas.js";
 
 export type { Mailer } from "./auth.js";
@@ -159,6 +160,11 @@ export interface ServerOptions {
    * made and kept in the database; the admin page shows it either way.
    */
   oursKey?: string;
+  /**
+   * The off-season (docs/off-season.md): nothing is emailed, whatever `mailer` says; signing in by email is for the
+   * admins only; and a Host starts a lite party with no email (a Host key instead), whose guests can only watch.
+   */
+  offSeason?: boolean;
 }
 
 /** The header every API answer carries naming the web app's current build. */
@@ -312,6 +318,7 @@ export function createServer({
   overload = {},
   emailMonthlyLimit = DEFAULT_MONTHLY_LIMIT,
   oursKey,
+  offSeason = false,
 }: ServerOptions) {
   if (!isServerTag(serverTag)) throw new Error(`serverTag must be 1–8 lowercase letters or digits, not "${serverTag}"`);
   if (overflowUrl !== undefined && webAddress(overflowUrl) !== overflowUrl) throw new Error(`overflowUrl must be an http(s) address with no trailing slash, not "${overflowUrl}"`);
@@ -325,7 +332,7 @@ export function createServer({
   const linkLimits = { ...DEFAULT_LIMITS, ...limits };
   const auth = createAuth(db, now, linkLimits);
   /** Every email goes through this, so it's counted and Jim hears when the plan's limit comes near. */
-  const quota = watchQuota(plainMailer, {
+  const quota = watchQuota(offSeason ? offSeasonMailer : plainMailer, {
     db,
     now,
     monthlyLimit: emailMonthlyLimit,
@@ -476,8 +483,41 @@ export function createServer({
     }
   });
 
+  /** What every page needs to know about the site before anyone signs in. */
+  app.get("/api/site", (c) => c.json({ offSeason } satisfies Wire.Site));
+
   // Signing in and out, the session, and the signed-in person's own settings (auth-routes.ts).
-  app.route("/", authRoutes({ auth, db, mailer, quota, stats, baseUrl, linkLimits, signedInAs, isAdmin, startSession, clientIp }));
+  app.route("/", authRoutes({ auth, db, mailer, quota, stats, baseUrl, linkLimits, signedInAs, isAdmin, startSession, clientIp, offSeason }));
+
+  /**
+   * The off-season's lite Host (docs/off-season.md): signed in at once with no email, plus a Host key to keep, which
+   * signs in another browser as the same Host. Someone already signed in keeps their own session. At most
+   * DEMO_VISITORS_PER_HOUR from one address, like the demo's stand-in sessions.
+   */
+  const hostsFrom = new Map<string, number[]>();
+  app.post("/api/off-season/host", (c) => {
+    if (!offSeason) return c.json({ error: "notOffSeason" }, 404);
+    const email = signedInAs(c);
+    if (email && !isVisitor(email)) return c.json({ email, hostKey: null } satisfies Wire.OffSeasonHost);
+    const ip = clientIp(c);
+    const hourAgo = now().getTime() - 60 * 60_000;
+    const recent = (hostsFrom.get(ip) ?? []).filter((t) => t > hourAgo);
+    if (recent.length >= DEMO_VISITORS_PER_HOUR) return c.json({ error: "tooMany" }, 429);
+    hostsFrom.set(ip, [...recent, now().getTime()]);
+    const host = auth.startOffSeasonHost();
+    startSession(c, host.sessionToken, host.email);
+    return c.json({ email: host.email, hostKey: host.hostKey } satisfies Wire.OffSeasonHost);
+  });
+
+  /** Opens a Host key (the link an off-season Host kept) on this browser. */
+  app.post("/api/off-season/host-key", async (c) => {
+    const body = await parseBody(c, hostKeyBody);
+    if (!body.ok) return body.res;
+    const session = auth.openHostKey(body.data.key);
+    if (!session) return c.json({ error: "This Host link doesn't work any more" }, 401);
+    startSession(c, session.sessionToken, session.email);
+    return c.json({ email: session.email });
+  });
 
   /**
    * A feature only the browser sees, used in a Game: pasting the roster (by its Host or a Co-host), or sharing a Post
@@ -668,10 +708,14 @@ export function createServer({
     if (!body.ok) return body.res;
     const { orgId } = body.data;
     if (isVisitor(email) && !body.data.demo) return c.json({ error: "signInToHost" }, 403);
+    // A lite Host's stand-in address is only for the off-season; in season, Hosts sign in with their email.
+    if (isOffSeasonHost(email) && !offSeason && !body.data.demo) return c.json({ error: "signInToHost" }, 403);
     if (orgId !== undefined && !organizes(orgId, email)) return c.json({ error: "Only an Organization's Organizer can use its Theme" }, 403);
     // 16 random bytes: unguessable, so a Game can't be found without its link or QR code. The tag names its server.
     const id = `${serverTag}.${randomBytes(16).toString("base64url")}`;
-    const { rosterMode, turnSeconds, approveNames, moderation, settings, start, looked, remember } = body.data;
+    const { turnSeconds, approveNames, moderation, settings, start, looked, remember } = body.data;
+    // Off-season, nobody can sign in from a phone (nothing is emailed), so the Host enters every Player.
+    const rosterMode = offSeason && !body.data.demo ? "host" : body.data.rosterMode;
     const options = { ...settings, turnSeconds, rosterMode, approveNames, moderation };
     const row = {
       id,
@@ -911,9 +955,12 @@ export function createServer({
     const { id } = c.var.access;
     const body = await parseBody(c, gameOptionsEdit);
     if (!body.ok) return body.res;
-    const { name, tagline, whenWhere, later, turnSeconds, rosterMode, approveNames, postsPerMinute, repitchMinutes } = body.data;
+    const { name, tagline, whenWhere, later, turnSeconds, approveNames, postsPerMinute, repitchMinutes } = body.data;
+    // Off-season, a real Game stays host-entered: nobody can sign in from a phone (see POST /api/games).
+    const before0 = load(id)!;
+    const rosterMode = offSeason && !before0.demo && body.data.rosterMode !== undefined ? "host" : body.data.rosterMode;
     // Right now or later is settled once check-in opens (who must check in is fixed then) or the Game starts.
-    const before = load(id)!;
+    const before = before0;
     if (later !== undefined && later !== before.later && (phase(before.state) !== "setup" || checkIn(before.state).open))
       return c.json({ code: "WrongPhase", message: "Check-in has opened, so this Game stays as it is" }, 409);
     const counted = { turnSeconds, rosterMode, approveNames, postsPerMinute, repitchMinutes };

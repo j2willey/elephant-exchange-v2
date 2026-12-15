@@ -2,7 +2,7 @@ import { eq } from "drizzle-orm";
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie } from "hono/cookie";
 import { SESSION_COOKIE } from "./access.js";
-import type { createAuth, LinkLimits, Mailer } from "./auth.js";
+import { isOffSeasonHost, type createAuth, type LinkLimits, type Mailer } from "./auth.js";
 import { users, type Db } from "./db.js";
 import type { watchQuota } from "./email-quota.js";
 import { parseBody } from "./http.js";
@@ -30,14 +30,18 @@ export function authRoutes(deps: {
   /** Signs someone in on this browser: the session cookie, and the statistics' count of people. */
   startSession: (c: Context, sessionToken: string, email: string, ref?: string | null) => void;
   clientIp: (c: Context) => string;
+  /** Off-season, sign-in links are for the admins alone (docs/off-season.md). */
+  offSeason?: boolean;
 }) {
-  const { auth, db, mailer, quota, stats, baseUrl, linkLimits, signedInAs, isAdmin, startSession, clientIp } = deps;
+  const { auth, db, mailer, quota, stats, baseUrl, linkLimits, signedInAs, isAdmin, startSession, clientIp, offSeason = false } = deps;
   const routes = new Hono();
 
   // Always 202, whether or not the address has been seen before, so this can't be used to find out who has an account.
   routes.post("/api/auth/link", async (c) => {
     const body = await parseBody(c, linkRequest);
     if (!body.ok) return body.res;
+    // Off-season nothing is emailed: a link would never arrive, so say so (only an admin's goes to the log).
+    if (offSeason && !isAdmin(body.data.email)) return c.json({ error: "offSeason" }, 403);
     const token = auth.issueLink(body.data.email, clientIp(c), body.data.feedbackOk, cleanRef(body.data.ref));
     if (!token) {
       if (auth.linksToday() >= linkLimits.perDay) {
@@ -89,6 +93,7 @@ export function authRoutes(deps: {
       visitor: isVisitor(email),
       myOptions: mine?.success ? mine.data : null,
       alwaysMyOptions: Boolean(mine?.success && me?.alwaysMyOptions),
+      liteHost: isOffSeasonHost(email),
     } satisfies Wire.Session);
   });
 

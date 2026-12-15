@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useApi } from "./ApiContext.js";
+import { LiteHostStart, useOffSeason, WatchOnlyNote } from "./OffSeason.js";
 
 /** Whether someone is signed in on this browser; "loading" until the server has said. */
 export function useSignedIn(): boolean | "loading" {
@@ -21,11 +22,24 @@ export function useSignedIn(): boolean | "loading" {
 const linkMessages = {
   tooMany: "Too many sign-in links have been asked for. Please wait a few minutes and try again.",
   invalidEmail: "That doesn't look like an email address.",
+  offSeason: "Signing in by email is resting until next December.",
   failed: "Something went wrong sending the link. Please try again.",
 };
 
-/** Asks for an email address and sends a sign-in link; `next` is the page the link brings them back to. */
-export function SignInForm({ next, heading = "Sign in", step }: { next?: string; heading?: string; /** Where this is in a longer flow, above the heading. */ step?: string }) {
+type SignInProps = { next?: string; heading?: string; /** Where this is in a longer flow, above the heading. */ step?: string };
+
+/**
+ * Asks for an email address and sends a sign-in link; `next` is the page the link brings them back to. Off-season
+ * (OffSeason.tsx) nothing is emailed: in a Game it says watching is all there is, and elsewhere it starts a lite party.
+ */
+export function SignInForm(props: SignInProps) {
+  const offSeason = useOffSeason();
+  if (!offSeason) return <EmailSignInForm {...props} />;
+  if (props.next?.startsWith("/games/")) return <WatchOnlyNote />;
+  return <LiteHostStart heading={props.heading ?? "Host a lite party"} adminForm={<EmailSignInForm {...props} heading="Sign in, Jim" />} />;
+}
+
+function EmailSignInForm({ next, heading = "Sign in", step }: SignInProps) {
   const api = useApi();
   const [email, setEmail] = useState("");
   const [feedbackOk, setFeedbackOk] = useState(false);

@@ -29,6 +29,8 @@ export type {
   ScreenMode,
   ServerHealth,
   Session,
+  Site,
+  OffSeasonHost,
   SharedGame,
   StaffMember,
   GuestListEntry,

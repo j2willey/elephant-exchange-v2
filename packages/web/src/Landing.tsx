@@ -10,6 +10,7 @@ import party from "./assets/landing-party.webp";
 import { HOST_SIGN_IN, TipList } from "./HostTips.js";
 import { RemindMe } from "./RemindMe.js";
 import { HowItWorksSketch } from "./HowItWorksSketch.js";
+import { OffSeasonNote, useOffSeason } from "./OffSeason.js";
 
 /** The guided tour, playing by itself: the quickest way to see a whole swap. */
 const TOUR = "/guided/happy-path?autoplay";
@@ -53,10 +54,12 @@ const PAIRS = [
  */
 export function Landing() {
   const shown = useFrontPage();
+  const offSeason = useOffSeason();
   return (
     <div className="stack landing">
       {/* The party itself, softened, behind the whole page: what the app is for, before a word is read. */}
       <div className="landing-backdrop" style={{ backgroundImage: `url(${party})` }} aria-hidden="true" />
+      {offSeason && <OffSeasonNote />}
       <section className="landing-hero" aria-label="What it is">
         <img
           className="landing-party"
@@ -75,7 +78,7 @@ export function Landing() {
         {/* Hosting is the main action, on a button; the demo beside it; watching a swap a link just under them. */}
         <div className="landing-ctas">
           <Link to={HOST_SIGN_IN} className="button">
-            Create a New Game
+            {offSeason ? "Host a lite party" : "Create a New Game"}
           </Link>
           <Link to="/try" className="button secondary-button">
             Try a Demo
@@ -87,7 +90,7 @@ export function Landing() {
           </Link>{" "}
           <span className="muted">(about five minutes, pause any time)</span>
         </p>
-        <p className="landing-ready muted">Best created a few days before the party, so guests can sign up ahead.</p>
+        {!offSeason && <p className="landing-ready muted">Best created a few days before the party, so guests can sign up ahead.</p>}
         <p className="landing-party-link">
           <strong>Invited to a swap?</strong> Bring one wrapped gift; there's nothing else to do.{" "}
           <a href="#invited">More for guests</a> · <Link to="/join">Have your game's link?</Link>
