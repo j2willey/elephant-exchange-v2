@@ -49,7 +49,7 @@ import { createAuth, DEFAULT_LIMITS, logMailer, SESSION_LIFETIME_MS, type LinkLi
 import { cleanRef, createStats, isVisitor, VISITOR_DAYS, VISITOR_DOMAIN } from "./stats.js";
 import { createFeedback } from "./feedback.js";
 import { createFrontPage } from "./front-page.js";
-import { DEFAULT_QUOTA, watchQuota, type EmailQuota, type PushAlert } from "./email-quota.js";
+import { DEFAULT_MONTHLY_LIMIT, watchQuota } from "./email-quota.js";
 import {
   isThemeImage,
   PHOTO_KEEP_DAYS,
@@ -152,13 +152,8 @@ export interface ServerOptions {
   peerUrls?: Readonly<Record<string, string>>;
   /** Where backup.ts writes the database's backups, so the System page can say when the last was taken. */
   backupsDir?: string;
-  /**
-   * The email plan's limits, and when to alert the admins about email volume (email-quota.ts); any left out take
-   * their defaults (Resend's free plan, an alert at 10 a day and at 80% of the month).
-   */
-  emailQuota?: Partial<EmailQuota>;
-  /** Also sends those alerts somewhere else, such as a phone (ntfyPush). */
-  alertPush?: PushAlert;
+  /** The email plan's monthly limit; the admins are emailed at 80% of it (email-quota.ts). Left out, Resend's free 3,000. */
+  emailMonthlyLimit?: number;
   /**
    * The marker our own tests and reviewers carry, so their visits are labelled Ours (signals.ts). Left out, one is
    * made and kept in the database; the admin page shows it either way.
@@ -315,8 +310,7 @@ export function createServer({
   peerUrls = {},
   backupsDir,
   overload = {},
-  emailQuota = {},
-  alertPush,
+  emailMonthlyLimit = DEFAULT_MONTHLY_LIMIT,
   oursKey,
 }: ServerOptions) {
   if (!isServerTag(serverTag)) throw new Error(`serverTag must be 1–8 lowercase letters or digits, not "${serverTag}"`);
@@ -334,9 +328,8 @@ export function createServer({
   const quota = watchQuota(plainMailer, {
     db,
     now,
-    quota: { ...DEFAULT_QUOTA, ...emailQuota },
+    monthlyLimit: emailMonthlyLimit,
     admins: adminEmails.map((e) => e.trim().toLowerCase()).filter(Boolean),
-    push: alertPush,
   });
   const mailer = quota.mailer;
   const stats = createStats(db, now);
