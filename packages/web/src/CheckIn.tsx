@@ -77,6 +77,12 @@ export function StartControls({
           {notes.map((n) => (
             <p key={n}>{n}</p>
           ))}
+          {waiting.length > 0 && (
+            <>
+              <p className="muted hint">Call out their names: check in anyone who's here with their gift, or say they're not playing.</p>
+              <WaitingNames game={game} send={send} label="Not checked in yet, before the start" />
+            </>
+          )}
           <p>Start anyway?</p>
           <div className="inline">
             <button onClick={start}>Start anyway</button>
@@ -96,15 +102,14 @@ export function StartControls({
 }
 
 /**
- * For the Host and Co-hosts once check-in is open: how many have checked in, and who hasn't, each to check in by
- * hand (here with their gift, or no phone) or mark as not playing. Before the start it always shows the count;
- * after, only while someone still hasn't checked in. In a Game made for right now, it shows while a Player from the
- * guest list hasn't yet confirmed their gift.
+ * For the Host and Co-hosts before the start: how many have checked in, and who hasn't, each to check in by hand
+ * (here with their gift, or no phone) or mark as not playing. Shown once check-in is open, and in a Game made for
+ * right now while a Player from the guest list hasn't yet confirmed their gift. After the start, NotCheckedInNote.
  */
 export function CheckInList({ game, send }: { game: GameView; send: (c: Command) => Promise<unknown> }) {
   const { open, waiting } = game.checkIn;
-  if (game.phase === "ended" || (!open && waiting.length === 0) || (game.phase !== "setup" && waiting.length === 0)) return null;
-  const out = notCheckedIn(game);
+  // Once the Game is under way, NotCheckedInNote takes over, at the top of the console.
+  if (game.phase !== "setup" || (!open && waiting.length === 0)) return null;
   return (
     <section className="check-in-list stack" aria-label="Check-in">
       <p>
@@ -112,22 +117,10 @@ export function CheckInList({ game, send }: { game: GameView; send: (c: Command)
           Checked in: {game.players.length - waiting.length} of {game.players.length}
         </strong>
       </p>
-      {out.length > 0 && (
+      {waiting.length > 0 && (
         <>
           <p className="muted hint">Not checked in yet. Nobody is called until they check in, on their phone or here.</p>
-          <ul className="check-in-waiting" aria-label="Not checked in yet">
-            {out.map((p) => (
-              <li key={p.id}>
-                <span>{p.name}</span>
-                <button className="link" aria-label={`Check in ${p.name}`} onClick={() => void send({ type: "ConfirmPlayer", playerId: p.id })}>
-                  Check in
-                </button>
-                <button className="link danger" aria-label={`${p.name} isn't playing`} onClick={() => void send({ type: "RemovePlayer", playerId: p.id })}>
-                  Not playing
-                </button>
-              </li>
-            ))}
-          </ul>
+          <WaitingNames game={game} send={send} label="Not checked in yet" />
         </>
       )}
     </section>
@@ -387,5 +380,63 @@ export function SkipButton({
         Cancel
       </button>
     </span>
+  );
+}
+
+/**
+ * Who hasn't checked in, by name, each with Check in (they're here with their gift, or won't use their phone) and
+ * Not playing: for the Host to call out the names and settle each one.
+ */
+function WaitingNames({ game, send, label }: { game: GameView; send: (c: Command) => Promise<unknown>; label: string }) {
+  return (
+    <ul className="check-in-waiting" aria-label={label}>
+      {notCheckedIn(game).map((p) => (
+        <li key={p.id}>
+          <span>{p.name}</span>
+          <button className="link" aria-label={`Check in ${p.name}`} onClick={() => void send({ type: "ConfirmPlayer", playerId: p.id })}>
+            Check in
+          </button>
+          <button className="link danger" aria-label={`${p.name} isn't playing`} onClick={() => void send({ type: "RemovePlayer", playerId: p.id })}>
+            Not playing
+          </button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+/**
+ * At the top of the Host's console for as long as the Game is under way and someone on the Roster hasn't checked in:
+ * they're never drawn until they do, so the Host can ask partway through ("Sally, are you here?"), not only at the
+ * start (Jim, 2026-12-15). Once the line has run out it's an alert: nobody is up, and without it the only thing left
+ * to press is End Game, leaving them without a Gift (the last Player at a 51-Player party, 2026-12-13).
+ */
+export function NotCheckedInNote({ game, send }: { game: GameView; send: (c: Command) => Promise<unknown> }) {
+  const out = notCheckedIn(game);
+  if (game.phase !== "playing" || out.length === 0) return null;
+  const stuck = game.active.length === 0 && game.onDeck.length === 0;
+  const who = out.length === 1 ? `${out[0]!.name} hasn't` : `${people(out.length)} haven't`;
+  return (
+    <section className={`not-checked-in card stack${stuck ? " stuck" : ""}`} role={stuck ? "alert" : "region"} aria-label={stuck ? "Nobody is up" : "Not checked in"}>
+      <p>
+        <strong>{stuck ? `Nobody is up, but ${who} checked in yet.` : `${who} checked in yet, so won't be called.`}</strong>{" "}
+        {stuck ? "Only Players who've checked in are drawn: check them in to call them up, or say they're not playing." : "Are they here? Check them in, or say they're not playing."}
+      </p>
+      <WaitingNames game={game} send={send} label="Not checked in yet" />
+    </section>
+  );
+}
+/** In a Player's row on the Host's console, once the Game is under way: they won't be drawn until they check in. */
+export function NotCheckedInMark({ game, playerId, name, send }: { game: GameView; playerId: string; name: string; send: (c: Command) => Promise<unknown> }) {
+  if (game.phase !== "playing" || !game.checkIn.waiting.includes(playerId)) return null;
+  return (
+    <>
+      <span className="badge" title="Not drawn until they check in, on their phone or here">
+        Not checked in
+      </span>{" "}
+      <button className="link" aria-label={`Check in ${name}`} onClick={() => void send({ type: "ConfirmPlayer", playerId })}>
+        Check in
+      </button>
+    </>
   );
 }

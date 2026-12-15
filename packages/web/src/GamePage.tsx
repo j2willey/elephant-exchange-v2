@@ -2,7 +2,7 @@ import { Headcount, useWatchers, Watching } from "./Watching.js";
 import { Pacing } from "./Pacing.js";
 import { Reconnecting } from "./Reconnecting.js";
 import { StaffOffline } from "./Offline.js";
-import { CallNextButton, CallNextHint, canCallNext, CheckInList, LeftPanel, StartControls } from "./CheckIn.js";
+import { CallNextButton, CallNextHint, canCallNext, CheckInList, LeftPanel, NotCheckedInNote, NotCheckedInMark, StartControls } from "./CheckIn.js";
 import { LAPTOP_WIDE } from "./screen-size.js";
 import { NamesToApprove, RenameButton } from "./Rename.js";
 import { StaffMark, useStaff } from "./Cohosts.js";
@@ -92,6 +92,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
   const players = (
     <section className="card">
       <h2>Players ({game.players.length})</h2>
+      {runs && <NotCheckedInNote game={game} send={send} />}
       {runs && <Headcount game={game} waiting={waitingRoom.asking.length} watchers={watchers.length} />}
       {game.players.length === 0 ? (
         <p className="muted">No players yet.</p>
@@ -112,6 +113,7 @@ export function GamePage({ gameId }: { gameId?: string } = {}) {
                   </button>
                 )}
                 {runs && canCallNext(game, p.id) && <CallNextButton game={game} playerId={p.id} name={p.name} send={send} />}
+                {runs && <NotCheckedInMark game={game} playerId={p.id} name={p.name} send={send} />}
               </li>
             ))}
           </ol>

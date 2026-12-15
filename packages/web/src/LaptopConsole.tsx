@@ -1,5 +1,5 @@
 import { Headcount, Watching } from "./Watching.js";
-import { CallNextButton, CallNextHint, canCallNext, CheckInList, SkipButton, StartControls } from "./CheckIn.js";
+import { CallNextButton, CallNextHint, canCallNext, CheckInList, NotCheckedInNote, NotCheckedInMark, SkipButton, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { RenameButton } from "./Rename.js";
 import { GiftMedia } from "./GiftPosts.js";
@@ -270,6 +270,7 @@ export function LaptopConsole({
       )}
 
       <BeforeTheParty game={game} onInvite={() => setInviting(true)} />
+      <NotCheckedInNote game={game} send={send} />
 
       <div className="lc-columns">
         {game.phase === "ended" ? (
@@ -432,7 +433,8 @@ function ParticipantRow({
   const onDeck = game.onDeck.includes(player.id);
   const held = game.gifts.find((g) => g.holderId === player.id);
   const final = game.phase === "finalRound";
-  const status = up ? "up now" : onDeck ? "on deck" : held ? `holding ${held.name}` : game.phase === "setup" ? "added" : "waiting";
+  const waitingCheckIn = game.phase === "playing" && game.checkIn.waiting.includes(player.id);
+  const status = up ? "up now" : onDeck ? "on deck" : held ? `holding ${held.name}` : game.phase === "setup" ? "added" : waitingCheckIn ? "not checked in" : "waiting";
 
   return (
     <li aria-label={`${player.name} — ${status}`} className={up ? "lc-up" : undefined}>
@@ -484,7 +486,17 @@ function ParticipantRow({
         </span>
       ) : (
         <span className="lc-state muted">
-          {onDeck ? <span className="badge">On deck</span> : held ? `🎁 ${held.name}` : game.phase === "setup" ? "" : "⏳"}
+          {onDeck ? (
+            <span className="badge">On deck</span>
+          ) : held ? (
+            `🎁 ${held.name}`
+          ) : game.phase === "setup" ? (
+            ""
+          ) : waitingCheckIn ? (
+            <NotCheckedInMark game={game} playerId={player.id} name={player.name} send={send} />
+          ) : (
+            "⏳"
+          )}
           {game.phase === "setup" && (
             <button className="link" aria-label={`Remove ${player.name}`} onClick={() => void send({ type: "RemovePlayer", playerId: player.id })}>
               Remove

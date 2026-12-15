@@ -58,6 +58,16 @@
 .check-in-waiting li span {
   flex: 1;
 }
+/* During play: who hasn't checked in, so won't be called; an alert once nobody is up. */
+.not-checked-in {
+  margin: 8px 0;
+  border-left: 4px solid var(--warning);
+}
+.not-checked-in.stuck {
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface));
+  border: 1px solid var(--warning);
+  border-left-width: 4px;
+}
 .check-in-ask {
   border-left: 4px solid var(--brand);
 }
