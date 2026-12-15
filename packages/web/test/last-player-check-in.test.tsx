@@ -31,6 +31,45 @@ async function lastOneNeverCheckedIn() {
   return { host, id, ned, user: userEvent.setup() };
 }
 
+describe("Someone hasn't checked in", () => {
+  it("names them when the Host presses Start game, to call out and check in there", async () => {
+    screenWidth(true);
+    const server = await startServer({ draw: drawInOrder });
+    const host = await server.signedIn("host@example.com");
+    const id = await host.createGame({ name: "Family swap", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3, rosterMode: "host" } });
+    await host.command(id, { type: "AddPlayer", playerId: "ann", name: "Ann" });
+    await host.command(id, { type: "AddPlayer", playerId: "bob", name: "Bob" });
+    await host.addGuest(id, "Sally", "sally@example.com");
+    const user = userEvent.setup();
+    openApp(host, `/games/${id}`);
+
+    await user.click(await screen.findByRole("button", { name: /^start game$/i }));
+    const asking = screen.getByRole("group", { name: /start anyway/i });
+    const names = within(asking).getByRole("list", { name: /not checked in yet, before the start/i });
+    expect(names).toHaveTextContent(/sally/i);
+    await user.click(within(names).getByRole("button", { name: /check in sally/i }));
+    await waitFor(async () => expect((await host.game(id))!.checkIn.waiting).toEqual([]));
+  });
+
+  it("stays at the top of the console during play, so the Host can ask again partway through", async () => {
+    screenWidth(true);
+    const server = await startServer({ draw: drawInOrder });
+    const host = await server.signedIn("host@example.com");
+    const id = await host.createGame({ name: "Family swap", options: { ...RECOMMENDED_OPTIONS, activeSlots: 1, maxSteals: 3, rosterMode: "host" } });
+    for (const n of ["Ann", "Bob", "Cat"]) await host.command(id, { type: "AddPlayer", playerId: n.toLowerCase(), name: n });
+    await host.addGuest(id, "Sally", "sally@example.com");
+    await host.command(id, { type: "StartGame" });
+    const user = userEvent.setup();
+    openApp(host, `/games/${id}`);
+
+    const note = await screen.findByRole("region", { name: /^not checked in$/i });
+    expect(note).toHaveTextContent(/sally hasn't checked in yet, so won't be called/i);
+    expect(screen.queryByRole("alert", { name: /nobody is up/i })).not.toBeInTheDocument();
+    await user.click(within(note).getByRole("button", { name: /sally isn't playing/i }));
+    await waitFor(() => expect(screen.queryByRole("region", { name: /^not checked in$/i })).not.toBeInTheDocument());
+  });
+});
+
 describe("The last Player hasn't checked in, and nobody is up", () => {
   for (const wide of [true, false]) {
     it(`says so on the Host's ${wide ? "laptop" : "phone"} console, and Check in calls them up`, async () => {

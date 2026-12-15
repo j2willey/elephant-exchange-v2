@@ -1,5 +1,5 @@
 import { Headcount, Watching } from "./Watching.js";
-import { CallNextButton, CallNextHint, canCallNext, CheckInList, NobodyUpNote, NotCheckedInMark, SkipButton, StartControls } from "./CheckIn.js";
+import { CallNextButton, CallNextHint, canCallNext, CheckInList, NotCheckedInNote, NotCheckedInMark, SkipButton, StartControls } from "./CheckIn.js";
 import { aboutGift, GiftPitch } from "./Pitch.js";
 import { RenameButton } from "./Rename.js";
 import { GiftMedia } from "./GiftPosts.js";
@@ -270,7 +270,7 @@ export function LaptopConsole({
       )}
 
       <BeforeTheParty game={game} onInvite={() => setInviting(true)} />
-      <NobodyUpNote game={game} send={send} />
+      <NotCheckedInNote game={game} send={send} />
 
       <div className="lc-columns">
         {game.phase === "ended" ? (
