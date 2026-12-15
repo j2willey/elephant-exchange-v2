@@ -11,47 +11,80 @@
   padding-bottom: 88px; /* room for the footer */
 }
 
+/* The console carries its own way home (the brand mark in the banner), so the site's top bar would only repeat it. */
+.page:has(.laptop) > .top-bar {
+  display: none;
+}
+
+/* The Game's name and rules on one strip, the menu under it, as one block. */
+.lc-header {
+  overflow: hidden;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+}
+
 .lc-banner {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  gap: 16px;
-  padding: 8px 24px;
-  text-align: center;
+  gap: 4px 14px;
+  padding: 6px 16px;
   color: var(--brand-ink);
   background: var(--brand);
-  border-radius: var(--radius);
 }
 
 .lc-banner h2 {
   margin: 0;
-  font-size: 1.5rem;
+  font-size: 1.35rem;
+  line-height: 1.2;
 }
 
-.lc-banner p {
-  margin: 4px 0 0;
+.lc-banner p,
+.lc-banner .lc-over {
+  margin: 0;
   opacity: 0.9;
 }
 
+.lc-banner .lc-rules {
+  font-size: 0.95rem;
+}
+
+.lc-banner .lc-over {
+  padding: 2px 12px;
+  font-size: 1rem;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+}
+
+.lc-home {
+  display: flex;
+  flex: none;
+}
+
+.lc-home img {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  background: var(--surface);
+}
+
 .lc-banner .theme-logo {
-  max-height: 56px;
+  max-height: 36px;
 }
 
 .lc-menu {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 20px;
-  padding: 10px 16px;
+  gap: 8px 20px;
+  padding: 6px 16px;
   font-weight: 600;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
 }
 
 .lc-menu button {
-  min-height: 40px;
-  padding: 6px 14px;
+  min-height: 36px;
+  padding: 4px 14px;
 }
 
 .lc-menu-right {

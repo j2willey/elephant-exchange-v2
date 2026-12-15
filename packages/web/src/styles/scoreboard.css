@@ -782,6 +782,28 @@ button.danger-solid {
   color: var(--brand-text);
 }
 
+/* After the last Pick, with no Vote: "Game over" and the thanks side by side on one slim line above the board. */
+.game-over-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 4px 24px;
+  padding-block: 10px;
+}
+
+.game-over-line > * {
+  margin: 0;
+}
+
+.screen .game-over-line .big {
+  font-size: 1.8em;
+}
+
+.game-over-line .thanks {
+  font-size: 1.2em;
+}
+
 /* A short window (a 720p projector): the results a size smaller, so the thanks still shows at the foot. */
 @media (min-width: 60rem) and (max-height: 820px) {
   .screen .reveal {
