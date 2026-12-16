@@ -19,6 +19,8 @@ function standing(game: GameView, playerId: string): Standing {
   if (game.active.includes(playerId)) return { rank: 0, label: "Up now", picked: false };
   if (game.onDeck.includes(playerId)) return { rank: 1, label: "On deck", picked: false };
   if (gift) return { rank: 4, label: `🎁 ${gift.name}`, picked: true };
+  // Gone home before their turn: not still to pick, but no gift either.
+  if (game.gone.includes(playerId)) return { rank: 5, label: "Gone home", picked: true };
   if (canCallNext(game, playerId)) return { rank: 2, label: "Not called yet", picked: false };
   if (game.phase === "playing" && game.checkIn.waiting.includes(playerId)) return { rank: 3, label: "Not checked in", picked: false };
   return { rank: 3, label: "", picked: false };
@@ -43,6 +45,7 @@ export function GuestPlayers({ game }: { game: GameView }) {
   const myId = game.me?.playerId;
   const rows = game.players.map((p) => ({ ...p, ...(started ? standing(game, p.id) : { rank: 0, label: "", picked: false }) }));
   const toPick = rows.filter((r) => !r.picked).length;
+  const withGift = rows.filter((r) => r.rank === 4).length;
   const sorted =
     started && order === "toPick" ? [...rows].sort((a, b) => a.rank - b.rank || byName(a.name, b.name)) : playersAtoZ(rows);
 
@@ -51,7 +54,7 @@ export function GuestPlayers({ game }: { game: GameView }) {
       {started && (
         <>
           <p className="muted guest-players-count" aria-live="polite">
-            {toPick === 0 ? "Everyone has a gift." : `${toPick} still to pick · ${rows.length - toPick} with a gift`}
+            {toPick === 0 ? "Everyone has a gift." : `${toPick} still to pick · ${withGift} with a gift`}
           </p>
           <div className="gift-order" role="group" aria-label="Sort the Players">
             <span className="muted">Sort:</span>

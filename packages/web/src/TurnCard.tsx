@@ -1,5 +1,5 @@
 import { GiftFilter, matchesFilter } from "./GiftFilter.js";
-import { SkipButton } from "./CheckIn.js";
+import { canMarkGone, GoneButton, SkipButton } from "./CheckIn.js";
 import { StaffMark } from "./Cohosts.js";
 import { useState, type FormEvent } from "react";
 import type { Command } from "@elephant/rules";
@@ -146,6 +146,11 @@ export function Turn({
           <SkipButton game={game} playerId={playerId} name={name} send={send} className="link">
             Skip {name}
           </SkipButton>
+        )}
+        {canMarkGone(game, playerId) && (
+          <GoneButton game={game} playerId={playerId} name={name} send={send}>
+            {name} has gone home
+          </GoneButton>
         )}
         {game.clock.turnSeconds > 0 && (
           <button className="link" aria-label={`Reset ${name}'s timer`} onClick={() => void resetTimer()}>

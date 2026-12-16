@@ -228,6 +228,8 @@ export function createStats(db: Db, now: () => Date) {
       if (type === "GiftStolen" && giftId) stealsOf.set(giftId, (stealsOf.get(giftId) ?? 0) + 1);
       if (type === "PlayerAdded") players++;
       if (type === "PlayerRemoved") players--;
+      if (type === "PlayerGone") players--;
+      if (type === "PlayerBack") players++;
       if (PICKS.has(type)) {
         picks++;
         firstPickAt ??= at;

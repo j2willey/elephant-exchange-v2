@@ -53,7 +53,7 @@ export function highlightsOf(game: GameView, posts: Post[]): Highlight[] {
   if (worst) facts.push({ kind: "fact", key: "worst-gift", title: worst, detail: "Voted the Worst Gift" });
   facts.push(...superlatives(game, shown));
   if (game.gifts.length > 0)
-    facts.push({ kind: "fact", key: "the-night", title: `${game.players.length} players · ${game.gifts.length} gifts`, detail: `${shown.length} posts and ${photos.length} photos` });
+    facts.push({ kind: "fact", key: "the-night", title: `${game.players.length - game.gone.length} players · ${game.gifts.length} gifts`, detail: `${shown.length} posts and ${photos.length} photos` });
 
   return [...photos, ...quotes, ...taglines, ...facts];
 }

@@ -142,6 +142,10 @@ After every Player holds a Gift, the first few Players called (how many is the H
 **Returned Gift**:
 The Gift a Final Round Player puts back on the table when they don't keep it; taking it is not a Steal.
 
+**Gone home**:
+A Player who left before their Turn, set aside by the Host or a Co-host: still on the Roster (marked Gone home), but never drawn while they're gone, wherever they were (waiting, On Deck or up). **Back** puts them back among the Players not yet called, in case it was a mistake or they return. Only before they've played: once they hold a Gift or are a Victim, they stay, and the Gift goes home with them (Jim, 2026-12-15). Not a Skip, which puts them straight back in the Draw, and not Call next, for someone who says they'll have to leave.
+_Avoid_: Removed, left, no-show
+
 **Skip**:
 Returning a called Player who isn't present to the pool of Players not yet called, and drawing another.
 
