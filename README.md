@@ -140,7 +140,7 @@ To restore one (the database, Photos and Theme images), on the droplet:
 ./scripts/restore.sh backups/elephant-2026-12-13T0315Z.db
 ```
 
-It backs up what's there first, stops the app, removes SQLite's `-wal` and `-shm` files (so the old database's last writes aren't replayed onto the restored one), copies the backup in and starts the app again. Moving to a new server is in `docs/scale-plan.md` ("Moving to a new server").
+It sets the backup aside, backs up what's there now, stops the app, removes SQLite's `-wal` and `-shm` files (so the old database's last writes aren't replayed onto the restored one), copies the backup in and starts the app again. Moving to a new server is in `docs/scale-plan.md` ("Moving to a new server").
 
 ### Deploying to the droplet
 
