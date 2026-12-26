@@ -7,8 +7,17 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 file=${1:?usage: scripts/restore.sh backups/elephant-<time>.db}
 [[ -f $file ]] || { echo "restore: no such file: $file" >&2; exit 1; }
-dir=$(cd "$(dirname "$file")" && pwd)
 name=$(basename "$file")
+
+# Set the backup aside first: the backup of what's there now (below) replaces ./backups/photos and ./backups/themes
+# with the running app's, which would otherwise be what gets restored when the backup came from ./backups.
+dir=$(mktemp -d "$PWD/.restore-XXXXXX")
+trap 'rm -rf "$dir"' EXIT
+cp "$file" "$dir/$name"
+for d in photos themes; do
+  if [[ -d "$(dirname "$file")/$d" ]]; then cp -R "$(dirname "$file")/$d" "$dir/$d"; fi
+done
+chmod 755 "$dir"
 
 if [[ $(docker compose ps -q app 2>/dev/null) ]] && docker compose exec -T app true 2>/dev/null; then
   echo "== Backing up what's there now"
