@@ -1,9 +1,20 @@
 # The off-season (decided 2026-12-14)
 
-Between seasons Elephant Exchange rests: Resend is cancelled (Camporee Conductor keeps the free plan's allowance to
-itself), the seasonal droplet is destroyed, and the app moves back to the shared droplet. `OFF_SEASON=1` in `.env`
+Between seasons Elephant Exchange rests: Resend drops to its free plan (Camporee Conductor keeps the free plan's
+allowance to itself), the seasonal droplet is destroyed, and the app moves back to the shared droplet. `OFF_SEASON=1` in `.env`
 runs it lite, so nobody can make it send email and Hosts can still run a party. The full plan, with the move and the
 return next fall, is in Jim's Claude Doc "Elephant Exchange off-season plan".
+
+## Where it runs (since 2026-12-26)
+
+- **The shared droplet** (`ssh conductor`), beside Camporee Conductor, behind the same ww-edge. The seasonal droplet
+  (`ssh ej`) is destroyed; `scripts/deploy.sh` and `scripts/pull-backups.sh` now default to `conductor`.
+- **Its `.env`** has `OFF_SEASON=1` and an empty `RESEND_API_KEY`, and loads only `compose.yaml:compose.prod.yaml`, so
+  the app gets the shared droplet's 384 MB `mem_limit`.
+- **Nightly backup** at 11:15 UTC (3:15 AM Pacific), from the cron line in `scripts/backup.sh`. Copy them to Omarchy
+  with `./scripts/pull-backups.sh` now and then.
+- **Photos still go 60 days after a Game's last move,** off-season or not. Save any you want to keep (for next
+  season's demo, say) outside `~/elephant-backups`, which mirrors the server.
 
 ## What `OFF_SEASON=1` does
 

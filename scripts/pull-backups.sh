@@ -1,10 +1,10 @@
 #!/usr/bin/env bash
 # Copies the droplet's backups (the databases, Photos and Theme images) to this machine, so they survive losing the
 # droplet. Old databases are kept here even after the droplet deletes them (it keeps 14). deploy.sh runs it after
-# every deploy; run it by hand any time, and weekly through December.
+# every deploy to a server that was already running; run it by hand any time, and weekly in season.
 #   ./scripts/pull-backups.sh            # into ~/elephant-backups
 set -euo pipefail
-host=${DEPLOY_HOST:-ej}
+host=${DEPLOY_HOST:-conductor}
 dir=${DEPLOY_DIR:-ww/elephant-exchange-v2}
 to=${BACKUP_COPY_DIR:-$HOME/elephant-backups}
 mkdir -p "$to"

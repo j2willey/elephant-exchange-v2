@@ -42,7 +42,7 @@ The window is short: a launch post around 11/23–25, the best chance to reach h
 1. **Load test:** a throwaway droplet for a few hours (under $2), simulating 20, 100 and 200 parties of 100 phones posting, reacting and loading Photos ("Load test" below). Set `MAX_SCREENS` and `MAX_LAG_MS` from what it shows.
 2. **Its own droplet for the season:** DigitalOcean CPU-Optimized, 2 dedicated vCPUs and 4 GB, from about $42 a month. Basic 2 vCPU / 4 GB at about $24 if the load test allows. Droplets are billed by the second (since 2026-01-01), so six weeks costs about six weeks. Move on a weekday morning before 11/30 (see "Moving to a new server" below).
 3. **Peak week, only if the load test says so:** resize to 4 dedicated vCPUs (about $84 a month, about $20 for the week). More cores help only with Photo resizing and Caddy; the app itself uses one.
-4. **January:** resize down, or move back to the shared droplet, and delete the seasonal one.
+4. **After the season (done 2026-12-26):** the app moved back to the shared droplet in off-season mode (`docs/off-season.md`), and the seasonal droplet was destroyed.
 
 ### Load test
 
@@ -215,12 +215,12 @@ Because everything but `.env` is one file plus two folders, one backup carries a
 About an hour, most of it waiting. Do it on a weekday morning, never a party night.
 
 1. On the old server, if it's up: `./scripts/backup.sh`, then from Omarchy `./scripts/pull-backups.sh`. Stop the app (`docker compose stop app`) so nothing is written after the backup.
-2. On the new server: Docker, ww-edge (or a plain Caddy), the `edge` network, `git clone` this repo to `~/ww/elephant-exchange-v2`, and its `.env` from the password manager (`chmod 600`).
-3. From Omarchy: `DEPLOY_HOST=<new> ./scripts/deploy.sh` ships the image and starts it on an empty database (no backup is taken, since nothing was running).
-4. Copy the backup up: `rsync -a ~/elephant-backups/ <new>:ww/elephant-exchange-v2/backups/`.
-5. On the new server: `./scripts/restore.sh backups/elephant-<newest>.db`.
-6. Check `/admin/stats` shows the same totals as before, and open a Game with Photos.
-7. Point Cloudflare's A record at the new server (proxied, so it switches in a minute or so). Add the cron line from `backup.sh`.
+2. On the new server: Docker, ww-edge (or a plain Caddy), the `edge` network, `git clone` this repo to `~/ww/elephant-exchange-v2`, and its `.env` (`chmod 600`). Copy the old server's `.env` straight across (`ssh <old> 'cat ww/elephant-exchange-v2/.env' | ssh <new> 'cat > ww/elephant-exchange-v2/.env'`), so nothing is printed, then fix what differs: `COMPOSE_FILE` must not name a file only the old server has (the seasonal droplet had a `compose.own.yaml` raising `mem_limit`).
+3. From Omarchy: `DEPLOY_HOST=<new> ./scripts/deploy.sh` ships the image and starts it on an empty database (no backup is taken and none are copied back, since nothing was running).
+4. Copy the newest backup up, with its Photos and Theme images: `rsync -a --delete ~/elephant-backups/elephant-<newest>.db ~/elephant-backups/photos ~/elephant-backups/themes <new>:ww/elephant-exchange-v2/backups/`.
+5. On the new server: `./scripts/restore.sh backups/elephant-<newest>.db`. It sets the backup aside before backing up what's there, so the Photos restored are the backup's own.
+6. Check `/admin/stats` shows the same totals as before, and open a Game with Photos. Before step 7 you can reach the new server around Cloudflare: `curl -k --resolve elephantexchange.app:443:<new-ip> https://elephantexchange.app/api/health`.
+7. Point Cloudflare's A record at the new server (proxied, so it switches in a minute or so). Move the cron line from `backup.sh` across: add it on the new server, comment it out on the old one. Change the default `DEPLOY_HOST` in `scripts/deploy.sh` and `scripts/pull-backups.sh` if the new server is the one to stay.
 8. Keep the old server, stopped, for a week before destroying it.
 
 What users notice: a minute or two of "can't connect" during step 7; phones reconnect by themselves. A party in progress during a move would lose moves made after step 1, which is why it's never done on a party night.

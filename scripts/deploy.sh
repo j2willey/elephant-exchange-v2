@@ -5,7 +5,7 @@
 # Run on Omarchy, from anywhere in the repo:  ./scripts/deploy.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-host=${DEPLOY_HOST:-ej}
+host=${DEPLOY_HOST:-conductor}
 dir=${DEPLOY_DIR:-ww/elephant-exchange-v2}
 keep=3 # tagged images kept on the droplet, to roll back to
 # One ssh connection for the whole run, so the key's passphrase is asked for once.
@@ -21,6 +21,10 @@ git fetch -q origin main
 tag=$(git rev-parse --short HEAD)
 echo "== Building elephant-exchange:$tag"
 docker build --build-arg COMMIT="$(git rev-parse HEAD)" -t "elephant-exchange:$tag" .
+
+# A new server has no app running yet, so it has no backups worth copying: pulling them would mirror its empty or
+# leftover Photos over ~/elephant-backups (it did in the 2026-12-26 move). So check before this deploy starts one.
+was_running=$(ssh "${ssh_opts[@]}" "$host" "cd $dir 2>/dev/null && docker compose ps -q app 2>/dev/null" || true)
 
 echo "== Shipping it to $host"
 docker save "elephant-exchange:$tag" | gzip | ssh "${ssh_opts[@]}" "$host" 'gunzip | docker load'
@@ -57,6 +61,10 @@ docker images elephant-exchange --format '{{.CreatedAt}}\t{{.Tag}}' | sort -r \
 echo "Deployed $tag. Reload any open tabs (Ctrl+Shift+R) to get the new screens."
 REMOTE
 
+if [[ -z $was_running ]]; then
+  echo "== Not copying backups off $host: no app was running there before this deploy"
+  exit 0
+fi
 echo "== Copying the backups off $host"
 RSYNC_RSH="ssh ${ssh_opts[*]}" DEPLOY_HOST="$host" DEPLOY_DIR="$dir" ./scripts/pull-backups.sh \
   || echo "deploy: copying the backups failed; run ./scripts/pull-backups.sh" >&2
